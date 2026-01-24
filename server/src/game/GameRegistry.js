@@ -1,4 +1,5 @@
 const TicTacToeEngine = require('./TicTacToeEngine');
+const GoInRowEngine = require('./GoInRowEngine');
 
 /**
  * Game Registry - Manages available game engines
@@ -16,6 +17,16 @@ class GameRegistry {
       maxPlayers: 2,
       boardSize: 3,
       winCondition: 3
+    });
+    
+    // Register Go-in-Row game
+    this.registerGame('go-in-row', GoInRowEngine, {
+      displayName: 'Go-in-Row',
+      description: 'A hybrid of Go and Connect-5',
+      minPlayers: 2,
+      maxPlayers: 2,
+      boardSize: 13,
+      winLength: 5
     });
   }
   

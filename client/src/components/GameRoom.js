@@ -100,6 +100,17 @@ const PlayerInfo = styled.div`
     color: white;
   }
   
+  .player-1 {
+    background-color: #000000;
+    color: white;
+  }
+  
+  .player-2 {
+    background-color: #ffffff;
+    color: #000000;
+    border: 1px solid #000000;
+  }
+  
   .current-turn {
     font-weight: bold;
     color: var(--primary-color);
@@ -303,7 +314,7 @@ function GameRoom() {
     };
   }, [socket]);
   
-  const handleMove = (position) => {
+  const handleMove = (moveData) => {
     if (!game || game.status !== 'playing') return;
     
     if (game.currentTurn !== user?.userId) {
@@ -315,10 +326,15 @@ function GameRoom() {
       return;
     }
     
-    console.log('Making move:', { position, userId: user?.userId });
+    // Handle both formats: number (tic-tac-toe) or object (go-in-row)
+    const move = typeof moveData === 'number' 
+      ? { position: moveData }
+      : moveData;
+    
+    console.log('Making move:', { move, userId: user?.userId });
     socket.emit('gameMove', {
       roomId,
-      move: { position }
+      move
     });
   };
   
@@ -456,18 +472,26 @@ function GameRoom() {
           {game && (
             <>
               <h3>Players</h3>
-              {game.players.map(player => (
-                <PlayerInfo key={player.userId}>
-                  <div className={`player-symbol player-${player.symbol.toLowerCase()}`}>
-                    {player.symbol}
-                  </div>
-                  <div className={game.currentTurn === player.userId ? 'current-turn' : ''}>
-                    {player.username}
-                    {game.currentTurn === player.userId && ' (Current Turn)'}
-                    {player.userId === user?.userId && ' (You)'}
-                  </div>
-                </PlayerInfo>
-              ))}
+              {game.players.map(player => {
+                // Handle different game types: tic-tac-toe uses symbol, go-in-row uses playerNumber
+                const displaySymbol = player.symbol || (player.playerNumber === 1 ? '●' : '○');
+                const symbolClass = player.symbol 
+                  ? `player-${player.symbol.toLowerCase()}` 
+                  : `player-${player.playerNumber}`;
+                
+                return (
+                  <PlayerInfo key={player.userId}>
+                    <div className={`player-symbol ${symbolClass}`}>
+                      {displaySymbol}
+                    </div>
+                    <div className={game.currentTurn === player.userId ? 'current-turn' : ''}>
+                      {player.username}
+                      {game.currentTurn === player.userId && ' (Current Turn)'}
+                      {player.userId === user?.userId && ' (You)'}
+                    </div>
+                  </PlayerInfo>
+                );
+              })}
               
               <div style={{ marginTop: '10px' }}>
                 {isPlayerTurn() ? (

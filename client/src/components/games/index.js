@@ -1,4 +1,5 @@
 import TicTacToeBoard from './TicTacToeBoard';
+import GoInRowBoard from './GoInRowBoard';
 
 /**
  * Game component registry
@@ -6,6 +7,7 @@ import TicTacToeBoard from './TicTacToeBoard';
  */
 const gameComponents = {
   'tic-tac-toe': TicTacToeBoard,
+  'go-in-row': GoInRowBoard,
 };
 
 /**
