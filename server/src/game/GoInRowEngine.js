@@ -87,28 +87,30 @@ class GoInRowEngine extends GameEngine {
     try {
       const captured = this._placePiece(updatedState, row, col, playerNumber);
       
-      // Check for suicide (only if no captures)
-      if (captured.length === 0 && this._wouldBeSuicide(updatedState, row, col, playerNumber)) {
-        return { error: 'Suicide move not allowed (doesn\'t capture any pieces)' };
-      }
-
       // Update captured pieces count
       if (captured.length > 0) {
         updatedState.capturedPieces[playerNumber] += captured.length;
       }
 
-      // Check for win
+      // Set lastMove before checking win (needed for win check)
+      updatedState.lastMove = { row, col };
+
+      // Check for win FIRST - if the move wins, allow it even if it's suicide
       const winResult = this.checkGameOver(updatedState);
       if (winResult.winner) {
         updatedState.status = 'finished';
         updatedState.winner = playerId;
         updatedState.winningLine = winResult.line;
       } else {
+        // Only check for suicide if the move doesn't win
+        // Check for suicide (only if no captures)
+        if (captured.length === 0 && this._wouldBeSuicide(updatedState, row, col, playerNumber)) {
+          return { error: 'Suicide move not allowed (doesn\'t capture any pieces)' };
+        }
+        
         // Switch turns
         updatedState.currentTurn = this.getNextTurn(updatedState, playerId);
       }
-
-      updatedState.lastMove = { row, col };
 
       return { success: true, gameState: updatedState };
     } catch (error) {

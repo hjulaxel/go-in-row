@@ -267,6 +267,11 @@ function GameRoom() {
     socket.on('gameUpdate', (gameState) => {
       console.log('Game update event:', gameState);
       setGame(gameState);
+      // Check if game is finished and update win state immediately
+      if (gameState.status === 'finished') {
+        setGameOver(true);
+        setWinner(gameState.winner);
+      }
     });
     
     // Game over event
