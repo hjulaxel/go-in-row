@@ -1,0 +1,31 @@
+{
+  "name": "multiplayer-game-template",
+  "version": "1.0.0",
+  "description": "A production-ready multiplayer game template for Railway deployment",
+  "main": "server/src/index.js",
+  "scripts": {
+    "start": "cd server && npm start",
+    "build": "cd server && npm install && cd ../client && npm install && CI=false npm run build",
+    "dev:server": "cd server && npm run dev",
+    "dev:client": "cd client && npm start",
+    "install:all": "cd server && npm install && cd ../client && npm install"
+  },
+  "keywords": [
+    "multiplayer",
+    "game",
+    "socket.io",
+    "react",
+    "nodejs",
+    "railway",
+    "template"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "workspaces": [
+    "server",
+    "client"
+  ]
+}
