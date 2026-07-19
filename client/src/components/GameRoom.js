@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useSocket } from '../contexts/SocketContext';
@@ -8,77 +8,125 @@ import ChatBox from './ChatBox';
 
 const GameRoomContainer = styled.div`
   display: grid;
-  grid-template-columns: 1fr 300px;
-  gap: 20px;
-  height: calc(100vh - 40px);
-  
-  @media (max-width: 768px) {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr 300px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
 const GameSection = styled.div`
   display: flex;
   flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 `;
 
 const GameHeader = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px;
-  background-color: white;
-  border-radius: 8px;
-  box-shadow: var(--box-shadow);
-  margin-bottom: 20px;
-`;
+  gap: 12px;
+  padding: 12px 18px;
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
 
-const GameInfo = styled.div`
-  background-color: white;
-  border-radius: 8px;
-  box-shadow: var(--box-shadow);
-  padding: 15px;
-  margin-bottom: 20px;
-`;
-
-const GameBoardContainer = styled.div`
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background-color: white;
-  border-radius: 8px;
-  box-shadow: var(--box-shadow);
-  padding: 20px;
-`;
-
-const ChatSection = styled.div`
-  background-color: white;
-  border-radius: 8px;
-  box-shadow: var(--box-shadow);
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-`;
-
-const WaitingMessage = styled.div`
-  text-align: center;
-  padding: 40px;
-  background-color: white;
-  border-radius: 8px;
-  box-shadow: var(--box-shadow);
-  
   h2 {
-    margin-bottom: 20px;
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
   }
 `;
 
-const PlayerInfo = styled.div`
+const GameInfo = styled.div`
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+
+  h3 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+`;
+
+const GameBoardContainer = styled.div`
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 300px;
+  min-width: 0;
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 16px;
+
+  @media (max-width: 600px) {
+    padding: 8px;
+  }
+`;
+
+const ChatSection = styled.div`
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  overflow: hidden;
+  position: sticky;
+  top: 16px;
+
+  @media (max-width: 900px) {
+    position: static;
+  }
+`;
+
+const WaitingCard = styled.div`
+  text-align: center;
+  padding: 28px 16px;
+  max-width: 460px;
+  width: 100%;
+
+  h2 {
+    margin-bottom: 8px;
+  }
+
+  p {
+    color: var(--text-muted);
+    margin-bottom: 16px;
+  }
+`;
+
+const InviteRow = styled.div`
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--text-color);
+    background-color: var(--surface-2);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    text-overflow: ellipsis;
+  }
+`;
+
+const PlayerRow = styled.div`
   display: flex;
   align-items: center;
-  margin-bottom: 10px;
-  
+  gap: 10px;
+  margin-bottom: 8px;
+
   .player-symbol {
     width: 30px;
     height: 30px;
@@ -86,34 +134,85 @@ const PlayerInfo = styled.div`
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    margin-right: 10px;
     font-weight: bold;
+    flex-shrink: 0;
   }
-  
+
   .player-x {
-    background-color: #ff6b6b;
-    color: white;
+    background-color: var(--player-x);
+    color: #401318;
   }
-  
+
   .player-o {
-    background-color: #4dabf7;
-    color: white;
+    background-color: var(--player-o);
+    color: #0e2c47;
   }
-  
+
   .player-1 {
-    background-color: #000000;
-    color: white;
+    background-color: var(--stone-black);
+    color: var(--stone-white);
+    border: 1px solid var(--surface-3);
   }
-  
+
   .player-2 {
-    background-color: #ffffff;
-    color: #000000;
-    border: 1px solid #000000;
+    background-color: var(--stone-white);
+    color: var(--stone-black);
   }
-  
+
+  .player-name {
+    overflow-wrap: anywhere;
+  }
+
+  .you-tag {
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
   .current-turn {
-    font-weight: bold;
-    color: var(--primary-color);
+    font-weight: 700;
+    color: var(--primary-dark);
+  }
+`;
+
+const InterruptedBanner = styled.div`
+  width: 100%;
+  max-width: 620px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background-color: rgba(245, 184, 61, 0.12);
+  border: 1px solid rgba(245, 184, 61, 0.45);
+  border-radius: var(--radius-sm);
+  color: #f5cf7c;
+  text-align: center;
+
+  strong {
+    color: #ffe1a3;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 12px;
+  }
+`;
+
+const FinishedFooter = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  text-align: center;
+
+  .result {
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .hint {
+    color: var(--text-muted);
+    font-size: 14px;
   }
 `;
 
@@ -123,86 +222,119 @@ const GameOverModal = styled.div`
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.7);
+  background-color: rgba(8, 10, 20, 0.75);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
+  padding: 16px;
 `;
 
 const GameOverContent = styled.div`
-  background-color: white;
-  padding: 30px;
-  border-radius: 8px;
+  position: relative;
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  padding: 32px 28px 28px;
+  border-radius: var(--radius);
+  box-shadow: var(--box-shadow);
   text-align: center;
   max-width: 400px;
   width: 100%;
-  
+
   h2 {
-    margin-bottom: 20px;
+    margin-bottom: 6px;
+    font-size: 1.6rem;
   }
-  
+
+  .subtitle {
+    color: var(--text-muted);
+    margin-bottom: 16px;
+  }
+
+  .waiting-host {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+
   .buttons {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 10px;
-    margin-top: 20px;
+    margin-top: 16px;
   }
-`;
 
-const GameStatus = styled.div`
-  margin-top: 20px;
-  font-size: 18px;
-  font-weight: bold;
-`;
+  .close-button {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px;
+  }
 
-const Button = styled.button`
-  background-color: var(--primary-color);
-  color: white;
-  border: none;
-  padding: 10px 20px;
-  font-size: 16px;
-  cursor: pointer;
+  .close-button:hover {
+    color: var(--text-color);
+  }
 `;
 
 function GameRoom() {
   const { roomId } = useParams();
   const navigate = useNavigate();
-  const { socket, emitWithAck } = useSocket();
+  const { socket, connected, emitWithAck } = useSocket();
   const { user } = useAuth();
-  
+
   const [room, setRoom] = useState(null);
   const [game, setGame] = useState(null);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [restarting, setRestarting] = useState(false);
   const [messages, setMessages] = useState([]);
   const [gameOver, setGameOver] = useState(false);
   const [winner, setWinner] = useState(null);
-  
+  const [leftBy, setLeftBy] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const hasJoinedRef = useRef(false);
+  const copyTimerRef = useRef(null);
+
   // Check authentication
   useEffect(() => {
     if (!user) {
       navigate('/');
     }
   }, [user, navigate]);
-  
-  // Join room on component mount
+
+  // Clear any pending copy-feedback timer on unmount
+  useEffect(() => {
+    return () => clearTimeout(copyTimerRef.current);
+  }, []);
+
+  // Join room on component mount and re-join after a reconnect
   useEffect(() => {
     let isMounted = true;
     let joinAttempted = false;
-    
+
     const joinGameRoom = async () => {
-      if (!socket || !roomId || joinAttempted) return;
-      
+      if (!socket || !connected || !roomId || !user || joinAttempted) return;
+
       joinAttempted = true;
-      
+      // Mark before emitting so a real unmount always sends the
+      // compensating leaveRoom, even if the ack is still in flight
+      hasJoinedRef.current = true;
+
       try {
         console.log('Joining room:', roomId);
         const response = await emitWithAck('joinRoom', { roomId });
         console.log('Joined room:', response);
-        
+
         if (isMounted) {
           setRoom(response.room);
-          
+
           // If game is already in progress, set the game state
           if (response.game) {
             setGame(response.game);
@@ -215,22 +347,29 @@ function GameRoom() {
         }
       }
     };
-    
+
     joinGameRoom();
-    
-    // Clean up when leaving
+
     return () => {
       isMounted = false;
-      if (socket && roomId) {
+    };
+  }, [socket, connected, roomId, user, emitWithAck]);
+
+  // Leave the room only on a real unmount/navigation (socket and roomId are
+  // stable), never on re-renders or reconnects
+  useEffect(() => {
+    return () => {
+      if (socket && roomId && hasJoinedRef.current) {
+        hasJoinedRef.current = false;
         socket.emit('leaveRoom', { roomId });
       }
     };
-  }, [socket, roomId, emitWithAck]);
-  
+  }, [socket, roomId]);
+
   // Set up socket event listeners
   useEffect(() => {
     if (!socket) return;
-    
+
     // Player joined event
     socket.on('playerJoined', (data) => {
       console.log('Player joined event:', data);
@@ -248,63 +387,75 @@ function GameRoom() {
         });
       }
     });
-    
+
     // Player left event
-    socket.on('playerLeft', () => {
-      console.log('Player left event');
-      // We'll get updated room info from roomsList event
+    socket.on('playerLeft', (data) => {
+      console.log('Player left event:', data);
+      if (data && data.room) {
+        setRoom(data.room);
+      }
     });
-    
+
     // Game started event
     socket.on('gameStarted', (gameState) => {
       console.log('Game started event:', gameState);
       setGame(gameState);
       setGameOver(false);
       setWinner(null);
+      setRestarting(false);
+      setActionError('');
+      setLeftBy(null);
     });
-    
+
     // Game update event
     socket.on('gameUpdate', (gameState) => {
       console.log('Game update event:', gameState);
       setGame(gameState);
+      setActionError('');
       // Check if game is finished and update win state immediately
       if (gameState.status === 'finished') {
         setGameOver(true);
         setWinner(gameState.winner);
       }
     });
-    
+
     // Game over event
     socket.on('gameOver', ({ winner }) => {
       console.log('Game over event:', { winner });
       setGameOver(true);
       setWinner(winner);
     });
-    
-    // Game interrupted event
-    socket.on('gameInterrupted', () => {
-      console.log('Game interrupted event');
+
+    // Game interrupted event (opponent left mid-game)
+    socket.on('gameInterrupted', (data) => {
+      console.log('Game interrupted event:', data);
+      setLeftBy((data && data.username) || 'Your opponent');
       setGame(prev => prev ? { ...prev, status: 'interrupted' } : null);
+      setGameOver(false);
     });
-    
+
     // Game restarted event
     socket.on('gameRestarted', () => {
       console.log('Game restarted event');
       setGameOver(false);
       setWinner(null);
       setGame(null);
+      setRestarting(false);
+      setActionError('');
+      setLeftBy(null);
     });
-    
+
     // Game error event
     socket.on('gameError', (error) => {
       console.error('Game error event:', error);
+      setActionError((error && error.message) || 'Something went wrong with your move');
     });
-    
+
     // Chat message event
     socket.on('newMessage', (message) => {
       setMessages(prev => [...prev, message]);
     });
-    
+
     // Clean up event listeners
     return () => {
       socket.off('playerJoined');
@@ -318,71 +469,110 @@ function GameRoom() {
       socket.off('newMessage');
     };
   }, [socket]);
-  
+
   const handleMove = (moveData) => {
     if (!game || game.status !== 'playing') return;
-    
+    if (!connected) return; // Connection banner explains why moves are paused
+
     if (game.currentTurn !== user?.userId) {
-      console.log('Not your turn:', { 
-        currentTurn: game.currentTurn, 
+      console.log('Not your turn:', {
+        currentTurn: game.currentTurn,
         yourId: user?.userId,
         players: game.players
       });
       return;
     }
-    
+
     // Handle both formats: number (tic-tac-toe) or object (go-in-row)
-    const move = typeof moveData === 'number' 
+    const move = typeof moveData === 'number'
       ? { position: moveData }
       : moveData;
-    
+
     console.log('Making move:', { move, userId: user?.userId });
     socket.emit('gameMove', {
       roomId,
       move
     });
   };
-  
+
   const handleSendMessage = (message) => {
     if (!socket || !message.trim()) return;
-    
+
     socket.emit('sendMessage', {
       roomId,
       message: message.trim()
     });
   };
-  
+
   const handleLeaveGame = () => {
     navigate('/lobby');
   };
-  
+
   const handleRestartGame = async () => {
+    if (restarting) return;
+    setRestarting(true);
     try {
       // Use emitWithAck to provide a proper callback
       await emitWithAck('restartGame', { roomId });
     } catch (err) {
-      setError(err.message);
+      // Non-fatal: show a banner instead of replacing the whole room view
+      setActionError(err.message);
+      setRestarting(false);
     }
   };
-  
+
+  const handleCopyInvite = async () => {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch (err) {
+      // Fallback for browsers without clipboard API access
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = url;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        setCopied(true);
+      } catch (fallbackErr) {
+        console.error('Copy failed:', fallbackErr);
+      }
+    }
+    clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+  };
+
   // Determine if it's current player's turn
   const isPlayerTurn = () => {
     if (!game || !user) return false;
-    console.log('Turn check:', { 
-      currentTurn: game.currentTurn, 
-      userId: user.userId, 
-      isMyTurn: game.currentTurn === user.userId 
-    });
     return game.currentTurn === user.userId;
   };
-  
+
   // Get opponent player
   const getOpponent = () => {
     if (!game) return null;
     return game.players.find(p => p.userId !== user?.userId);
   };
-  
-  // Render game board or waiting message
+
+  const getHostName = () => {
+    if (!room) return null;
+    const host = room.players.find(p => p.userId === room.creatorId);
+    return host ? host.username : null;
+  };
+
+  const isCreator = room && room.creatorId === user?.userId;
+
+  const resultText = () => {
+    if (winner === 'draw') return "It's a draw";
+    if (winner === user?.userId) return 'You won!';
+    return 'You lost';
+  };
+
+  // Render game board, waiting card, or interrupted state
   const renderGameBoard = () => {
     if (!room) {
       return <p>Loading room...</p>;
@@ -394,6 +584,33 @@ function GameRoom() {
 
     if (!GameComponent) {
       return <p>Unknown game type: {gameType}</p>;
+    }
+
+    // Opponent left mid-game: keep the frozen board visible with an
+    // explanatory banner instead of silently reverting to "waiting"
+    if (game && game.status === 'interrupted') {
+      return (
+        <>
+          <InterruptedBanner role="alert">
+            <strong>{leftBy || 'Your opponent'}</strong> left the game.
+            <div className="actions">
+              <button
+                className="btn btn-sm"
+                onClick={() => { setGame(null); setLeftBy(null); }}
+              >
+                Wait for a new opponent
+              </button>
+              <button className="btn btn-secondary btn-sm" onClick={handleLeaveGame}>
+                Back to Lobby
+              </button>
+            </div>
+          </InterruptedBanner>
+          <GameComponent
+            game={game}
+            currentPlayer={user?.userId}
+          />
+        </>
+      );
     }
 
     if (game && game.status === 'playing') {
@@ -408,29 +625,65 @@ function GameRoom() {
 
     if (game && game.status === 'finished') {
       return (
-        <div>
+        <div style={{ width: '100%' }}>
           <GameComponent
             game={game}
             currentPlayer={user?.userId}
           />
-          <GameStatus>
-            {game.winner === 'draw' ? 'Game ended in a draw!' : 
-             game.winner === user?.userId ? 'You won!' : 'You lost!'}
-          </GameStatus>
-          {room.creatorId === user?.userId && (
-            <Button onClick={handleRestartGame}>Play Again</Button>
-          )}
+          <FinishedFooter>
+            <div className="result">
+              {game.winner === 'draw' ? 'Game ended in a draw' :
+               game.winner === user?.userId ? 'You won!' : 'You lost'}
+            </div>
+            {isCreator ? (
+              <button className="btn" onClick={handleRestartGame} disabled={restarting}>
+                {restarting ? 'Restarting...' : 'Play Again'}
+              </button>
+            ) : (
+              <div className="hint">
+                Waiting for {getHostName() || 'the host'} to start a rematch…
+              </div>
+            )}
+          </FinishedFooter>
         </div>
       );
     }
 
+    if (room.status === 'waiting' && room.players.length < room.maxPlayers) {
+      return (
+        <WaitingCard>
+          <h2>Waiting for an opponent…</h2>
+          <p>
+            Send this link to a friend — opening it joins the game directly.
+          </p>
+          <InviteRow>
+            <input
+              type="text"
+              readOnly
+              value={window.location.href}
+              onFocus={(e) => e.target.select()}
+              aria-label="Room invite link"
+            />
+            <button className="btn" type="button" onClick={handleCopyInvite}>
+              {copied ? 'Copied!' : 'Copy link'}
+            </button>
+          </InviteRow>
+          <p>Players in room: {room.players.length}/{room.maxPlayers}</p>
+          <button className="btn btn-secondary" onClick={handleLeaveGame}>
+            Leave Room
+          </button>
+        </WaitingCard>
+      );
+    }
+
     return (
-      <WaitingMessage>
-        Waiting for another player to join...
-      </WaitingMessage>
+      <WaitingCard>
+        <h2>Starting game…</h2>
+        <p>Both players are here. Setting up the board.</p>
+      </WaitingCard>
     );
   };
-  
+
   if (error) {
     return (
       <div className="container">
@@ -441,106 +694,127 @@ function GameRoom() {
       </div>
     );
   }
-  
+
   if (!room) {
     return (
       <div className="loading">
         <div className="loading-spinner"></div>
+        <p>{connected ? 'Joining room…' : 'Connecting to server…'}</p>
       </div>
     );
   }
-  
-  if (room.status === 'waiting' && room.players.length < room.maxPlayers) {
-    return (
-      <WaitingMessage>
-        <h2>Waiting for opponent...</h2>
-        <p>Share this room ID with a friend: <strong>{roomId}</strong></p>
-        <p>Players: {room.players.length}/{room.maxPlayers}</p>
-        <button className="btn btn-secondary" onClick={handleLeaveGame}>
-          Leave Room
-        </button>
-      </WaitingMessage>
-    );
-  }
-  
+
   return (
     <GameRoomContainer>
       <GameSection>
+        {actionError && (
+          <div className="alert alert-danger" style={{ marginBottom: 0 }}>
+            {actionError}
+          </div>
+        )}
         <GameHeader>
           <h2>{room.name}</h2>
-          <button className="btn btn-secondary" onClick={handleLeaveGame}>
+          <button className="btn btn-secondary btn-sm" onClick={handleLeaveGame}>
             Leave Game
           </button>
         </GameHeader>
-        
-        <GameInfo>
-          {game && (
-            <>
-              <h3>Players</h3>
-              {game.players.map(player => {
-                // Handle different game types: tic-tac-toe uses symbol, go-in-row uses playerNumber
-                const displaySymbol = player.symbol || (player.playerNumber === 1 ? '●' : '○');
-                const symbolClass = player.symbol 
-                  ? `player-${player.symbol.toLowerCase()}` 
-                  : `player-${player.playerNumber}`;
-                
-                return (
-                  <PlayerInfo key={player.userId}>
-                    <div className={`player-symbol ${symbolClass}`}>
-                      {displaySymbol}
-                    </div>
-                    <div className={game.currentTurn === player.userId ? 'current-turn' : ''}>
-                      {player.username}
-                      {game.currentTurn === player.userId && ' (Current Turn)'}
-                      {player.userId === user?.userId && ' (You)'}
-                    </div>
-                  </PlayerInfo>
-                );
-              })}
-              
-              <div style={{ marginTop: '10px' }}>
-                {isPlayerTurn() ? (
-                  <div className="alert alert-success">Your turn!</div>
+
+        {game && game.status !== 'interrupted' && (
+          <GameInfo>
+            <h3>Players</h3>
+            {game.players.map(player => {
+              // Handle different game types: tic-tac-toe uses symbol, go-in-row uses playerNumber
+              const displaySymbol = player.symbol || (player.playerNumber === 1 ? '●' : '○');
+              const symbolClass = player.symbol
+                ? `player-${player.symbol.toLowerCase()}`
+                : `player-${player.playerNumber}`;
+
+              return (
+                <PlayerRow key={player.userId}>
+                  <div className={`player-symbol ${symbolClass}`}>
+                    {displaySymbol}
+                  </div>
+                  <div className={`player-name ${game.currentTurn === player.userId ? 'current-turn' : ''}`}>
+                    {player.username}
+                    {player.userId === user?.userId && (
+                      <span className="you-tag"> (you)</span>
+                    )}
+                  </div>
+                </PlayerRow>
+              );
+            })}
+
+            <div style={{ marginTop: '12px' }}>
+              {game.status === 'playing' && (
+                isPlayerTurn() ? (
+                  <span className="turn-chip you">Your turn</span>
                 ) : (
-                  <div>Waiting for opponent's move...</div>
-                )}
-              </div>
-            </>
-          )}
-        </GameInfo>
-        
+                  <span className="turn-chip them">
+                    Waiting for {getOpponent()?.username || 'opponent'}…
+                  </span>
+                )
+              )}
+              {game.status === 'finished' && (
+                <span className="turn-chip them">Game over — {resultText()}</span>
+              )}
+            </div>
+          </GameInfo>
+        )}
+
         <GameBoardContainer>
           {renderGameBoard()}
         </GameBoardContainer>
       </GameSection>
-      
+
       <ChatSection>
-        <ChatBox 
+        <ChatBox
           messages={messages}
           onSendMessage={handleSendMessage}
           currentUserId={user?.userId}
+          disabled={!connected}
         />
       </ChatSection>
-      
+
       {gameOver && (
-        <GameOverModal>
-          <GameOverContent>
-            <h2>Game Over</h2>
-            
-            {winner === 'draw' ? (
-              <p>It's a draw!</p>
-            ) : winner === user?.userId ? (
-              <p>You won! 🎉</p>
-            ) : (
-              <p>{getOpponent()?.username} won!</p>
+        <GameOverModal
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setGameOver(false);
+          }}
+        >
+          <GameOverContent role="dialog" aria-modal="true" aria-label="Game over">
+            <button
+              type="button"
+              className="close-button"
+              aria-label="Close and view the board"
+              onClick={() => setGameOver(false)}
+            >
+              ×
+            </button>
+
+            <h2>{resultText()}</h2>
+            <div className="subtitle">
+              {winner === 'draw'
+                ? 'Nobody wins this one.'
+                : winner === user?.userId
+                  ? 'Well played.'
+                  : `${getOpponent()?.username || 'Your opponent'} takes the game.`}
+            </div>
+
+            {!isCreator && (
+              <div className="waiting-host">
+                Waiting for {getHostName() || 'the host'} to start a rematch…
+              </div>
             )}
-            
+
             <div className="buttons">
-              {room.creatorId === user?.userId && (
-                <button className="btn" onClick={handleRestartGame}>
-                  Play Again
+              {isCreator && (
+                <button className="btn" onClick={handleRestartGame} disabled={restarting}>
+                  {restarting ? 'Restarting...' : 'Play Again'}
                 </button>
               )}
+              <button className="btn btn-secondary" onClick={() => setGameOver(false)}>
+                View board
+              </button>
               <button className="btn btn-secondary" onClick={handleLeaveGame}>
                 Back to Lobby
               </button>

@@ -58,6 +58,11 @@ class TicTacToeEngine extends GameEngine {
       return { error: 'Not your turn' };
     }
     
+    // Validate move shape before destructuring
+    if (!move || !Number.isInteger(move.position)) {
+      return { error: 'Invalid move' };
+    }
+
     // Validate move
     const { position } = move;
     if (!this.isValidMove(gameState, move, playerId)) {
@@ -233,6 +238,11 @@ class TicTacToeEngine extends GameEngine {
    * @returns {boolean} True if move is valid, false otherwise
    */
   isValidMove(gameState, move, playerId) {
+    // Reject malformed moves before destructuring
+    if (!move || !Number.isInteger(move.position)) {
+      return false;
+    }
+
     const { position } = move;
     const { board } = gameState;
     

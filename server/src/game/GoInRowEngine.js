@@ -66,6 +66,11 @@ class GoInRowEngine extends GameEngine {
       return { error: 'Not your turn' };
     }
 
+    // Validate move shape before destructuring
+    if (!move || !Number.isInteger(move.row) || !Number.isInteger(move.col)) {
+      return { error: 'Invalid move' };
+    }
+
     // Validate move
     if (!this.isValidMove(gameState, move, playerId)) {
       return { error: 'Invalid move' };
@@ -107,9 +112,15 @@ class GoInRowEngine extends GameEngine {
         if (captured.length === 0 && this._wouldBeSuicide(updatedState, row, col, playerNumber)) {
           return { error: 'Suicide move not allowed (doesn\'t capture any pieces)' };
         }
-        
-        // Switch turns
-        updatedState.currentTurn = this.getNextTurn(updatedState, playerId);
+
+        // Switch turns, or end in a draw if the next player has no legal move
+        const nextTurnId = this.getNextTurn(updatedState, playerId);
+        if (this._hasAnyLegalMove(updatedState, nextTurnId)) {
+          updatedState.currentTurn = nextTurnId;
+        } else {
+          updatedState.status = 'finished';
+          updatedState.winner = 'draw';
+        }
       }
 
       return { success: true, gameState: updatedState };
@@ -224,6 +235,11 @@ class GoInRowEngine extends GameEngine {
    * @returns {boolean} True if move is valid, false otherwise
    */
   isValidMove(gameState, move, playerId) {
+    // Reject malformed moves before destructuring
+    if (!move || !Number.isInteger(move.row) || !Number.isInteger(move.col)) {
+      return false;
+    }
+
     const { row, col } = move;
     const boardSize = this.config.boardSize || 13;
 
@@ -461,6 +477,50 @@ class GoInRowEngine extends GameEngine {
 
     // If the group has no liberties, it's suicide
     return liberties === 0;
+  }
+
+  /**
+   * Check whether a player has at least one legal (non-suicide) move available
+   * @param {Object} gameState - Current game state
+   * @param {string} playerId - ID of player to check
+   * @returns {boolean} True if the player has a legal move
+   */
+  _hasAnyLegalMove(gameState, playerId) {
+    const boardSize = this.config.boardSize || 13;
+    const player = gameState.players.find(p => p.userId === playerId);
+    if (!player) {
+      return false;
+    }
+
+    for (let row = 0; row < boardSize; row++) {
+      for (let col = 0; col < boardSize; col++) {
+        if (gameState.board[row][col] !== null) {
+          continue;
+        }
+        if (gameState.koPoint && gameState.koPoint.row === row && gameState.koPoint.col === col) {
+          continue;
+        }
+
+        // A placement with an empty neighbor always has a liberty, so it can never be suicide
+        const neighbors = this._getNeighbors(row, col, boardSize);
+        if (neighbors.some(([r, c]) => gameState.board[r][c] === null)) {
+          return true;
+        }
+
+        // Otherwise simulate the placement to see if it captures or survives
+        const simState = JSON.parse(JSON.stringify(gameState));
+        try {
+          const captured = this._placePiece(simState, row, col, player.playerNumber);
+          if (captured.length > 0 || !this._wouldBeSuicide(simState, row, col, player.playerNumber)) {
+            return true;
+          }
+        } catch (error) {
+          // Treat placement errors as an illegal move and keep searching
+        }
+      }
+    }
+
+    return false;
   }
 }
 

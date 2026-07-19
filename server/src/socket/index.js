@@ -6,6 +6,10 @@ const gameRegistry = require('../game/GameRegistry');
 const rooms = new Map();
 const sessions = new Map();
 
+// Pending removal timers for disconnected players (key: `${roomId}:${userId}`)
+const disconnectTimers = new Map();
+const DISCONNECT_GRACE_MS = 60 * 1000;
+
 /**
  * Setup Socket.IO event handlers
  * @param {Server} io - Socket.IO server instance
@@ -21,6 +25,12 @@ function setupSocketHandlers(io) {
         socket.sessionId = sessionId;
         socket.userId = existingSession.userId;
         socket.username = existingSession.username;
+        // Mark the session as live again and cancel any pending cleanup
+        existingSession.connected = true;
+        if (existingSession.cleanupTimer) {
+          clearTimeout(existingSession.cleanupTimer);
+          existingSession.cleanupTimer = null;
+        }
         console.log(`User reconnected: ${socket.username}, userId: ${socket.userId}`);
         return next();
       }
@@ -49,12 +59,24 @@ function setupSocketHandlers(io) {
       }
       
       socket.username = username.trim();
-      
-      // Save session
-      sessions.set(socket.sessionId, {
-        userId: socket.userId,
-        username: socket.username
-      });
+
+      // Save session (preserve any existing session object and cancel pending cleanup)
+      const existingSession = sessions.get(socket.sessionId);
+      if (existingSession) {
+        if (existingSession.cleanupTimer) {
+          clearTimeout(existingSession.cleanupTimer);
+          existingSession.cleanupTimer = null;
+        }
+        existingSession.userId = socket.userId;
+        existingSession.username = socket.username;
+        existingSession.connected = true;
+      } else {
+        sessions.set(socket.sessionId, {
+          userId: socket.userId,
+          username: socket.username,
+          connected: true
+        });
+      }
       
       console.log(`User registered: ${socket.username}, userId: ${socket.userId}`);
       
@@ -76,7 +98,7 @@ function setupSocketHandlers(io) {
       console.log(`Create room request - User: ${socket.username}, Game: ${gameType}, Max: ${maxPlayers}`);
       const startTime = Date.now();
       
-      if (!socket.userId) {
+      if (!socket.username) {
         console.log('Room creation failed: User not registered');
         return callback({ error: 'User not registered' });
       }
@@ -137,7 +159,7 @@ function setupSocketHandlers(io) {
       console.log(`Join room request - User: ${socket.username}, Room: ${roomId}`);
       const startTime = Date.now();
       
-      if (!socket.userId) {
+      if (!socket.username) {
         console.log('Join room failed: User not registered');
         return callback({ error: 'User not registered' });
       }
@@ -153,6 +175,8 @@ function setupSocketHandlers(io) {
       if (playerIndex >= 0) {
         console.log(`Player rejoining room: ${socket.username}`);
         // Player is rejoining, update their socket ID
+        room.players[playerIndex].disconnected = false;
+        cancelDisconnectTimer(roomId, socket.userId);
         socket.join(roomId);
         
         // If game is active, send current game state
@@ -205,7 +229,7 @@ function setupSocketHandlers(io) {
 
     // Handle leaving a room
     socket.on('leaveRoom', ({ roomId }, callback) => {
-      leaveRoom(socket, roomId);
+      leaveRoom(io, socket, roomId);
       if (callback) callback({ success: true });
     });
 
@@ -226,7 +250,10 @@ function setupSocketHandlers(io) {
       
       const room = rooms.get(roomId);
       if (!room) return;
-      
+
+      // Only players in the room may send messages to it
+      if (!room.players.some(p => p.userId === socket.userId)) return;
+
       const chatMessage = {
         id: uuidv4(),
         userId: socket.userId,
@@ -261,19 +288,24 @@ function setupSocketHandlers(io) {
         if (session) {
           session.connected = false;
           // Keep session data for reconnection
-          setTimeout(() => {
+          if (session.cleanupTimer) clearTimeout(session.cleanupTimer);
+          session.cleanupTimer = setTimeout(() => {
             // Clean up session if no reconnection after 1 hour
-            if (!session.connected) {
+            const currentSession = sessions.get(socket.sessionId);
+            if (currentSession && !currentSession.connected) {
               sessions.delete(socket.sessionId);
             }
           }, 60 * 60 * 1000);
         }
       }
-      
-      // Handle leaving all rooms
+
+      // Mark the player as disconnected in their rooms and only remove them
+      // after a grace period, so a quick reconnect can resume the game
       for (const [roomId, room] of rooms.entries()) {
-        if (room.players.some(player => player.userId === socket.userId)) {
-          leaveRoom(socket, roomId);
+        const player = room.players.find(p => p.userId === socket.userId);
+        if (player) {
+          player.disconnected = true;
+          scheduleDisconnectRemoval(io, roomId, socket.userId);
         }
       }
     });
@@ -282,43 +314,96 @@ function setupSocketHandlers(io) {
 
 /**
  * Handle a player leaving a room
+ * @param {Server} io - Socket.IO server instance
  * @param {Socket} socket - Socket instance
  * @param {string} roomId - Room ID
  */
-function leaveRoom(socket, roomId) {
+function leaveRoom(io, socket, roomId) {
+  socket.leave(roomId);
+  removePlayerFromRoom(io, roomId, socket.userId, socket.username);
+}
+
+/**
+ * Remove a player from a room and clean up any game in progress
+ * @param {Server} io - Socket.IO server instance
+ * @param {string} roomId - Room ID
+ * @param {string} userId - User ID of the leaving player
+ * @param {string} username - Username of the leaving player
+ */
+function removePlayerFromRoom(io, roomId, userId, username) {
   const room = rooms.get(roomId);
   if (!room) return;
 
+  cancelDisconnectTimer(roomId, userId);
+
   // Remove player from room
-  const playerIndex = room.players.findIndex(p => p.userId === socket.userId);
+  const playerIndex = room.players.findIndex(p => p.userId === userId);
   if (playerIndex !== -1) {
     room.players.splice(playerIndex, 1);
   }
-
-  socket.leave(roomId);
 
   // If room is empty, delete it
   if (room.players.length === 0) {
     rooms.delete(roomId);
     gameHandlers.cleanupGame(roomId);
-  } 
+    io.emit('roomsList', Array.from(rooms.values()));
+    return;
+  }
+
+  // Hand over room ownership so remaining players can restart the game
+  if (room.creatorId === userId) {
+    room.creatorId = room.players[0].userId;
+  }
+
   // If game was in progress, handle interruption
-  else if (room.status === 'playing') {
+  if (room.status === 'playing') {
     const game = gameHandlers.getActiveGame(roomId);
     if (game) {
-      // Mark game as interrupted
-      gameHandlers.processGameMove(socket, roomId, { type: 'interrupt' }, socket.userId, rooms);
-      
-      socket.to(roomId).emit('gameInterrupted', { 
-        userId: socket.userId, 
-        username: socket.username 
-      });
+      // End the interrupted game so it can't linger as a stale 'playing' game
+      gameHandlers.cleanupGame(roomId);
+      io.to(roomId).emit('gameInterrupted', { userId, username });
     }
     room.status = 'waiting';
   }
 
-  // Update room list
-  socket.to(roomId).emit('roomsList', Array.from(rooms.values()));
+  // Notify remaining players and update the room list for everyone
+  io.to(roomId).emit('playerLeft', { userId, username, room });
+  io.emit('roomsList', Array.from(rooms.values()));
+}
+
+/**
+ * Schedule removal of a disconnected player after the grace period
+ * @param {Server} io - Socket.IO server instance
+ * @param {string} roomId - Room ID
+ * @param {string} userId - User ID of the disconnected player
+ */
+function scheduleDisconnectRemoval(io, roomId, userId) {
+  cancelDisconnectTimer(roomId, userId);
+  const timerKey = `${roomId}:${userId}`;
+  const timer = setTimeout(() => {
+    disconnectTimers.delete(timerKey);
+    const room = rooms.get(roomId);
+    if (!room) return;
+    const player = room.players.find(p => p.userId === userId);
+    if (player && player.disconnected) {
+      removePlayerFromRoom(io, roomId, userId, player.username);
+    }
+  }, DISCONNECT_GRACE_MS);
+  disconnectTimers.set(timerKey, timer);
+}
+
+/**
+ * Cancel a pending disconnect-removal timer
+ * @param {string} roomId - Room ID
+ * @param {string} userId - User ID
+ */
+function cancelDisconnectTimer(roomId, userId) {
+  const timerKey = `${roomId}:${userId}`;
+  const timer = disconnectTimers.get(timerKey);
+  if (timer) {
+    clearTimeout(timer);
+    disconnectTimers.delete(timerKey);
+  }
 }
 
 module.exports = setupSocketHandlers;

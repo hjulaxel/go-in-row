@@ -42,9 +42,10 @@ function startGame(io, roomId, rooms) {
     // Store game engine with the game state
     gameState._engine = gameEngine;
     activeGames.set(roomId, gameState);
-    
-    // Notify players that game has started
-    io.to(roomId).emit('gameStarted', gameState);
+
+    // Notify players that game has started (don't send engine to clients)
+    const { _engine, ...gameStatePayload } = gameState;
+    io.to(roomId).emit('gameStarted', gameStatePayload);
   } catch (error) {
     console.error('Error starting game:', error);
     room.status = 'waiting';
@@ -73,23 +74,27 @@ function processGameMove(io, roomId, move, userId, rooms) {
     return { error: 'Game engine not found' };
   }
   
-  // Process the move
-  const result = gameEngine.processMove(gameState, move, userId);
-  
+  // Process the move (never let a malformed move crash the server)
+  let result;
+  try {
+    result = gameEngine.processMove(gameState, move, userId);
+  } catch (error) {
+    console.error('Error processing move:', error);
+    return { error: 'Invalid move' };
+  }
+
   if (result.error) {
     return result;
   }
-  
-  // Update game state
-  const updatedState = result.gameState;
-  delete updatedState._engine; // Don't send engine to clients
-  
+
   // Store updated game state with engine
+  const updatedState = result.gameState;
   updatedState._engine = gameEngine;
   activeGames.set(roomId, updatedState);
-  
-  // Send update to clients
-  io.to(roomId).emit('gameUpdate', updatedState);
+
+  // Send update to clients (don't send engine to clients)
+  const { _engine, ...statePayload } = updatedState;
+  io.to(roomId).emit('gameUpdate', statePayload);
   
   // Handle game over
   if (updatedState.status === 'finished') {

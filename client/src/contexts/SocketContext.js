@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 
@@ -31,18 +31,37 @@ export function SocketProvider({ children }) {
     const socketConnection = io(serverUrl, {
       autoConnect: true,
       reconnection: true,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: Infinity, // Never give up; a redeploy can take longer than a few retries
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
       timeout: 10000, // 10 second timeout for connection
       auth: {
         sessionId: localStorage.getItem('sessionId')
       }
     });
-    
+
     // Set up event listeners
     socketConnection.on('connect', () => {
       console.log('Connected to server');
       setConnected(true);
+
+      // Re-register on every (re)connect so the server socket always has a
+      // username before any queued room actions are processed
+      const storedUser = localStorage.getItem('gameUser');
+      if (storedUser) {
+        try {
+          const userObj = JSON.parse(storedUser);
+          if (userObj && userObj.username) {
+            socketConnection.emit('register', { username: userObj.username }, (response) => {
+              if (response && response.error) {
+                console.error('Re-registration error:', response.error);
+              }
+            });
+          }
+        } catch (error) {
+          console.error('Failed to re-register stored user:', error);
+        }
+      }
     });
     
     socketConnection.on('disconnect', () => {
@@ -67,7 +86,9 @@ export function SocketProvider({ children }) {
       if (storedUser) {
         try {
           const userObj = JSON.parse(storedUser);
-          if (userObj && !userObj.userId) {
+          // Adopt the server-sent userId whenever it differs (e.g. after a
+          // server restart wiped the old session), not only when it is missing
+          if (userObj && userObj.userId !== userId) {
             userObj.userId = userId;
             localStorage.setItem('gameUser', JSON.stringify(userObj));
             // Update the auth context
@@ -109,35 +130,34 @@ export function SocketProvider({ children }) {
     }
   }, [socket, user, login]);
   
-  // Socket context value
-  const value = {
+  // Helper method to emit events with Promise wrapper
+  const emitWithAck = useCallback((event, data, timeout = 10000) => {
+    return new Promise((resolve, reject) => {
+      if (!socket) {
+        reject(new Error('Socket not connected'));
+        return;
+      }
+
+      // socket.timeout() cancels the ack AND removes the buffered packet on
+      // timeout, so a timed-out request can't still execute after a reconnect
+      socket.timeout(timeout).emit(event, data, (err, response) => {
+        if (err) {
+          reject(new Error(`Request timed out after ${timeout}ms`));
+        } else if (response && response.error) {
+          reject(new Error(response.error));
+        } else {
+          resolve(response);
+        }
+      });
+    });
+  }, [socket]);
+
+  // Socket context value (memoized so consumers' effects don't re-run on every render)
+  const value = useMemo(() => ({
     socket,
     connected,
-    
-    // Helper method to emit events with Promise wrapper
-    emitWithAck: (event, data, timeout = 10000) => {
-      return new Promise((resolve, reject) => {
-        if (!socket) {
-          reject(new Error('Socket not connected'));
-          return;
-        }
-        
-        // Set up timeout
-        const timeoutId = setTimeout(() => {
-          reject(new Error(`Request timed out after ${timeout}ms`));
-        }, timeout);
-        
-        socket.emit(event, data, (response) => {
-          clearTimeout(timeoutId);
-          if (response && response.error) {
-            reject(new Error(response.error));
-          } else {
-            resolve(response);
-          }
-        });
-      });
-    }
-  };
+    emitWithAck
+  }), [socket, connected, emitWithAck]);
   
   return (
     <SocketContext.Provider value={value}>

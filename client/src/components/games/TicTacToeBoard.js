@@ -19,26 +19,40 @@ const BoardGrid = styled.div`
   aspect-ratio: 1 / 1;
 `;
 
-const Cell = styled.div`
+const Cell = styled.button`
+  appearance: none;
+  border: 1px solid var(--border-color, #2c3658);
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: ${props => props.isWinning ? '#4caf5066' : '#f5f5f5'};
-  border-radius: 8px;
-  font-size: 2.5rem;
+  background-color: ${props => (props.$isWinning ? 'rgba(47, 191, 130, 0.25)' : 'var(--surface-2, #1f2742)')};
+  border-radius: 10px;
+  font-size: clamp(2rem, 10vw, 3rem);
   font-weight: bold;
-  cursor: ${props => props.onClick && !props.disabled ? 'pointer' : 'default'};
-  transition: all 0.2s ease;
+  font-family: inherit;
+  cursor: ${props => (props.disabled ? 'default' : 'pointer')};
+  transition: background-color 0.15s ease;
   user-select: none;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  
-  &:hover {
-    background-color: ${props => props.onClick && !props.disabled ? '#e0e0e0' : props.isWinning ? '#4caf5066' : '#f5f5f5'};
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: ${props => (props.$isWinning ? 'rgba(47, 191, 130, 0.25)' : 'var(--surface-3, #283153)')};
+    }
+  }
+
+  &:active:not(:disabled) {
+    background-color: var(--surface-3, #283153);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color, #5b7cfa);
+    outline-offset: 2px;
   }
 `;
 
 const Symbol = styled.span`
-  color: ${props => props.symbol === 'X' ? '#f44336' : '#2196f3'};
+  color: ${props => (props.$symbol === 'X' ? 'var(--player-x, #ff7b7b)' : 'var(--player-o, #62b0ff)')};
 `;
 
 /**
@@ -48,35 +62,38 @@ const TicTacToeBoard = ({ game, onMove, currentPlayer }) => {
   if (!game || !game.board) {
     return <div>Loading game...</div>;
   }
-  
+
   const isPlayerTurn = game.currentTurn === currentPlayer;
   const isGameActive = game.status === 'playing';
-  
+  const canInteract = isGameActive && isPlayerTurn && typeof onMove === 'function';
+
   // Handle cell click
   const handleCellClick = (position) => {
-    if (!isGameActive || !isPlayerTurn || game.board[position] !== null) {
+    if (!canInteract || game.board[position] !== null) {
       return;
     }
-    
+
     onMove(position);
   };
-  
+
   // Check if a cell is part of the winning line
   const isWinningCell = (position) => {
     return game.winningLine && game.winningLine.includes(position);
   };
-  
+
   return (
     <BoardContainer>
       <BoardGrid>
         {game.board.map((cell, index) => (
-          <Cell 
+          <Cell
             key={index}
+            type="button"
             onClick={() => handleCellClick(index)}
-            disabled={!isGameActive || !isPlayerTurn || cell !== null}
-            isWinning={isWinningCell(index)}
+            disabled={!canInteract || cell !== null}
+            aria-label={`Square ${index + 1}${cell ? `, ${cell}` : ', empty'}`}
+            $isWinning={isWinningCell(index)}
           >
-            {cell && <Symbol symbol={cell}>{cell}</Symbol>}
+            {cell && <Symbol $symbol={cell}>{cell}</Symbol>}
           </Cell>
         ))}
       </BoardGrid>

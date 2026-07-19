@@ -1,81 +1,107 @@
-import React from 'react';
-import styled from 'styled-components';
+import React, { useState, useRef, useEffect } from 'react';
+import styled, { keyframes } from 'styled-components';
 
 const BoardContainer = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
-  max-width: 600px;
+  max-width: 620px;
+  min-width: 0;
   margin: 0 auto;
-  padding: 20px;
+`;
+
+/*
+ * On narrow screens the grid keeps a minimum cell size (30px) and scrolls
+ * horizontally instead of shrinking intersections below tappable size.
+ */
+const BoardScroller = styled.div`
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 8px;
 `;
 
 const BoardGrid = styled.div.attrs(props => ({
   style: {
-    gridTemplateColumns: `repeat(${props.size}, 1fr)`,
-    gridTemplateRows: `repeat(${props.size}, 1fr)`
+    gridTemplateColumns: `repeat(${props.$size}, minmax(30px, 1fr))`,
+    minWidth: `${props.$size * 32 + 12}px`
   }
 }))`
   display: grid;
   gap: 2px;
   width: 100%;
-  aspect-ratio: 1 / 1;
-  background-color: #DEB887;
-  padding: 8px;
-  border-radius: 4px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  background-color: var(--board-wood, #deb887);
+  padding: 6px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 `;
 
-const Cell = styled.div`
+const Cell = styled.button`
+  appearance: none;
+  border: none;
+  padding: 0;
+  aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: ${props => {
-    if (props.isWinning) return '#4caf5066';
-    if (props.isKoPoint) return '#FFA50066';
-    if (props.isLastMove) return '#90EE9066';
-    return '#DEB887';
+    if (props.$isWinning) return '#4caf5066';
+    if (props.$isKoPoint) return '#ffa50066';
+    if (props.$isLastMove) return '#90ee9066';
+    return 'var(--board-wood, #deb887)';
   }};
   border-radius: 2px;
-  cursor: ${props => props.onClick && !props.disabled ? 'pointer' : 'default'};
-  transition: all 0.2s ease;
+  cursor: ${props => (props.disabled ? 'default' : 'pointer')};
+  transition: background-color 0.15s ease;
   user-select: none;
   position: relative;
-  
-  &:hover {
-    background-color: ${props => {
-      if (props.onClick && !props.disabled) {
-        if (props.isKoPoint) return '#FFA50099';
-        return '#D2B48C';
-      }
-      return props.isWinning ? '#4caf5066' : props.isKoPoint ? '#FFA50066' : '#DEB887';
-    }};
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: ${props => {
+        if (props.$isKoPoint) return '#ffa50099';
+        if (props.$isWinning) return '#4caf5066';
+        return '#d2b48c';
+      }};
+    }
   }
-  
+
+  &:active:not(:disabled) {
+    background-color: #c9a266;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color, #5b7cfa);
+    outline-offset: -2px;
+    z-index: 1;
+  }
+
   &::before {
     content: '';
     position: absolute;
-    width: ${props => props.size > 10 ? '70%' : '80%'};
-    height: ${props => props.size > 10 ? '70%' : '80%'};
+    width: ${props => (props.$size > 10 ? '72%' : '80%')};
+    height: ${props => (props.$size > 10 ? '72%' : '80%')};
     border-radius: 50%;
     background-color: ${props => {
-      if (props.player === 1) return '#000000';
-      if (props.player === 2) return '#FFFFFF';
+      if (props.$player === 1) return 'var(--stone-black, #14161c)';
+      if (props.$player === 2) return 'var(--stone-white, #f4f1e8)';
       return 'transparent';
     }};
-    box-shadow: ${props => props.player ? '0 2px 4px rgba(0, 0, 0, 0.3)' : 'none'};
-    border: ${props => props.player === 2 ? '1px solid #000000' : 'none'};
+    box-shadow: ${props => (props.$player ? '0 2px 4px rgba(0, 0, 0, 0.35)' : 'none')};
+    border: ${props => (props.$player === 2 ? '1px solid rgba(0, 0, 0, 0.55)' : 'none')};
   }
 `;
 
-const GameInfo = styled.div`
+const GameInfoStrip = styled.div`
   display: flex;
   justify-content: space-around;
+  gap: 10px;
   width: 100%;
-  margin-top: 15px;
+  margin-top: 14px;
   padding: 10px;
-  background-color: #f5f5f5;
+  background-color: var(--surface-2, #1f2742);
+  border: 1px solid var(--border-color, #2c3658);
   border-radius: 8px;
   font-size: 14px;
 `;
@@ -84,27 +110,59 @@ const PlayerInfo = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
-  
+  gap: 4px;
+  min-width: 0;
+
   .player-label {
     font-weight: bold;
-    margin-bottom: 5px;
-    color: ${props => props.isCurrentTurn ? '#4caf50' : '#666'};
+    color: ${props => (props.$isCurrentTurn ? 'var(--success-color, #2fbf82)' : 'var(--text-muted, #93a0c4)')};
+    text-align: center;
+    overflow-wrap: anywhere;
   }
-  
+
+  .turn-tag {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background-color: ${props => (props.$isCurrentTurn ? 'rgba(47, 191, 130, 0.15)' : 'transparent')};
+    color: var(--success-color, #2fbf82);
+  }
+
   .captured-count {
-    color: #666;
+    color: var(--text-muted, #93a0c4);
     font-size: 12px;
   }
 `;
 
+const shake = keyframes`
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+`;
+
+const MoveNotice = styled.div`
+  margin-top: 10px;
+  padding: 8px 14px;
+  background-color: rgba(245, 184, 61, 0.12);
+  border: 1px solid rgba(245, 184, 61, 0.45);
+  border-radius: 8px;
+  font-size: 13px;
+  color: #f5cf7c;
+  text-align: center;
+  animation: ${shake} 0.3s ease;
+`;
+
 const KoWarning = styled.div`
   margin-top: 10px;
-  padding: 8px;
-  background-color: #fff3cd;
-  border: 1px solid #ffc107;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #856404;
+  padding: 8px 14px;
+  background-color: rgba(255, 165, 0, 0.12);
+  border: 1px solid rgba(255, 165, 0, 0.45);
+  border-radius: 8px;
+  font-size: 13px;
+  color: #ffc46b;
   text-align: center;
 `;
 
@@ -112,6 +170,14 @@ const KoWarning = styled.div`
  * Go-in-Row game board component
  */
 const GoInRowBoard = ({ game, onMove, currentPlayer }) => {
+  const [notice, setNotice] = useState('');
+  const [noticeKey, setNoticeKey] = useState(0);
+  const noticeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => clearTimeout(noticeTimerRef.current);
+  }, []);
+
   if (!game || !game.board) {
     return <div>Loading game...</div>;
   }
@@ -119,20 +185,31 @@ const GoInRowBoard = ({ game, onMove, currentPlayer }) => {
   const boardSize = game.board.length;
   const isPlayerTurn = game.currentTurn === currentPlayer;
   const isGameActive = game.status === 'playing';
+  const canInteract = isGameActive && isPlayerTurn && typeof onMove === 'function';
 
-  // Get current player's playerNumber
-  const currentPlayerObj = game.players.find(p => p.userId === currentPlayer);
-  const currentPlayerNumber = currentPlayerObj ? currentPlayerObj.playerNumber : null;
+  // Brief feedback when tapping an invalid intersection
+  const flashNotice = (message) => {
+    setNotice(message);
+    setNoticeKey(k => k + 1); // retrigger the shake animation
+    clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setNotice(''), 2000);
+  };
 
   // Handle cell click
   const handleCellClick = (row, col) => {
-    if (!isGameActive || !isPlayerTurn || game.board[row][col] !== null) {
+    if (!canInteract) {
+      return;
+    }
+
+    if (game.board[row][col] !== null) {
+      flashNotice('That intersection is already occupied.');
       return;
     }
 
     // Check Ko rule
     if (game.koPoint && game.koPoint.row === row && game.koPoint.col === col) {
-      return; // Ko point is not clickable
+      flashNotice('The Ko rule blocks the highlighted point this turn.');
+      return;
     }
 
     onMove({ row, col });
@@ -161,43 +238,58 @@ const GoInRowBoard = ({ game, onMove, currentPlayer }) => {
 
   return (
     <BoardContainer>
-      <BoardGrid size={boardSize}>
-        {game.board.map((row, rowIndex) =>
-          row.map((cell, colIndex) => (
-            <Cell
-              key={`${rowIndex}-${colIndex}`}
-              onClick={() => handleCellClick(rowIndex, colIndex)}
-              disabled={!isGameActive || !isPlayerTurn || cell !== null}
-              player={cell}
-              isWinning={isWinningCell(rowIndex, colIndex)}
-              isKoPoint={isKoPoint(rowIndex, colIndex)}
-              isLastMove={isLastMove(rowIndex, colIndex)}
-              size={boardSize}
-            />
-          ))
-        )}
-      </BoardGrid>
+      <BoardScroller>
+        <BoardGrid $size={boardSize}>
+          {game.board.map((row, rowIndex) =>
+            row.map((cell, colIndex) => (
+              <Cell
+                key={`${rowIndex}-${colIndex}`}
+                type="button"
+                onClick={() => handleCellClick(rowIndex, colIndex)}
+                disabled={!canInteract}
+                aria-label={`Intersection row ${rowIndex + 1}, column ${colIndex + 1}${
+                  cell === 1 ? ', black stone' : cell === 2 ? ', white stone' : ', empty'
+                }`}
+                $player={cell}
+                $isWinning={isWinningCell(rowIndex, colIndex)}
+                $isKoPoint={isKoPoint(rowIndex, colIndex)}
+                $isLastMove={isLastMove(rowIndex, colIndex)}
+                $size={boardSize}
+              />
+            ))
+          )}
+        </BoardGrid>
+      </BoardScroller>
 
-      <GameInfo>
+      <GameInfoStrip>
         {game.players.map((player) => {
           const isCurrentTurn = game.currentTurn === player.userId;
+          const isViewer = player.userId === currentPlayer;
           return (
-            <PlayerInfo key={player.userId} isCurrentTurn={isCurrentTurn}>
+            <PlayerInfo key={player.userId} $isCurrentTurn={isCurrentTurn}>
               <div className="player-label">
-                {player.username} {player.userId === currentPlayer && '(You)'}
-                {isCurrentTurn && ' - Your Turn'}
+                {player.playerNumber === 1 ? '● ' : '○ '}
+                {player.username}
+                {isViewer && ' (you)'}
               </div>
+              {isCurrentTurn && (
+                <span className="turn-tag">
+                  {isViewer ? 'Your turn' : 'Their turn'}
+                </span>
+              )}
               <div className="captured-count">
                 Captured: {getCapturedCount(player.playerNumber)}
               </div>
             </PlayerInfo>
           );
         })}
-      </GameInfo>
+      </GameInfoStrip>
 
-      {game.koPoint && isPlayerTurn && (
+      {notice && <MoveNotice key={noticeKey} role="status">{notice}</MoveNotice>}
+
+      {!notice && game.koPoint && isPlayerTurn && isGameActive && (
         <KoWarning>
-          ⚠️ Ko rule active: You cannot play at ({game.koPoint.row}, {game.koPoint.col})
+          Ko rule active: the highlighted point can&apos;t be played this turn.
         </KoWarning>
       )}
     </BoardContainer>
