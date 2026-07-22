@@ -24,6 +24,7 @@
   --stone-black: #14161c;
   --stone-white: #f4f1e8;
   --board-wood: #deb887;
+  --board-line: #8b6b43;
 
   /* Legacy aliases still referenced by components */
   --background-color: var(--bg);

@@ -31,8 +31,11 @@ const BoardGrid = styled.div.attrs(props => ({
   display: grid;
   gap: 2px;
   width: 100%;
-  background-color: var(--board-wood, #deb887);
-  padding: 6px;
+  /* Grid lines: the gap and inner padding reveal the line color between the
+   * wood-colored cells; the border keeps a warm wood frame around the board. */
+  background-color: var(--board-line, #8b6b43);
+  padding: 2px;
+  border: 6px solid var(--board-wood, #deb887);
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 `;
