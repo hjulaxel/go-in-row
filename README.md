@@ -14,6 +14,8 @@ client — and deployed on [Railway](https://railway.app).
 - **Board:** 13×13 grid.
 - **Players:** exactly 2 (Player 1 and Player 2), turn-based.
 - **Win condition:** first player to get **5 in a row** wins.
+- **In-game actions:** resign, offer a draw, or ask for a takeback of your
+  last move (draws and takebacks must be accepted by the opponent).
 - **Go mechanics:**
   - **Capture** — a stone or connected group with no remaining liberties is
     captured and removed from the board.
@@ -118,9 +120,9 @@ go-in-row/
 
 - `BOT_PLAN.md` — design notes for an AI opponent (work in progress).
 - `prd.md` — the original product-requirements document this project grew from.
-- The repository also contains earlier experimental code (a Python/FastAPI
-  backend, alternate frontends, and ML experiments) that is not part of the
-  currently deployed Node + React app.
+- Earlier experimental code (a Python/FastAPI backend, alternate frontends,
+  and ML experiments) has been removed from `main`; it lives on in older
+  branches such as `model-showdown` and `AI`.
 
 ## License
 

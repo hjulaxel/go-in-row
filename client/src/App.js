@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { SocketProvider, useSocket } from './contexts/SocketContext';
 import { AuthProvider } from './contexts/AuthContext';
+import TopBar from './components/TopBar';
 import Home from './components/Home';
 import Lobby from './components/Lobby';
 import GameRoom from './components/GameRoom';
@@ -52,6 +53,7 @@ function App() {
       <AuthProvider>
         <SocketProvider>
           <ConnectionBanner />
+          <TopBar />
           <div className="app-container">
             <Routes>
               <Route path="/" element={<Home />} />

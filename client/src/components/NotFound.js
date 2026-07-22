@@ -7,29 +7,28 @@ const NotFoundContainer = styled.div`
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 80vh;
+  min-height: 60vh;
   text-align: center;
 `;
 
 const ErrorCode = styled.h1`
-  font-size: 6rem;
-  margin-bottom: 1rem;
-  color: var(--primary-color);
+  font-size: 4rem;
+  margin-bottom: 8px;
+  color: var(--text-muted);
 `;
 
 const Message = styled.p`
-  font-size: 1.5rem;
-  margin-bottom: 2rem;
+  font-size: 1.05rem;
+  color: var(--text-muted);
+  margin-bottom: 20px;
 `;
 
 function NotFound() {
   return (
     <NotFoundContainer>
       <ErrorCode>404</ErrorCode>
-      <Message>Oops! The page you're looking for doesn't exist.</Message>
-      <Link to="/" className="btn">
-        Go Home
-      </Link>
+      <Message>This page doesn't exist.</Message>
+      <Link to="/">Return home</Link>
     </NotFoundContainer>
   );
 }
