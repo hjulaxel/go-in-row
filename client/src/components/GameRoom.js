@@ -138,16 +138,6 @@ const PlayerRow = styled.div`
     flex-shrink: 0;
   }
 
-  .player-x {
-    background-color: var(--player-x);
-    color: #401318;
-  }
-
-  .player-o {
-    background-color: var(--player-o);
-    color: #0e2c47;
-  }
-
   .player-1 {
     background-color: var(--stone-black);
     color: var(--stone-white);
@@ -483,15 +473,10 @@ function GameRoom() {
       return;
     }
 
-    // Handle both formats: number (tic-tac-toe) or object (go-in-row)
-    const move = typeof moveData === 'number'
-      ? { position: moveData }
-      : moveData;
-
-    console.log('Making move:', { move, userId: user?.userId });
+    console.log('Making move:', { move: moveData, userId: user?.userId });
     socket.emit('gameMove', {
       roomId,
-      move
+      move: moveData
     });
   };
 
@@ -579,7 +564,7 @@ function GameRoom() {
     }
 
     // Get the appropriate game component based on game type
-    const gameType = room.gameType || 'tic-tac-toe';
+    const gameType = room.gameType || 'go-in-row';
     const GameComponent = getGameComponent(gameType);
 
     if (!GameComponent) {
@@ -723,11 +708,8 @@ function GameRoom() {
           <GameInfo>
             <h3>Players</h3>
             {game.players.map(player => {
-              // Handle different game types: tic-tac-toe uses symbol, go-in-row uses playerNumber
-              const displaySymbol = player.symbol || (player.playerNumber === 1 ? '●' : '○');
-              const symbolClass = player.symbol
-                ? `player-${player.symbol.toLowerCase()}`
-                : `player-${player.playerNumber}`;
+              const displaySymbol = player.playerNumber === 1 ? '●' : '○';
+              const symbolClass = `player-${player.playerNumber}`;
 
               return (
                 <PlayerRow key={player.userId}>

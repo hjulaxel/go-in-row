@@ -94,7 +94,7 @@ function setupSocketHandlers(io) {
     });  
 
     // Handle room creation
-    socket.on('createRoom', ({ roomName, maxPlayers = 2, gameType = 'tic-tac-toe' }, callback) => {
+    socket.on('createRoom', ({ roomName, maxPlayers = 2, gameType = 'go-in-row' }, callback) => {
       console.log(`Create room request - User: ${socket.username}, Game: ${gameType}, Max: ${maxPlayers}`);
       const startTime = Date.now();
       

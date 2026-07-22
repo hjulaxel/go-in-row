@@ -25,8 +25,8 @@ function startGame(io, roomId, rooms) {
   room.status = 'playing';
   
   try {
-    // Create game engine based on room's gameType (default to tic-tac-toe if not specified)
-    const gameType = room.gameType || 'tic-tac-toe';
+    // Create game engine based on room's gameType (default to go-in-row if not specified)
+    const gameType = room.gameType || 'go-in-row';
     const gameEngine = gameRegistry.createGameEngine(gameType);
     
     // Initialize game state

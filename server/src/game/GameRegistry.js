@@ -1,4 +1,3 @@
-const TicTacToeEngine = require('./TicTacToeEngine');
 const GoInRowEngine = require('./GoInRowEngine');
 
 /**
@@ -8,16 +7,6 @@ class GameRegistry {
   constructor() {
     this.engines = new Map();
     this.configs = new Map();
-    
-    // Register default games
-    this.registerGame('tic-tac-toe', TicTacToeEngine, {
-      displayName: 'Tic-tac-toe',
-      description: 'Classic 3x3 tic-tac-toe game',
-      minPlayers: 2,
-      maxPlayers: 2,
-      boardSize: 3,
-      winCondition: 3
-    });
     
     // Register Go-in-Row game
     this.registerGame('go-in-row', GoInRowEngine, {

@@ -125,8 +125,8 @@ function Home() {
         Go in Row
       </Logo>
       <Tagline>
-        Play Go in Row — five in a row with go-style captures — or classic
-        Tic-tac-toe, live against a friend.
+        Play Go in Row — five in a row with go-style captures, live against a
+        friend.
       </Tagline>
 
       <LoginForm onSubmit={handleSubmit}>
@@ -159,13 +159,6 @@ function Home() {
           <p>
             Get five stones in a row on a 13×13 board. Surround enemy pairs to
             capture them — five captures also wins.
-          </p>
-        </GameCard>
-        <GameCard>
-          <h3>× Tic-tac-toe</h3>
-          <p>
-            The classic three-in-a-row. Quick rounds, perfect while you wait
-            for a rematch.
           </p>
         </GameCard>
       </GamesRow>

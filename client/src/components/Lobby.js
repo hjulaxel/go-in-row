@@ -222,7 +222,6 @@ const Badge = styled.span`
 `;
 
 const GAME_TYPE_LABELS = {
-  'tic-tac-toe': 'Tic-tac-toe',
   'go-in-row': 'Go in Row'
 };
 
@@ -232,7 +231,7 @@ function Lobby() {
   const [rooms, setRooms] = useState([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newRoomName, setNewRoomName] = useState('');
-  const [selectedGameType, setSelectedGameType] = useState('tic-tac-toe');
+  const [selectedGameType, setSelectedGameType] = useState('go-in-row');
   const [availableGameTypes, setAvailableGameTypes] = useState([]);
   const [joinError, setJoinError] = useState('');
   const [createError, setCreateError] = useState('');
@@ -398,7 +397,7 @@ function Lobby() {
               <Badge className={room.status}>{room.status}</Badge>
             </RoomHeader>
             <RoomBody>
-              <p>Game: <strong>{GAME_TYPE_LABELS[room.gameType] || room.gameType || 'Tic-tac-toe'}</strong></p>
+              <p>Game: <strong>{GAME_TYPE_LABELS[room.gameType] || room.gameType || 'Go in Row'}</strong></p>
               <p>Host: <strong>{room.createdBy}</strong></p>
               <p>Players: <strong>{room.players.length}/{room.maxPlayers}</strong></p>
               <p>Created: {new Date(room.createdAt).toLocaleString()}</p>
@@ -508,7 +507,7 @@ function Lobby() {
                       </option>
                     ))
                   ) : (
-                    <option value="tic-tac-toe">Tic-tac-toe</option>
+                    <option value="go-in-row">Go in Row</option>
                   )}
                 </select>
               </div>

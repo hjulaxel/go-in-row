@@ -1,4 +1,3 @@
-import TicTacToeBoard from './TicTacToeBoard';
 import GoInRowBoard from './GoInRowBoard';
 
 /**
@@ -6,7 +5,6 @@ import GoInRowBoard from './GoInRowBoard';
  * Maps game types to their respective React components
  */
 const gameComponents = {
-  'tic-tac-toe': TicTacToeBoard,
   'go-in-row': GoInRowBoard,
 };
 
