@@ -164,6 +164,56 @@ const PlayerRow = styled.div`
   }
 `;
 
+const ActionBar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+
+  .confirm-label {
+    font-size: 14px;
+    font-weight: 600;
+  }
+`;
+
+const RequestBanner = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  background-color: rgba(91, 124, 250, 0.12);
+  border: 1px solid rgba(91, 124, 250, 0.45);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+`;
+
+const PendingNote = styled.div`
+  margin-top: 14px;
+  padding: 10px 12px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 14px;
+`;
+
+const ActionNotice = styled.div`
+  margin-top: 10px;
+  font-size: 13px;
+  color: #f5cf7c;
+`;
+
 const InterruptedBanner = styled.div`
   width: 100%;
   max-width: 620px;
@@ -289,8 +339,11 @@ function GameRoom() {
   const [winner, setWinner] = useState(null);
   const [leftBy, setLeftBy] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [confirmingResign, setConfirmingResign] = useState(false);
+  const [notice, setNotice] = useState('');
   const hasJoinedRef = useRef(false);
   const copyTimerRef = useRef(null);
+  const noticeTimerRef = useRef(null);
 
   // Check authentication
   useEffect(() => {
@@ -299,9 +352,12 @@ function GameRoom() {
     }
   }, [user, navigate]);
 
-  // Clear any pending copy-feedback timer on unmount
+  // Clear any pending copy-feedback/notice timers on unmount
   useEffect(() => {
-    return () => clearTimeout(copyTimerRef.current);
+    return () => {
+      clearTimeout(copyTimerRef.current);
+      clearTimeout(noticeTimerRef.current);
+    };
   }, []);
 
   // Join room on component mount and re-join after a reconnect
@@ -395,6 +451,8 @@ function GameRoom() {
       setRestarting(false);
       setActionError('');
       setLeftBy(null);
+      setConfirmingResign(false);
+      setNotice('');
     });
 
     // Game update event
@@ -406,6 +464,7 @@ function GameRoom() {
       if (gameState.status === 'finished') {
         setGameOver(true);
         setWinner(gameState.winner);
+        setConfirmingResign(false);
       }
     });
 
@@ -433,6 +492,17 @@ function GameRoom() {
       setRestarting(false);
       setActionError('');
       setLeftBy(null);
+      setConfirmingResign(false);
+      setNotice('');
+    });
+
+    // Opponent declined a draw offer or takeback request
+    socket.on('requestDeclined', ({ type, byUsername }) => {
+      console.log('Request declined event:', { type, byUsername });
+      const label = type === 'draw' ? 'draw offer' : 'takeback request';
+      setNotice(`${byUsername || 'Your opponent'} declined the ${label}.`);
+      clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = setTimeout(() => setNotice(''), 4000);
     });
 
     // Game error event
@@ -455,6 +525,7 @@ function GameRoom() {
       socket.off('gameOver');
       socket.off('gameInterrupted');
       socket.off('gameRestarted');
+      socket.off('requestDeclined');
       socket.off('gameError');
       socket.off('newMessage');
     };
@@ -506,6 +577,25 @@ function GameRoom() {
     }
   };
 
+  const sendGameAction = async (event, data = {}) => {
+    try {
+      await emitWithAck(event, { roomId, ...data });
+    } catch (err) {
+      setActionError(err.message);
+    }
+  };
+
+  const handleResign = () => {
+    setConfirmingResign(false);
+    sendGameAction('resign');
+  };
+
+  const handleOfferDraw = () => sendGameAction('offerDraw');
+
+  const handleRequestTakeback = () => sendGameAction('requestTakeback');
+
+  const handleRespondRequest = (accept) => sendGameAction('respondRequest', { accept });
+
   const handleCopyInvite = async () => {
     const url = window.location.href;
     try {
@@ -555,6 +645,80 @@ function GameRoom() {
     if (winner === 'draw') return "It's a draw";
     if (winner === user?.userId) return 'You won!';
     return 'You lost';
+  };
+
+  // Explain how the game ended (resignation / draw agreement), if applicable
+  const endReasonText = () => {
+    if (!game) return null;
+    if (game.endReason === 'resignation') {
+      const resigned = game.players.find(p => p.userId === game.resignedBy);
+      if (resigned?.userId === user?.userId) return 'You resigned.';
+      return `${resigned?.username || 'Your opponent'} resigned.`;
+    }
+    if (game.endReason === 'agreement') return 'Draw by agreement.';
+    return null;
+  };
+
+  // In-game actions: incoming request banner, own pending request, or the
+  // resign / draw / takeback buttons
+  const renderGameActions = () => {
+    const pending = game?.pendingRequest;
+
+    if (pending && pending.from !== user?.userId) {
+      return (
+        <RequestBanner role="alert">
+          <span>
+            <strong>{pending.fromUsername || 'Your opponent'}</strong>{' '}
+            {pending.type === 'draw' ? 'offers a draw.' : 'asks to take back their last move.'}
+          </span>
+          <div className="actions">
+            <button className="btn btn-sm" onClick={() => handleRespondRequest(true)} disabled={!connected}>
+              Accept
+            </button>
+            <button className="btn btn-secondary btn-sm" onClick={() => handleRespondRequest(false)} disabled={!connected}>
+              Decline
+            </button>
+          </div>
+        </RequestBanner>
+      );
+    }
+
+    if (pending) {
+      return (
+        <PendingNote>
+          Waiting for {getOpponent()?.username || 'your opponent'} to answer your{' '}
+          {pending.type === 'draw' ? 'draw offer' : 'takeback request'}…
+        </PendingNote>
+      );
+    }
+
+    if (confirmingResign) {
+      return (
+        <ActionBar>
+          <span className="confirm-label">Resign this game?</span>
+          <button className="btn btn-danger btn-sm" onClick={handleResign} disabled={!connected}>
+            Yes, resign
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={() => setConfirmingResign(false)}>
+            Cancel
+          </button>
+        </ActionBar>
+      );
+    }
+
+    return (
+      <ActionBar>
+        <button className="btn btn-secondary btn-sm" onClick={handleOfferDraw} disabled={!connected}>
+          Offer draw
+        </button>
+        <button className="btn btn-secondary btn-sm" onClick={handleRequestTakeback} disabled={!connected}>
+          Ask takeback
+        </button>
+        <button className="btn btn-danger btn-sm" onClick={() => setConfirmingResign(true)} disabled={!connected}>
+          Resign
+        </button>
+      </ActionBar>
+    );
   };
 
   // Render game board, waiting card, or interrupted state
@@ -620,6 +784,7 @@ function GameRoom() {
               {game.winner === 'draw' ? 'Game ended in a draw' :
                game.winner === user?.userId ? 'You won!' : 'You lost'}
             </div>
+            {endReasonText() && <div className="hint">{endReasonText()}</div>}
             {isCreator ? (
               <button className="btn" onClick={handleRestartGame} disabled={restarting}>
                 {restarting ? 'Restarting...' : 'Play Again'}
@@ -740,6 +905,9 @@ function GameRoom() {
                 <span className="turn-chip them">Game over — {resultText()}</span>
               )}
             </div>
+
+            {game.status === 'playing' && renderGameActions()}
+            {notice && <ActionNotice role="status">{notice}</ActionNotice>}
           </GameInfo>
         )}
 
@@ -775,11 +943,12 @@ function GameRoom() {
 
             <h2>{resultText()}</h2>
             <div className="subtitle">
-              {winner === 'draw'
-                ? 'Nobody wins this one.'
-                : winner === user?.userId
-                  ? 'Well played.'
-                  : `${getOpponent()?.username || 'Your opponent'} takes the game.`}
+              {endReasonText() ||
+                (winner === 'draw'
+                  ? 'Nobody wins this one.'
+                  : winner === user?.userId
+                    ? 'Well played.'
+                    : `${getOpponent()?.username || 'Your opponent'} takes the game.`)}
             </div>
 
             {!isCreator && (
