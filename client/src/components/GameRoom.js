@@ -8,7 +8,7 @@ import ChatBox from './ChatBox';
 
 const GameRoomContainer = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) 300px;
   gap: 16px;
   align-items: start;
 
@@ -20,7 +20,7 @@ const GameRoomContainer = styled.div`
 const GameSection = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
 `;
 
@@ -29,30 +29,12 @@ const GameHeader = styled.div`
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 12px 18px;
-  background-color: var(--surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
 
   h2 {
-    font-size: 1.15rem;
+    font-size: 1.05rem;
     overflow-wrap: anywhere;
-  }
-`;
-
-const GameInfo = styled.div`
-  background-color: var(--surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  padding: 14px 18px;
-
-  h3 {
-    font-size: 0.78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text-muted);
-    margin-bottom: 10px;
   }
 `;
 
@@ -61,16 +43,8 @@ const GameBoardContainer = styled.div`
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  min-height: 300px;
+  min-height: 280px;
   min-width: 0;
-  background-color: var(--surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  padding: 16px;
-
-  @media (max-width: 600px) {
-    padding: 8px;
-  }
 `;
 
 const ChatSection = styled.div`
@@ -88,16 +62,21 @@ const ChatSection = styled.div`
 
 const WaitingCard = styled.div`
   text-align: center;
-  padding: 28px 16px;
+  padding: 28px 24px;
   max-width: 460px;
   width: 100%;
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
 
   h2 {
+    font-size: 1.15rem;
     margin-bottom: 8px;
   }
 
   p {
     color: var(--text-muted);
+    font-size: 14px;
     margin-bottom: 16px;
   }
 `;
@@ -110,72 +89,28 @@ const InviteRow = styled.div`
   input {
     flex: 1;
     min-width: 0;
-    padding: 10px 12px;
+    padding: 8px 10px;
     font-size: 13px;
     font-family: inherit;
     color: var(--text-color);
-    background-color: var(--surface-2);
+    background-color: var(--input-bg);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     text-overflow: ellipsis;
   }
 `;
 
-const PlayerRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-
-  .player-symbol {
-    width: 30px;
-    height: 30px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    font-weight: bold;
-    flex-shrink: 0;
-  }
-
-  .player-1 {
-    background-color: var(--stone-black);
-    color: var(--stone-white);
-    border: 1px solid var(--surface-3);
-  }
-
-  .player-2 {
-    background-color: var(--stone-white);
-    color: var(--stone-black);
-  }
-
-  .player-name {
-    overflow-wrap: anywhere;
-  }
-
-  .you-tag {
-    color: var(--text-muted);
-    font-size: 13px;
-  }
-
-  .current-turn {
-    font-weight: 700;
-    color: var(--primary-dark);
-  }
-`;
-
 const ActionBar = styled.div`
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-color);
 
   .confirm-label {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
+    color: var(--text-bright);
   }
 `;
 
@@ -185,10 +120,9 @@ const RequestBanner = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 14px;
   padding: 10px 12px;
-  background-color: rgba(91, 124, 250, 0.12);
-  border: 1px solid rgba(91, 124, 250, 0.45);
+  background-color: rgba(54, 146, 231, 0.1);
+  border: 1px solid rgba(54, 146, 231, 0.4);
   border-radius: var(--radius-sm);
   font-size: 14px;
 
@@ -199,34 +133,35 @@ const RequestBanner = styled.div`
 `;
 
 const PendingNote = styled.div`
-  margin-top: 14px;
   padding: 10px 12px;
-  background-color: var(--surface-2);
+  background-color: var(--surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 13px;
+  text-align: center;
 `;
 
 const ActionNotice = styled.div`
-  margin-top: 10px;
   font-size: 13px;
-  color: #f5cf7c;
+  color: var(--warning-color);
+  text-align: center;
 `;
 
 const InterruptedBanner = styled.div`
   width: 100%;
-  max-width: 620px;
+  max-width: 560px;
   margin-bottom: 16px;
-  padding: 14px 16px;
-  background-color: rgba(245, 184, 61, 0.12);
-  border: 1px solid rgba(245, 184, 61, 0.45);
+  padding: 12px 14px;
+  background-color: rgba(201, 162, 39, 0.08);
+  border: 1px solid rgba(201, 162, 39, 0.4);
   border-radius: var(--radius-sm);
-  color: #f5cf7c;
+  color: #cfb163;
+  font-size: 14px;
   text-align: center;
 
   strong {
-    color: #ffe1a3;
+    color: #e0c87e;
   }
 
   .actions {
@@ -241,18 +176,19 @@ const FinishedFooter = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin-top: 18px;
   text-align: center;
 
   .result {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 700;
+    color: var(--text-bright);
   }
 
   .hint {
     color: var(--text-muted);
-    font-size: 14px;
+    font-size: 13px;
   }
 `;
 
@@ -262,7 +198,7 @@ const GameOverModal = styled.div`
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(8, 10, 20, 0.75);
+  background-color: rgba(0, 0, 0, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -274,26 +210,27 @@ const GameOverContent = styled.div`
   position: relative;
   background-color: var(--surface);
   border: 1px solid var(--border-color);
-  padding: 32px 28px 28px;
+  padding: 28px 24px 24px;
   border-radius: var(--radius);
-  box-shadow: var(--box-shadow);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
   text-align: center;
-  max-width: 400px;
+  max-width: 380px;
   width: 100%;
 
   h2 {
     margin-bottom: 6px;
-    font-size: 1.6rem;
+    font-size: 1.4rem;
   }
 
   .subtitle {
     color: var(--text-muted);
+    font-size: 14px;
     margin-bottom: 16px;
   }
 
   .waiting-host {
     color: var(--text-muted);
-    font-size: 14px;
+    font-size: 13px;
     margin-bottom: 6px;
   }
 
@@ -319,7 +256,7 @@ const GameOverContent = styled.div`
   }
 
   .close-button:hover {
-    color: var(--text-color);
+    color: var(--text-bright);
   }
 `;
 
@@ -621,12 +558,6 @@ function GameRoom() {
     copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
-  // Determine if it's current player's turn
-  const isPlayerTurn = () => {
-    if (!game || !user) return false;
-    return game.currentTurn === user.userId;
-  };
-
   // Get opponent player
   const getOpponent = () => {
     if (!game) return null;
@@ -750,7 +681,7 @@ function GameRoom() {
                 Wait for a new opponent
               </button>
               <button className="btn btn-secondary btn-sm" onClick={handleLeaveGame}>
-                Back to Lobby
+                Back to lobby
               </button>
             </div>
           </InterruptedBanner>
@@ -787,7 +718,7 @@ function GameRoom() {
             {endReasonText() && <div className="hint">{endReasonText()}</div>}
             {isCreator ? (
               <button className="btn" onClick={handleRestartGame} disabled={restarting}>
-                {restarting ? 'Restarting...' : 'Play Again'}
+                {restarting ? 'Restarting...' : 'Play again'}
               </button>
             ) : (
               <div className="hint">
@@ -820,7 +751,7 @@ function GameRoom() {
           </InviteRow>
           <p>Players in room: {room.players.length}/{room.maxPlayers}</p>
           <button className="btn btn-secondary" onClick={handleLeaveGame}>
-            Leave Room
+            Leave room
           </button>
         </WaitingCard>
       );
@@ -839,7 +770,7 @@ function GameRoom() {
       <div className="container">
         <div className="alert alert-danger">{error}</div>
         <button className="btn" onClick={() => navigate('/lobby')}>
-          Back to Lobby
+          Back to lobby
         </button>
       </div>
     );
@@ -865,55 +796,16 @@ function GameRoom() {
         <GameHeader>
           <h2>{room.name}</h2>
           <button className="btn btn-secondary btn-sm" onClick={handleLeaveGame}>
-            Leave Game
+            Leave game
           </button>
         </GameHeader>
-
-        {game && game.status !== 'interrupted' && (
-          <GameInfo>
-            <h3>Players</h3>
-            {game.players.map(player => {
-              const displaySymbol = player.playerNumber === 1 ? '●' : '○';
-              const symbolClass = `player-${player.playerNumber}`;
-
-              return (
-                <PlayerRow key={player.userId}>
-                  <div className={`player-symbol ${symbolClass}`}>
-                    {displaySymbol}
-                  </div>
-                  <div className={`player-name ${game.currentTurn === player.userId ? 'current-turn' : ''}`}>
-                    {player.username}
-                    {player.userId === user?.userId && (
-                      <span className="you-tag"> (you)</span>
-                    )}
-                  </div>
-                </PlayerRow>
-              );
-            })}
-
-            <div style={{ marginTop: '12px' }}>
-              {game.status === 'playing' && (
-                isPlayerTurn() ? (
-                  <span className="turn-chip you">Your turn</span>
-                ) : (
-                  <span className="turn-chip them">
-                    Waiting for {getOpponent()?.username || 'opponent'}…
-                  </span>
-                )
-              )}
-              {game.status === 'finished' && (
-                <span className="turn-chip them">Game over — {resultText()}</span>
-              )}
-            </div>
-
-            {game.status === 'playing' && renderGameActions()}
-            {notice && <ActionNotice role="status">{notice}</ActionNotice>}
-          </GameInfo>
-        )}
 
         <GameBoardContainer>
           {renderGameBoard()}
         </GameBoardContainer>
+
+        {game && game.status === 'playing' && renderGameActions()}
+        {notice && <ActionNotice role="status">{notice}</ActionNotice>}
       </GameSection>
 
       <ChatSection>
@@ -960,14 +852,14 @@ function GameRoom() {
             <div className="buttons">
               {isCreator && (
                 <button className="btn" onClick={handleRestartGame} disabled={restarting}>
-                  {restarting ? 'Restarting...' : 'Play Again'}
+                  {restarting ? 'Restarting...' : 'Play again'}
                 </button>
               )}
               <button className="btn btn-secondary" onClick={() => setGameOver(false)}>
                 View board
               </button>
               <button className="btn btn-secondary" onClick={handleLeaveGame}>
-                Back to Lobby
+                Back to lobby
               </button>
             </div>
           </GameOverContent>

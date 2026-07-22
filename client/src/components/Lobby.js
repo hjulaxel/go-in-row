@@ -4,41 +4,15 @@ import { useSocket } from '../contexts/SocketContext';
 import { useAuth } from '../contexts/AuthContext';
 import styled from 'styled-components';
 
-const LobbyContainer = styled.div`
-  padding: 4px;
-`;
-
 const Header = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 20px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 18px;
 
   h1 {
-    font-size: 1.6rem;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .welcome {
-    color: var(--text-muted);
-  }
-
-  .welcome strong {
-    color: var(--text-color);
-  }
-
-  @media (max-width: 768px) {
-    flex-direction: column;
-    align-items: flex-start;
+    font-size: 1.3rem;
   }
 `;
 
@@ -48,86 +22,104 @@ const ListControls = styled.div`
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 
-  h2 {
-    font-size: 1rem;
+  .count {
+    font-size: 13px;
     color: var(--text-muted);
-    font-weight: 600;
   }
 
   label {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 14px;
+    font-size: 13px;
     color: var(--text-muted);
     cursor: pointer;
     user-select: none;
   }
 `;
 
-const RoomsGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-`;
-
-const RoomCard = styled.div`
-  background-color: var(--surface);
+const TableWrap = styled.div`
+  overflow-x: auto;
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
-  overflow: hidden;
-  transition: transform 0.15s ease, border-color 0.15s ease;
-  opacity: ${props => (props.$dimmed ? 0.6 : 1)};
-
-  &:hover {
-    transform: translateY(-3px);
-    border-color: var(--surface-3);
-  }
+  background-color: var(--surface);
 `;
 
-const RoomHeader = styled.div`
-  background-color: var(--surface-2);
-  padding: 12px 15px;
-  font-weight: bold;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+const GamesTable = styled.table`
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
 
-  div {
+  th {
+    text-align: left;
+    padding: 8px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--surface-2);
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  .room-name {
+    font-weight: 600;
+    color: var(--text-bright);
     overflow-wrap: anywhere;
   }
-`;
 
-const RoomBody = styled.div`
-  padding: 12px 15px;
-  font-size: 14px;
-  color: var(--text-muted);
-
-  p {
-    margin-bottom: 2px;
+  .players-count {
+    color: var(--text-muted);
+    white-space: nowrap;
   }
 
-  strong {
-    color: var(--text-color);
+  tbody tr.joinable {
+    cursor: pointer;
+  }
+
+  tbody tr.joinable:hover,
+  tbody tr.joinable:focus-visible {
+    background-color: rgba(54, 146, 231, 0.1);
+    outline: none;
+  }
+
+  tbody tr.finished {
+    opacity: 0.55;
+  }
+
+  .status {
+    white-space: nowrap;
+  }
+
+  .status.join {
+    color: var(--accent);
     font-weight: 600;
   }
-`;
 
-const RoomFooter = styled.div`
-  border-top: 1px solid var(--border-color);
-  padding: 12px 15px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-
-  .room-players {
-    font-size: 13px;
+  .status.playing,
+  .status.finished,
+  .status.full,
+  .status.joining {
     color: var(--text-muted);
-    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 640px) {
+    .col-host,
+    .col-created {
+      display: none;
+    }
   }
 `;
 
@@ -135,13 +127,14 @@ const EmptyState = styled.div`
   text-align: center;
   padding: 48px 20px;
   background-color: var(--surface);
-  border: 1px dashed var(--border-color);
+  border: 1px solid var(--border-color);
   border-radius: var(--radius);
   color: var(--text-muted);
+  font-size: 14px;
 
   h3 {
-    color: var(--text-color);
-    margin-bottom: 8px;
+    margin-bottom: 6px;
+    font-size: 1.05rem;
   }
 `;
 
@@ -151,7 +144,7 @@ const Modal = styled.div`
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(8, 10, 20, 0.75);
+  background-color: rgba(0, 0, 0, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -162,28 +155,28 @@ const Modal = styled.div`
 const ModalContent = styled.div`
   background-color: var(--surface);
   border: 1px solid var(--border-color);
-  padding: 24px;
+  padding: 20px;
   border-radius: var(--radius);
-  box-shadow: var(--box-shadow);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
   width: 100%;
-  max-width: 500px;
+  max-width: 440px;
 `;
 
 const ModalHeader = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 
   h2 {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: 1.1rem;
   }
 
   button {
     background: none;
     border: none;
-    font-size: 1.5rem;
+    font-size: 1.4rem;
     line-height: 1;
     color: var(--text-muted);
     cursor: pointer;
@@ -191,39 +184,9 @@ const ModalHeader = styled.div`
   }
 
   button:hover {
-    color: var(--text-color);
+    color: var(--text-bright);
   }
 `;
-
-const Badge = styled.span`
-  display: inline-block;
-  padding: 0.25rem 0.55rem;
-  font-size: 0.7rem;
-  font-weight: bold;
-  border-radius: 999px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  flex-shrink: 0;
-
-  &.waiting {
-    background-color: rgba(47, 191, 130, 0.15);
-    color: #6fe0b2;
-  }
-
-  &.playing {
-    background-color: rgba(91, 124, 250, 0.18);
-    color: #a4b6ff;
-  }
-
-  &.finished {
-    background-color: var(--surface-3);
-    color: var(--text-muted);
-  }
-`;
-
-const GAME_TYPE_LABELS = {
-  'go-in-row': 'Go in Row'
-};
 
 const STATUS_ORDER = { waiting: 0, playing: 1, finished: 2 };
 
@@ -241,7 +204,7 @@ function Lobby() {
   const [showFinished, setShowFinished] = useState(false);
 
   const { socket, connected, emitWithAck } = useSocket();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   // Check authentication
@@ -332,17 +295,26 @@ function Lobby() {
     }
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
+  const isJoinable = (room) =>
+    room.status === 'waiting' &&
+    room.players.length < room.maxPlayers &&
+    joiningRoom !== room.id;
+
+  const statusLabel = (room) => {
+    if (joiningRoom === room.id) return <span className="status joining">Joining…</span>;
+    if (room.status === 'playing') return <span className="status playing">Playing</span>;
+    if (room.status === 'finished') return <span className="status finished">Finished</span>;
+    if (room.players.length >= room.maxPlayers) return <span className="status full">Full</span>;
+    return <span className="status join">Join</span>;
   };
 
-  const joinButtonLabel = (room) => {
-    if (joiningRoom === room.id) return 'Joining...';
-    if (room.status === 'playing') return 'In progress';
-    if (room.status === 'finished') return 'Finished';
-    if (room.players.length >= room.maxPlayers) return 'Full';
-    return 'Join';
+  const formatCreated = (createdAt) => {
+    const date = new Date(createdAt);
+    const now = new Date();
+    const sameDay = date.toDateString() === now.toDateString();
+    return sameDay
+      ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : date.toLocaleDateString();
   };
 
   // Joinable rooms first, then in-progress, then finished; newest first within a group
@@ -362,7 +334,7 @@ function Lobby() {
         <EmptyState>
           <div className="loading-spinner" style={{ margin: '0 auto 16px' }} />
           <h3>Connecting to server…</h3>
-          <p>The room list will appear as soon as the connection is up.</p>
+          <p>The game list will appear as soon as the connection is up.</p>
         </EmptyState>
       );
     }
@@ -371,7 +343,7 @@ function Lobby() {
       return (
         <div className="loading">
           <div className="loading-spinner"></div>
-          <p>Loading rooms…</p>
+          <p>Loading games…</p>
         </div>
       );
     }
@@ -380,55 +352,72 @@ function Lobby() {
       return (
         <EmptyState>
           <h3>No open games right now</h3>
-          <p>Create a room and invite a friend to start playing.</p>
+          <p>Create one and invite a friend to start playing.</p>
           <button className="btn" style={{ marginTop: '16px' }} onClick={openCreateModal}>
-            Create Room
+            Create a game
           </button>
         </EmptyState>
       );
     }
 
     return (
-      <RoomsGrid>
-        {visibleRooms.map((room) => (
-          <RoomCard key={room.id} $dimmed={room.status === 'finished'}>
-            <RoomHeader>
-              <div>{room.name}</div>
-              <Badge className={room.status}>{room.status}</Badge>
-            </RoomHeader>
-            <RoomBody>
-              <p>Game: <strong>{GAME_TYPE_LABELS[room.gameType] || room.gameType || 'Go in Row'}</strong></p>
-              <p>Host: <strong>{room.createdBy}</strong></p>
-              <p>Players: <strong>{room.players.length}/{room.maxPlayers}</strong></p>
-              <p>Created: {new Date(room.createdAt).toLocaleString()}</p>
-            </RoomBody>
-            <RoomFooter>
-              <div className="room-players">
-                {room.players.map((player) => player.username).join(', ')}
-              </div>
-              <button
-                className="btn btn-sm"
-                disabled={room.players.length >= room.maxPlayers || room.status !== 'waiting' || joiningRoom === room.id}
-                onClick={() => handleJoinRoom(room.id)}
-              >
-                {joinButtonLabel(room)}
-              </button>
-            </RoomFooter>
-          </RoomCard>
-        ))}
-      </RoomsGrid>
+      <TableWrap>
+        <GamesTable>
+          <thead>
+            <tr>
+              <th>Room</th>
+              <th className="col-host">Host</th>
+              <th>Players</th>
+              <th className="col-created">Created</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleRooms.map((room) => {
+              const joinable = isJoinable(room);
+              return (
+                <tr
+                  key={room.id}
+                  className={`${joinable ? 'joinable' : ''} ${room.status === 'finished' ? 'finished' : ''}`}
+                  onClick={joinable ? () => handleJoinRoom(room.id) : undefined}
+                  onKeyDown={
+                    joinable
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleJoinRoom(room.id);
+                          }
+                        }
+                      : undefined
+                  }
+                  tabIndex={joinable ? 0 : undefined}
+                  role={joinable ? 'button' : undefined}
+                  aria-label={joinable ? `Join room ${room.name}` : undefined}
+                >
+                  <td className="room-name">{room.name}</td>
+                  <td className="col-host">{room.createdBy}</td>
+                  <td>
+                    {room.players.map((player) => player.username).join(', ') || '—'}{' '}
+                    <span className="players-count">
+                      ({room.players.length}/{room.maxPlayers})
+                    </span>
+                  </td>
+                  <td className="col-created">{formatCreated(room.createdAt)}</td>
+                  <td>{statusLabel(room)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </GamesTable>
+      </TableWrap>
     );
   };
 
   return (
-    <LobbyContainer>
+    <div>
       <Header>
-        <h1>Game Lobby</h1>
-        <div className="header-actions">
-          <span className="welcome">Signed in as <strong>{user?.username}</strong></span>
-          <button className="btn" onClick={openCreateModal}>Create Room</button>
-          <button className="btn btn-secondary" onClick={handleLogout}>Logout</button>
-        </div>
+        <h1>Lobby</h1>
+        <button className="btn" onClick={openCreateModal}>Create a game</button>
       </Header>
 
       {joinError && (
@@ -439,11 +428,11 @@ function Lobby() {
 
       {connected && !roomsLoading && (
         <ListControls>
-          <h2>
+          <span className="count">
             {visibleRooms.length === 1
-              ? '1 room'
-              : `${visibleRooms.length} rooms`}
-          </h2>
+              ? '1 game'
+              : `${visibleRooms.length} games`}
+          </span>
           {hasFinishedRooms && (
             <label>
               <input
@@ -465,9 +454,9 @@ function Lobby() {
             if (e.target === e.currentTarget) closeCreateModal();
           }}
         >
-          <ModalContent role="dialog" aria-modal="true" aria-label="Create new room">
+          <ModalContent role="dialog" aria-modal="true" aria-label="Create a game">
             <ModalHeader>
-              <h2>Create New Room</h2>
+              <h2>Create a game</h2>
               <button type="button" aria-label="Close" onClick={closeCreateModal}>&times;</button>
             </ModalHeader>
 
@@ -479,7 +468,7 @@ function Lobby() {
 
             <form onSubmit={handleCreateRoom}>
               <div className="form-group">
-                <label htmlFor="roomName">Room Name</label>
+                <label htmlFor="roomName">Room name</label>
                 <input
                   type="text"
                   id="roomName"
@@ -493,7 +482,7 @@ function Lobby() {
               </div>
 
               <div className="form-group" style={{ marginTop: '15px' }}>
-                <label htmlFor="gameType">Game Type</label>
+                <label htmlFor="gameType">Game</label>
                 <select
                   id="gameType"
                   className="form-control"
@@ -524,7 +513,7 @@ function Lobby() {
           </ModalContent>
         </Modal>
       )}
-    </LobbyContainer>
+    </div>
   );
 }
 
