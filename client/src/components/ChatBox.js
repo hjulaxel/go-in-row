@@ -11,24 +11,31 @@ const ChatHeader = styled.button`
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  padding: 12px 15px;
-  background-color: var(--surface-2);
+  padding: 9px 12px;
+  background: none;
   border: none;
   border-bottom: 1px solid ${props => (props.$open ? 'var(--border-color)' : 'transparent')};
-  font-weight: bold;
-  font-size: 15px;
   font-family: inherit;
-  color: var(--text-color);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
   cursor: pointer;
   text-align: left;
+
+  &:hover {
+    color: var(--text-color);
+  }
 
   .chat-meta {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-weight: normal;
-    font-size: 13px;
-    color: var(--text-muted);
+    font-weight: 400;
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: normal;
   }
 
   .chevron {
@@ -40,10 +47,8 @@ const ChatHeader = styled.button`
 
 const MessagesContainer = styled.div`
   height: min(46vh, 440px);
-  padding: 15px;
+  padding: 10px 12px;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
 
   @media (max-width: 900px) {
     height: 260px;
@@ -54,60 +59,37 @@ const EmptyChat = styled.div`
   text-align: center;
   color: var(--text-muted);
   margin-top: 20px;
-  font-size: 14px;
+  font-size: 13px;
 `;
 
-const MessageBubble = styled.div`
-  max-width: 85%;
-  padding: 8px 12px;
-  border-radius: 14px;
-  margin-bottom: 10px;
+const MessageLine = styled.div`
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 1px 0;
   word-break: break-word;
-  font-size: 14px;
 
-  &.sent {
-    align-self: flex-end;
-    background-color: var(--primary-color);
-    color: white;
-    border-bottom-right-radius: 4px;
-  }
-
-  &.received {
-    align-self: flex-start;
-    background-color: var(--surface-2);
-    border-bottom-left-radius: 4px;
-  }
-`;
-
-const MessageInfo = styled.div`
-  font-size: 0.72rem;
-  margin-bottom: 3px;
-
-  &.sent {
-    text-align: right;
-    color: rgba(255, 255, 255, 0.75);
-  }
-
-  &.received {
-    color: var(--text-muted);
+  .user {
+    font-weight: 600;
+    color: var(--accent);
+    margin-right: 6px;
   }
 `;
 
 const ChatInputContainer = styled.form`
   display: flex;
   gap: 8px;
-  padding: 10px;
+  padding: 9px 10px;
   border-top: 1px solid var(--border-color);
 `;
 
 const ChatInput = styled.input`
   flex: 1;
   min-width: 0;
-  padding: 10px 12px;
-  font-size: 14px;
+  padding: 7px 10px;
+  font-size: 13px;
   font-family: inherit;
-  color: var(--text-color);
-  background-color: var(--surface-2);
+  color: var(--text-bright);
+  background-color: var(--input-bg);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
 
@@ -117,7 +99,7 @@ const ChatInput = styled.input`
 
   &:focus {
     outline: none;
-    border-color: var(--primary-color);
+    border-color: var(--accent);
   }
 
   &:disabled {
@@ -128,10 +110,11 @@ const ChatInput = styled.input`
 
 const SendButton = styled.button`
   background-color: var(--primary-color);
-  color: white;
+  color: #fff;
   border: none;
   border-radius: var(--radius-sm);
-  padding: 0 16px;
+  padding: 0 14px;
+  font-size: 13px;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
@@ -180,7 +163,7 @@ function ChatBox({ messages, onSendMessage, currentUserId, disabled = false }) {
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
       >
-        <span>Game Chat</span>
+        <span>Chat</span>
         <span className="chat-meta">
           {!open && messages.length > 0 && (
             <span>{messages.length} message{messages.length === 1 ? '' : 's'}</span>
@@ -195,19 +178,12 @@ function ChatBox({ messages, onSendMessage, currentUserId, disabled = false }) {
             {messages.length === 0 ? (
               <EmptyChat>No messages yet. Say hi!</EmptyChat>
             ) : (
-              messages.map((msg) => {
-                const isSent = msg.userId === currentUserId;
-
-                return (
-                  <MessageBubble key={msg.id} className={isSent ? 'sent' : 'received'}>
-                    <MessageInfo className={isSent ? 'sent' : 'received'}>
-                      {!isSent && `${msg.username} • `}
-                      {formatTime(msg.timestamp)}
-                    </MessageInfo>
-                    {msg.message}
-                  </MessageBubble>
-                );
-              })
+              messages.map((msg) => (
+                <MessageLine key={msg.id} title={formatTime(msg.timestamp)}>
+                  <span className="user">{msg.username}</span>
+                  {msg.message}
+                </MessageLine>
+              ))
             )}
             <div ref={messagesEndRef} />
           </MessagesContainer>
@@ -215,7 +191,7 @@ function ChatBox({ messages, onSendMessage, currentUserId, disabled = false }) {
           <ChatInputContainer onSubmit={handleSubmit}>
             <ChatInput
               type="text"
-              placeholder={disabled ? 'Reconnecting…' : 'Type a message...'}
+              placeholder={disabled ? 'Reconnecting…' : 'Type a message…'}
               value={message}
               disabled={disabled}
               onChange={(e) => setMessage(e.target.value)}
