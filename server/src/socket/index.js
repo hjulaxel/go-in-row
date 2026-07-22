@@ -278,6 +278,50 @@ function setupSocketHandlers(io) {
       }
     });
 
+    // Handle a player resigning the game
+    socket.on('resign', ({ roomId }, callback) => {
+      const result = gameHandlers.resignGame(io, roomId, socket.userId, rooms);
+      if (typeof callback === 'function') {
+        if (result.error) {
+          return callback({ error: result.error });
+        }
+        callback({ success: true });
+      }
+    });
+
+    // Handle a draw offer to the opponent
+    socket.on('offerDraw', ({ roomId }, callback) => {
+      const result = gameHandlers.offerDraw(io, roomId, socket.userId);
+      if (typeof callback === 'function') {
+        if (result.error) {
+          return callback({ error: result.error });
+        }
+        callback({ success: true });
+      }
+    });
+
+    // Handle a takeback request to the opponent
+    socket.on('requestTakeback', ({ roomId }, callback) => {
+      const result = gameHandlers.requestTakeback(io, roomId, socket.userId);
+      if (typeof callback === 'function') {
+        if (result.error) {
+          return callback({ error: result.error });
+        }
+        callback({ success: true });
+      }
+    });
+
+    // Handle accepting/declining the pending draw or takeback request
+    socket.on('respondRequest', ({ roomId, accept }, callback) => {
+      const result = gameHandlers.respondToRequest(io, roomId, socket.userId, !!accept, rooms);
+      if (typeof callback === 'function') {
+        if (result.error) {
+          return callback({ error: result.error });
+        }
+        callback({ success: true });
+      }
+    });
+
     // Handle disconnection
     socket.on('disconnect', () => {
       console.log(`User disconnected: ${socket.id}`);
