@@ -118,9 +118,9 @@ go-in-row/
 
 - `BOT_PLAN.md` — design notes for an AI opponent (work in progress).
 - `prd.md` — the original product-requirements document this project grew from.
-- The repository also contains earlier experimental code (a Python/FastAPI
-  backend, alternate frontends, and ML experiments) that is not part of the
-  currently deployed Node + React app.
+- Earlier experimental code (a Python/FastAPI backend, alternate frontends,
+  and ML experiments) has been removed from `main`; it lives on in older
+  branches such as `model-showdown` and `AI`.
 
 ## License
 
