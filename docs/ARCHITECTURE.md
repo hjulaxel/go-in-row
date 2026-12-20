@@ -262,6 +262,7 @@ client/src/
   lib/api.ts                        api.get/post/patch/del, ApiError, errorMessage
   lib/socket.ts                     socket, emitAck, useSocketEvent, useOnConnect, serverNow
   lib/sound.ts                      playSound('move'|'capture'|'start'|'end'|'notify'|'lowTime'|'error'|'challenge')
+  lib/soundSynth.ts                 the sounds themselves, synthesised sample by sample (stones modelled on real ones)
   lib/notify.ts                     desktop notifications, flashTitle (follows title changes made by the page)
   lib/format.ts                     time-control labels, timeAgo, resultSentence
   lib/title.ts                      usePageTitle()/pageTitle(): tab titles "Rules · Go in Row"

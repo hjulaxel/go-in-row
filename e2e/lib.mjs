@@ -75,8 +75,8 @@ export async function launch() {
 
 /**
  * Recorders installed before any page script runs:
- *  - window.__sounds: every AudioParam value set ({t, v}); playSound() sets
- *    oscillator frequencies through `.value`, so 'start' shows up as 523 → 784.
+ *  - window.__sounds: every sound played ({t, name}), from the `gir:sound`
+ *    events playSound() sends once a sound has actually started.
  *  - window.__notifications: desktop notifications ({t, title, body}); the
  *    Notification API is replaced by a recorder with permission "granted",
  *    as for a person who allowed notifications.
@@ -87,21 +87,7 @@ export async function launch() {
 const RECORDERS = () => {
   const now = () => Date.now();
   window.__sounds = [];
-  try {
-    const desc = Object.getOwnPropertyDescriptor(AudioParam.prototype, 'value');
-    Object.defineProperty(AudioParam.prototype, 'value', {
-      configurable: true,
-      get() {
-        return desc.get.call(this);
-      },
-      set(v) {
-        window.__sounds.push({ t: now(), v });
-        desc.set.call(this, v);
-      },
-    });
-  } catch {
-    /* no Web Audio */
-  }
+  window.addEventListener('gir:sound', (e) => window.__sounds.push({ t: now(), name: e.detail }));
   window.__notifications = [];
   class RecordingNotification {
     constructor(title, opts = {}) {
@@ -255,20 +241,14 @@ export async function shownMoves(page) {
 /* Recorders (see RECORDERS)                                           */
 /* ------------------------------------------------------------------ */
 
-/** Frequencies set since `since` (ms epoch). */
+/** Names of the sounds played since `since` (ms epoch). */
 export async function soundsSince(page, since = 0) {
-  return page.evaluate((t) => (window.__sounds ?? []).filter((s) => s.t >= t).map((s) => s.v), since);
+  return page.evaluate((t) => (window.__sounds ?? []).filter((s) => s.t >= t).map((s) => s.name), since);
 }
 
-/** Did playSound(name) run since `since`? Detected by its tone sequence. */
+/** Did playSound(name) play since `since`? */
 export async function heard(page, name, since = 0) {
-  const SEQ = { start: [523, 784], notify: [880, 1175], challenge: [587, 880, 1175], end: [659, 523, 392], error: [180] };
-  const vals = await soundsSince(page, since);
-  const seq = SEQ[name];
-  for (let i = 0; i + seq.length <= vals.length; i++) {
-    if (seq.every((v, k) => vals[i + k] === v)) return true;
-  }
-  return false;
+  return (await soundsSince(page, since)).includes(name);
 }
 
 export async function notificationsSince(page, since = 0) {
