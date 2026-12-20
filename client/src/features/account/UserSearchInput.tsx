@@ -6,6 +6,7 @@
  */
 import { forwardRef, useEffect, useId, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
 import type { PublicUser } from '@gir/shared';
+import { FounderBadge } from '../../components/ui/FounderBadge';
 import { api } from '../../lib/api';
 import { ratingLabel } from '../../lib/format';
 import { useDebouncedValue } from './hooks';
@@ -137,6 +138,7 @@ export const UserSearchInput = forwardRef<HTMLInputElement, Props>(function User
             >
               {u.isBot && <span className="badge badge-bot">Bot</span>}
               <span className={styles.optionName}>{u.username}</span>
+              {u.isFounder && <FounderBadge />}
               <span className={styles.optionRating}>{ratingLabel(u)}</span>
             </li>
           ))}

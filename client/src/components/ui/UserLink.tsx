@@ -1,11 +1,12 @@
 /**
- * A player's name linking to their profile, with BOT tag, rating, and
+ * A player's name linking to their profile, with BOT tag, OG tag (founders), rating, and
  * optional online dot and avatar: <UserLink user={u} rating online avatar={20} />
  */
 import { Link } from 'react-router-dom';
 import type { PublicUser } from '@gir/shared';
 import { ratingLabel } from '../../lib/format';
 import { Avatar } from './Avatar';
+import { FounderBadge } from './FounderBadge';
 import styles from './UserLink.module.css';
 
 export function UserLink(props: {
@@ -27,6 +28,7 @@ export function UserLink(props: {
       {online !== undefined && <span className={`dot ${online ? 'dot-online' : ''}`} aria-label={online ? 'online' : 'offline'} />}
       {user.isBot && <span className="badge badge-bot">Bot</span>}
       <span className={styles.name}>{user.isGuest ? 'Anonymous' : user.username}</span>
+      {user.isFounder && <FounderBadge />}
       {r && <span className={styles.rating}>{r}</span>}
     </>
   );

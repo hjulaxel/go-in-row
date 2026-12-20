@@ -197,4 +197,13 @@ CREATE TABLE avatars (
 CREATE INDEX avatars_user_idx ON avatars (user_id);
 `,
   },
+  {
+    // Founder badge ("OG" after the name) for the first two human players,
+    // superlemma and Kiiree, picked by id so a rename keeps it.
+    id: '005_founders',
+    sql: `
+ALTER TABLE users ADD COLUMN is_founder BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE users SET is_founder = TRUE WHERE id IN ('zFjNX7m0bq', 'ewWXcytqyA') AND NOT is_guest AND NOT is_bot;
+`,
+  },
 ];

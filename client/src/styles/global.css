@@ -458,6 +458,12 @@ select.form-control {
   color: var(--bot);
   border: 1px solid rgba(163, 123, 214, 0.5);
 }
+.badge-founder {
+  color: var(--founder);
+  border: 1px solid rgba(226, 185, 71, 0.55);
+  background: rgba(226, 185, 71, 0.1);
+  cursor: default;
+}
 .badge-rated {
   color: var(--good-text);
   border: 1px solid rgba(98, 153, 36, 0.45);
