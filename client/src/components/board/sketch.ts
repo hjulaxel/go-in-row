@@ -1,8 +1,8 @@
 /**
  * Hand-drawn shapes for the Paper theme (five in a row on squared paper):
- * crosses for Black, circles for White, a pencilled frame. Every shape is
- * wobbled by a seed (the point's index), so marks look drawn one by one but
- * stay the same from render to render.
+ * crosses for Black, circles for White, the stroke through a winning row.
+ * Each shape varies a little by a seed (the point's index), the way quick pen
+ * marks do, but stays the same from render to render.
  */
 
 /** Small deterministic PRNG (mulberry32): the same seed gives the same marks. */
@@ -23,14 +23,14 @@ const f = (n: number) => Math.round(n * 1000) / 1000;
 export function crossPath(cx: number, cy: number, seed: number): string {
   const r = rng(seed + 1);
   const j = (k: number) => (r() - 0.5) * k;
-  const s = 0.29 + j(0.05);
+  const s = 0.27 + j(0.03);
   const stroke = (x1: number, y1: number, x2: number, y2: number) => {
-    const ax = cx + x1 + j(0.08);
-    const ay = cy + y1 + j(0.08);
-    const bx = cx + x2 + j(0.08);
-    const by = cy + y2 + j(0.08);
-    // Bow the stroke a little to one side, like a quick pen line.
-    const bow = j(0.16);
+    const ax = cx + x1 + j(0.05);
+    const ay = cy + y1 + j(0.05);
+    const bx = cx + x2 + j(0.05);
+    const by = cy + y2 + j(0.05);
+    // Bow the stroke a touch to one side, like a quick pen line.
+    const bow = j(0.08);
     const mx = (ax + bx) / 2 + (by - ay) * bow;
     const my = (ay + by) / 2 - (bx - ax) * bow;
     return `M${f(ax)} ${f(ay)}Q${f(mx)} ${f(my)} ${f(bx)} ${f(by)}`;
@@ -41,17 +41,17 @@ export function crossPath(cx: number, cy: number, seed: number): string {
 /** A circle drawn in one go: slightly uneven, its end running past its start. */
 export function circlePath(cx: number, cy: number, seed: number): string {
   const r = rng(seed + 7);
-  const base = 0.3 + (r() - 0.5) * 0.04;
+  const base = 0.29 + (r() - 0.5) * 0.03;
   const start = r() * Math.PI * 2;
-  const squash = 1 + (r() - 0.5) * 0.16;
+  const squash = 1 + (r() - 0.5) * 0.1;
   const tilt = r() * Math.PI;
   const n = 10;
-  const sweep = Math.PI * 2 * (1.06 + r() * 0.08);
+  const sweep = Math.PI * 2 * (1.04 + r() * 0.06);
   const pts: [number, number][] = [];
   for (let i = 0; i <= n; i++) {
     const t = start + (sweep * i) / n;
     // The radius drifts outward towards the end, so the overlap doesn't sit on the start.
-    const rad = base * (1 + (r() - 0.5) * 0.06 + (i / n) * 0.07);
+    const rad = base * (1 + (r() - 0.5) * 0.04 + (i / n) * 0.05);
     const x = Math.cos(t) * rad * squash;
     const y = Math.sin(t) * rad;
     pts.push([cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt)]);
@@ -59,26 +59,23 @@ export function circlePath(cx: number, cy: number, seed: number): string {
   return smooth(pts);
 }
 
-/** A pencilled rectangle: four separate strokes that overshoot the corners a little. */
-export function sketchRect(x0: number, y0: number, x1: number, y1: number, seed: number): string {
+/** A pen stroke through a winning row: runs a little past both ends, slightly bowed. */
+export function strikePath(x1: number, y1: number, x2: number, y2: number, seed: number): string {
   const r = rng(seed + 13);
-  const j = (k: number) => (r() - 0.5) * k;
-  const side = (ax: number, ay: number, bx: number, by: number) => {
-    const len = Math.hypot(bx - ax, by - ay);
-    const ux = (bx - ax) / len;
-    const uy = (by - ay) / len;
-    const o1 = 0.05 + r() * 0.12;
-    const o2 = 0.05 + r() * 0.12;
-    const sx = ax - ux * o1 + j(0.04);
-    const sy = ay - uy * o1 + j(0.04);
-    const ex = bx + ux * o2 + j(0.04);
-    const ey = by + uy * o2 + j(0.04);
-    const bow = j(0.006) * len;
-    const mx = (sx + ex) / 2 - uy * bow;
-    const my = (sy + ey) / 2 + ux * bow;
-    return `M${f(sx)} ${f(sy)}Q${f(mx)} ${f(my)} ${f(ex)} ${f(ey)}`;
-  };
-  return side(x0, y0, x1, y0) + side(x1, y0, x1, y1) + side(x1, y1, x0, y1) + side(x0, y1, x0, y0);
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const ux = (x2 - x1) / len;
+  const uy = (y2 - y1) / len;
+  // Past the end marks: a diagonal cross reaches 0.38 along its own diagonal.
+  const o1 = 0.5 + r() * 0.12;
+  const o2 = 0.5 + r() * 0.12;
+  const sx = x1 - ux * o1;
+  const sy = y1 - uy * o1;
+  const ex = x2 + ux * o2;
+  const ey = y2 + uy * o2;
+  const bow = (r() - 0.5) * 0.18;
+  const mx = (sx + ex) / 2 - uy * bow;
+  const my = (sy + ey) / 2 + ux * bow;
+  return `M${f(sx)} ${f(sy)}Q${f(mx)} ${f(my)} ${f(ex)} ${f(ey)}`;
 }
 
 /** Catmull-Rom through the points, as cubic Béziers. */

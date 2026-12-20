@@ -10,9 +10,8 @@
  */
 import { memo, useId, useMemo, useState, type PointerEvent } from 'react';
 import { BOARD_SIZE, columnLabels, type BoardTheme, type Stone } from '@gir/shared';
-import '@fontsource/caveat/latin-600.css';
 import styles from './Board.module.css';
-import { circlePath, crossPath, sketchRect } from './sketch';
+import { circlePath, crossPath, strikePath } from './sketch';
 
 export type MarkKind = 'circle' | 'square' | 'triangle' | 'cross' | 'dot' | 'label';
 
@@ -72,7 +71,7 @@ const STONE_R = 0.47;
 /** Distance of the coordinate labels' centres from the board's frame (board units). */
 const LABEL_AT = 0.38;
 /** Ink of the Paper theme's marks and labels (marks drawn on paper need no contrast colour). */
-const SHEET_INK = '#1f2a44';
+const SHEET_INK = '#1d2b52';
 
 function hoshi(size: number): number[] {
   if (size < 7) return [];
@@ -100,7 +99,7 @@ export const Board = memo(function Board(props: BoardProps) {
     canPlay,
     pending = null,
     numbers,
-    coordinates = true,
+    coordinates: showCoordinates = true,
     theme = 'wood',
     highlightLastMove = true,
     className,
@@ -109,13 +108,13 @@ export const Board = memo(function Board(props: BoardProps) {
 
   const uid = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
-  // Paper is squared paper: points are the squares' centres, so the margin is
-  // a whole number of squares plus a half, and labels sit in the outer squares.
+  // Paper is squared paper: points are the squares' centres, so the margin is a
+  // whole square plus a half. It is a plain sheet, so it never has coordinates.
   const sheet = theme === 'paper';
+  const coordinates = showCoordinates && !sheet;
   // With coordinates the margin is wide enough that edge stones (r 0.47 + shadow)
   // stay clear of the labels, which sit LABEL_AT from the frame.
-  const m = sheet ? (coordinates ? 1.5 : 1) : coordinates ? 1.2 : 0.6;
-  const labelAt = sheet ? 0.5 : LABEL_AT;
+  const m = sheet ? 1 : coordinates ? 1.2 : 0.6;
   const W = size - 1 + 2 * m;
   const pos = (i: number) => {
     const x = i % size;
@@ -127,13 +126,13 @@ export const Board = memo(function Board(props: BoardProps) {
   const lines = useMemo(() => {
     const out: JSX.Element[] = [];
     if (sheet) {
-      // The sheet's squares run edge to edge; the playing area gets a pencilled frame.
+      // The sheet's squares run edge to edge; a ruled line marks the playing area.
       for (let v = (m - 0.5) % 1; v < W - 0.001; v += 1) {
         if (v < 0.001) continue;
         out.push(<line key={`sh${v}`} x1={v} y1={0} x2={v} y2={W} className={styles.sheetLine} />);
         out.push(<line key={`sv${v}`} x1={0} y1={v} x2={W} y2={v} className={styles.sheetLine} />);
       }
-      out.push(<path key="frame" d={sketchRect(m - 0.5, m - 0.5, m + size - 0.5, m + size - 0.5, size)} className={styles.sheetFrame} />);
+      out.push(<rect key="frame" x={m - 0.5} y={m - 0.5} width={size} height={size} className={styles.sheetFrame} />);
       return out;
     }
     for (let i = 0; i < size; i++) {
@@ -267,14 +266,14 @@ export const Board = memo(function Board(props: BoardProps) {
         <g className={styles.coords}>
           {letters.map((l, x) => (
             <g key={l}>
-              <text x={m + x} y={labelAt}>{l}</text>
-              <text x={m + x} y={W - labelAt}>{l}</text>
+              <text x={m + x} y={LABEL_AT}>{l}</text>
+              <text x={m + x} y={W - LABEL_AT}>{l}</text>
             </g>
           ))}
           {Array.from({ length: size }, (_, y) => (
             <g key={y}>
-              <text x={labelAt} y={m + y}>{size - y}</text>
-              <text x={W - labelAt} y={m + y}>{size - y}</text>
+              <text x={LABEL_AT} y={m + y}>{size - y}</text>
+              <text x={W - LABEL_AT} y={m + y}>{size - y}</text>
             </g>
           ))}
         </g>
@@ -287,27 +286,26 @@ export const Board = memo(function Board(props: BoardProps) {
 
       {fading?.map((f) => stone(f.idx, f.stone, { key: `f${f.idx}-${fadeKey ?? ''}`, className: styles.fading }))}
 
+      {sheet && highlightLastMove && lastMove !== null && board[lastMove] !== 0 && (() => {
+        // A light pencil shade in the latest move's square, under the ink.
+        const [cx, cy] = pos(lastMove);
+        return <rect x={cx - 0.5} y={cy - 0.5} width={1} height={1} className={styles.lastMark} />;
+      })()}
+
       {board.map((s, i) => (s ? stone(i, s as 1 | 2) : null))}
 
       {winLine && winLine.length > 1 && (() => {
-        let [x1, y1] = pos(winLine[0]);
-        let [x2, y2] = pos(winLine[winLine.length - 1]);
+        const [x1, y1] = pos(winLine[0]);
+        const [x2, y2] = pos(winLine[winLine.length - 1]);
         if (sheet) {
-          // A highlighter swipe that runs a little past both ends.
-          const len = Math.hypot(x2 - x1, y2 - y1);
-          const ux = ((x2 - x1) / len) * 0.4;
-          const uy = ((y2 - y1) / len) * 0.4;
-          [x1, y1, x2, y2] = [x1 - ux, y1 - uy, x2 + ux, y2 + uy];
+          // Struck through with the pen, the way a won game on paper is marked.
+          return <path d={strikePath(x1, y1, x2, y2, winLine[0])} className={styles.winLine} />;
         }
         return <line x1={x1} y1={y1} x2={x2} y2={y2} className={styles.winLine} />;
       })()}
 
-      {highlightLastMove && lastMove !== null && board[lastMove] !== 0 && (() => {
+      {!sheet && highlightLastMove && lastMove !== null && board[lastMove] !== 0 && (() => {
         const [cx, cy] = pos(lastMove);
-        if (sheet) {
-          // A dab of highlighter on the latest mark.
-          return <rect x={cx - 0.4} y={cy - 0.4} width={0.8} height={0.8} rx={0.12} className={styles.lastMark} transform={`rotate(-4 ${cx} ${cy})`} />;
-        }
         return <circle cx={cx} cy={cy} r={0.2} fill="none" stroke={contrast(lastMove)} strokeWidth={0.075} />;
       })()}
 
