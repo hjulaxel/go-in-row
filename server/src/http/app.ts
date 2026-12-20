@@ -4,12 +4,21 @@ import express, { Router, type Express } from 'express';
 import { config } from '../config';
 import { loadUser } from '../auth/session';
 import { errorHandler, notFound } from '../lib/http';
+import { canonicalHost, sameOriginWrites, securityHeaders, type SecurityOptions } from './security';
 
-/** Express app with JSON parsing and session loading. Mount `api` at /api after modules registered. */
-export function createApp(): { app: Express; api: Router } {
+const defaultSecurity = (): SecurityOptions => ({ publicUrl: config.publicUrl, production: config.isProduction });
+
+/**
+ * Express app with security headers, JSON parsing and session loading.
+ * Mount `api` at /api after modules registered.
+ */
+export function createApp(security: SecurityOptions = defaultSecurity()): { app: Express; api: Router } {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  app.set('trust proxy', config.trustProxy);
+  app.use(canonicalHost(security));
+  app.use(securityHeaders(security));
+  app.use('/api', sameOriginWrites(security));
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (_req, res) => {

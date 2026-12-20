@@ -11,7 +11,7 @@ shared/   @gir/shared — rules engine, notation, time controls, wire contract, 
 server/   Node 22 + Express + Socket.IO + Postgres (PGlite when no DATABASE_URL)
 client/   React 18 + Vite + React Router, CSS modules
 e2e/      Playwright end-to-end scenarios
-docs/     this file, BOTS.md
+docs/     this file, BOTS.md, HOSTING.md (domain, security headers, Railway)
 ```
 
 ## Running
@@ -29,7 +29,9 @@ Environment (all optional): `DATABASE_URL` (Postgres; otherwise PGlite stored
 in `./data/pglite`, or `DATA_DIR=memory`; an `sslmode` in the URL is honoured
 the libpq way: `require` = TLS without certificate check, `verify-full` =
 checked, `disable` = none), `PORT` (8080), `NODE_ENV`,
-`PUBLIC_URL`, `HOUSE_BOTS=false` to disable house bots, `BOT_WORKERS`
+`PUBLIC_URL` (the site's address; in production other host names are
+redirected to it), `TRUST_PROXY` (proxies in front of the server: default 1
+for Railway, 2 behind Cloudflare's proxy), `HOUSE_BOTS=false` to disable house bots, `BOT_WORKERS`
 (search worker threads, default 1), `BOT_PACE_SCALE` (multiplies bot
 thinking pauses, e.g. `0.1` for fast end-to-end tests).
 
@@ -129,6 +131,7 @@ the remaining timers only touch memory, so Railway's app sleeping works.
 | Path | Owner | What |
 | --- | --- | --- |
 | `src/server.ts`, `index.ts`, `config.ts` | foundation | assembly, boot |
+| `src/http/*` | foundation | Express app, static client, security headers, canonical host, same-origin checks (docs/HOSTING.md) |
 | `src/db/*` | foundation | `db.query/one/tx`, migrations (append-only) |
 | `src/lib/*` | foundation | `bus` (typed events), `route()`/`HttpError`/`UserError`, ids |
 | `src/auth/*` | foundation | sessions, password hashing, `/api/session`, `/api/auth/*` |

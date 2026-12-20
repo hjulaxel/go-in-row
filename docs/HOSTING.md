@@ -1,0 +1,171 @@
+# Hosting Go in Row
+
+How the live site is hosted, how to move it to its own domain, and the
+security settings that go with it. Code-side hardening lives in
+`server/src/http/security.ts` (see "What the server does" below).
+
+## Where it runs today
+
+| Piece | Where |
+| --- | --- |
+| Railway project | `go-i-rad`, environment `production` |
+| Web service | `go-i-rad`, built by Railpack from the **`deployment`** branch of this repo |
+| Database | `Postgres` service (Postgres 18, 5 GB volume), reachable only on Railway's private network |
+| Region | US East (Virginia), both services |
+| Address | https://go-i-rad.up.railway.app (`PUBLIC_URL` is set to it) |
+| Sleeping | on: the app sleeps when idle and wakes on the next visit |
+
+Railway already redirects plain HTTP to HTTPS and issues the TLS certificate.
+The old `go-i-rad-test` project (branch `main`, no database, no public
+domain) is not in use.
+
+## 1. Pick and buy a domain
+
+Suggested names, in order:
+
+1. **goinrow.com**: the game's name. People guess `.com` first and it is
+   easy to say out loud.
+2. **goinrow.app**: the whole `.app` zone is on browsers' HSTS preload list,
+   so browsers never load it over plain HTTP, not even the first visit. A good
+   choice if the `.com` is taken.
+3. **goirad.se**: if the players are mostly Swedish ("Go i rad"). `.se`
+   names are sold by Swedish registrars (Cloudflare does not sell `.se`).
+
+Availability could not be checked from the build environment: confirm it at
+checkout. You need only one; a second name is optional, and only to redirect.
+
+**Registrar: Cloudflare Registrar** (dash.cloudflare.com → Domain
+Registration). It charges the registry's price with no markup on renewals,
+redacts your personal details from WHOIS for free, keeps the transfer lock on,
+and turns on DNSSEC in one click. A simpler alternative is **Railway
+Domains** (railway.com/domains, or "Buy a Domain" in the service's networking
+settings), which also creates the DNS records for you.
+
+Whichever you choose:
+
+- Turn on two-factor authentication on the registrar account. Whoever controls
+  the domain controls the site and its cookies.
+- Turn on auto-renew, and keep the domain locked against transfers.
+- Turn on **DNSSEC** (Cloudflare: DNS → Settings → DNSSEC). It stops forged
+  DNS answers from sending players to another server.
+
+The steps below use `goinrow.com`; replace it with the name you bought.
+
+## 2. Attach it to Railway
+
+1. Railway → project `go-i-rad` → service `go-i-rad` → Settings → Networking →
+   **Custom Domain**: add `goinrow.com`, then `www.goinrow.com`, both on port
+   8080. Railway shows a **CNAME** target for each (something like
+   `xxxx.up.railway.app`) and may show a **TXT** record to prove ownership.
+2. At the DNS host (Cloudflare → DNS → Records):
+   - `CNAME  @    <target Railway showed for goinrow.com>`: Cloudflare
+     flattens a CNAME at the root automatically. Other DNS hosts need an
+     ALIAS/ANAME record for the root.
+   - `CNAME  www  <target Railway showed for www.goinrow.com>`
+   - the `TXT` record, if Railway showed one.
+   - Proxy status: **DNS only** (grey cloud) to start with. See step 5.
+3. Wait until Railway shows a green check and an issued certificate for both
+   names (usually minutes; DNS changes can take longer to spread).
+4. Open https://goinrow.com: the game should load with a valid padlock.
+
+## 3. Make it the one address
+
+The server redirects every other host name to `PUBLIC_URL` (production only;
+`/health` is never redirected). Once step 2 works on **both** names:
+
+1. Railway → `go-i-rad` service → Variables: set
+   `PUBLIC_URL=https://goinrow.com`. Railway redeploys.
+2. Check:
+   - https://go-i-rad.up.railway.app/learn answers `301` to
+     https://goinrow.com/learn
+   - https://www.goinrow.com/ answers `301` to https://goinrow.com/
+   - https://goinrow.com/ loads, and you can play a move.
+
+Do not set `PUBLIC_URL` to the new domain before its certificate is issued:
+everyone would be sent to an address that does not work yet. The redirect
+tells browsers to re-check it within the hour, so a mistake is quick to
+undo: put the old value back.
+
+Cookies belong to one host name, so after the switch **everyone is signed
+out once**. Registered players sign in again and keep everything; a guest
+gets a new guest identity (their old guest games stay in the database).
+
+## 4. Domain records against e-mail spoofing
+
+The game sends no e-mail. Publishing that stops others from sending mail
+that claims to come from `@goinrow.com`:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| TXT | `@` | `v=spf1 -all` |
+| TXT | `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` |
+| MX | `@` | `.` with priority `0` (a "null MX": this domain receives no mail) |
+
+Skip these if you later set up mail on the domain; that provider gives its
+own records.
+
+Optional, a **CAA** record limits which certificate authorities may issue
+certificates for the domain. Railway's certificates come from Let's Encrypt,
+so it would be `CAA @ 0 issue "letsencrypt.org"`. If you turn on Cloudflare's
+proxy, Cloudflare adds its own CAA entries. A wrong CAA record stops
+certificates from renewing, so add it only with care.
+
+## 5. Optional: Cloudflare's proxy (orange cloud)
+
+Proxying through Cloudflare adds its DDoS protection, firewall rules and
+"under attack" mode. It is not needed to start: Railway terminates TLS and
+the app limits abuse itself. If you turn it on:
+
+- SSL/TLS mode **Full** (Railway's docs: not Flexible, which loops
+  redirects, and not Full (strict), which fails with error 526).
+- WebSockets stay on (the default); the game needs them.
+- Set `TRUST_PROXY=2` on the service. Two proxies then sit in front of the
+  server (Cloudflare and Railway). Without it, every player appears to come
+  from a Cloudflare address, and the per-address limits (sign-ups, guest
+  creation, failed logins) would hit innocent players together.
+
+## 6. Railway settings worth changing
+
+- **Database backups.** The Postgres volume has no backups. Turn on
+  scheduled backups: Postgres service → Backups (daily and weekly). Railway
+  keeps daily backups 6 days, weekly 27 and monthly 89. Backup schedules
+  need Railway's Pro plan; on Hobby, make manual backups before risky changes.
+- **Region.** Both services run in US East. If most players are in Europe,
+  moving both to EU West (Amsterdam) cuts every move's round trip by
+  roughly 80–100 ms. Move the database and the app together. Railway copies
+  the volume, and the database is down while it does (minutes for a small
+  volume), so make a backup first and pick a quiet hour.
+- **Sleeping.** With app sleeping on, the first visitor after a quiet spell
+  waits a few seconds for the server to start. Turn it off (service →
+  Settings → Serverless) to make the site always instant; it costs a little
+  more. The server is built to work either way.
+- **Who can deploy.** Production deploys whatever lands on the `deployment`
+  branch. Protect that branch on GitHub (pull requests only) and keep
+  two-factor authentication on the GitHub and Railway accounts.
+- **Keep the database private.** Postgres has no public TCP proxy and the
+  app connects over the private network. Keep it that way; don't add a
+  public database URL.
+
+## What the server does
+
+`server/src/http/security.ts`, wired up in `http/app.ts` and `realtime/io.ts`:
+
+| Protection | Detail |
+| --- | --- |
+| One address | In production with `PUBLIC_URL` set, other host names get `301` (GET/HEAD) or `308` (other methods) to the same path on `PUBLIC_URL`; `/health` is exempt. |
+| HSTS | `Strict-Transport-Security: max-age=31536000; includeSubDomains` on HTTPS responses in production. |
+| Content-Security-Policy | Scripts, styles, workers and connections only from the site itself (plus `wss://` to its own host); `data:` images; no plugins; `frame-ancestors 'none'`; `upgrade-insecure-requests` over HTTPS. |
+| Other headers | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, microphone, location… off), `Cross-Origin-Opener-Policy` and `-Resource-Policy: same-origin`. |
+| Cross-site writes | In production, `/api` POST/PATCH/PUT/DELETE whose `Origin` is another site (or `Sec-Fetch-Site: cross-site`) get `403`. This adds to the `SameSite=Lax` session cookie. |
+| Socket hijacking | In production, Socket.IO refuses handshakes from another site's pages; client messages are capped at 64 KB. |
+| Proxies | `TRUST_PROXY` (default `1`: Railway's edge) decides whose `X-Forwarded-*` headers count, for client addresses and HTTPS detection. |
+
+Already in place before: session tokens stored only as SHA-256 hashes,
+`HttpOnly; Secure; SameSite=Lax` cookies, salted password hashing, per-address
+limits on guest creation, sign-ups and failed logins, and JSON bodies capped
+at 100 KB.
+
+If you want browsers to preload HTTPS for the domain (unnecessary on
+`.app`), add `preload` to the HSTS header and submit the domain at
+hstspreload.org once the site has run on HTTPS for a few weeks. Removal
+from that list takes months, so be sure first.

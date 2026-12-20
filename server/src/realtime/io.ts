@@ -14,6 +14,7 @@ import { config } from '../config';
 import { bus } from '../lib/bus';
 import { userFromCookieHeader } from '../auth/session';
 import { HttpError, UserError } from '../lib/http';
+import { isAllowedOrigin } from '../http/security';
 
 export interface SocketData {
   /** null = no session (can only watch). */
@@ -115,6 +116,16 @@ export function createIo(httpServer: HttpServer): GameServer {
     cors: config.isProduction ? undefined : { origin: true, credentials: true },
     pingInterval: 10_000,
     pingTimeout: 8_000,
+    // Client messages are tiny (moves, chat lines, offers); the default is 1 MB.
+    maxHttpBufferSize: 64 * 1024,
+    // A page on another site must not open a socket with the visitor's cookie
+    // (cross-site WebSocket hijacking). Same check as API writes.
+    allowRequest: config.isProduction
+      ? (req, callback) => {
+          const ok = isAllowedOrigin(req, config.publicUrl);
+          callback(ok ? null : 'Cross-site connection refused', ok);
+        }
+      : undefined,
   });
 
   io.use(async (socket, next) => {

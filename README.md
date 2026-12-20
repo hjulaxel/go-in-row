@@ -89,8 +89,14 @@ same games.
 
 1. Add a **PostgreSQL** database to the project.
 2. On the game service set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`.
-3. Optional: `PUBLIC_URL` (used in exported game records), `HOUSE_BOTS=false`
-   to switch off lobby bots, `BOT_WORKERS` (engine threads, default 1).
+3. Optional: `PUBLIC_URL` (the site's one address: used in exported game
+   records, and in production other host names redirect to it),
+   `TRUST_PROXY` (proxies in front of the server, default 1; 2 behind
+   Cloudflare's proxy), `HOUSE_BOTS=false` to switch off lobby bots,
+   `BOT_WORKERS` (engine threads, default 1).
+
+For a custom domain, security headers and the recommended Railway
+settings (backups, region), see [docs/HOSTING.md](docs/HOSTING.md).
 
 Migrations run automatically at startup. Without `DATABASE_URL` the server
 still starts, using an embedded database on the container disk, which is lost
@@ -103,7 +109,7 @@ shared/   rules engine, notation, time controls, protocol types, AI
 server/   API, sockets, games, lobby, bots, accounts, social
 client/   React app (pages/, features/, components/, lib/)
 e2e/      Playwright scenarios
-docs/     architecture and bot docs
+docs/     architecture, bot and hosting docs
 ```
 
 ## License
