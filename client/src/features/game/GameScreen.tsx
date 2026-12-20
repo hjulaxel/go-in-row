@@ -176,6 +176,13 @@ export function GameScreen({ gameId }: { gameId: string }) {
   // A pending stone only makes sense on the position it was placed on.
   useEffect(() => setPending(null), [latestPly, myTurn]);
 
+  // Leaving the page forgets the premove, also when the page is kept in the back/forward cache.
+  useEffect(() => {
+    const onHide = () => setPremove(null);
+    window.addEventListener('pagehide', onHide);
+    return () => window.removeEventListener('pagehide', onHide);
+  }, []);
+
   // Play the premove the moment the opponent's move arrives (submitMove sends
   // it on the new ply), or drop it: illegal now, takeback, game over, browsing…
   useEffect(() => {

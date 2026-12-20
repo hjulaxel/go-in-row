@@ -166,6 +166,11 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   offer/withdraw loops can't flood the chat with system lines.
 - **Takebacks** (opponent must accept) undo the proposer's last move (two plies
   if the opponent already replied). Clocks are not restored.
+- **Premoves** (real-time games, `preferences.premoves`, on by default) live
+  only in the client (`client/src/features/game/premove.ts`): a point picked
+  during the opponent's turn is sent as an ordinary `game:move` the moment
+  their move arrives, if it is legal there. The server knows nothing of them;
+  its `ply` check refuses one sent on a stale position.
 - **Leaving**: in real-time and unlimited games, if a player has no socket
   watching the game for 30 s (blitz) / 60 s (slower) / 2 min (unlimited), the
   opponent may claim victory (`claimVictory`, end reason `abandoned`; aborted
