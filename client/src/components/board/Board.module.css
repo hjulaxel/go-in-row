@@ -1,4 +1,10 @@
 .board {
+  /* Wood unless a theme below says otherwise (also an unknown theme name). */
+  --board-bg: #dcb35c; /* the surface's mid tone: labels on empty points sit on it */
+  --board-ink: #2b2116; /* lines, star points, coordinates */
+  --board-line-opacity: 0.85;
+  --board-win: var(--accent);
+  --board-ko: #b3362b;
   display: block;
   width: 100%;
   height: auto;
@@ -9,22 +15,155 @@
   box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
 }
 
-/* Board themes */
-.board[data-theme='wood'] { --board-bg: #dcb35c; --board-bg2: #cfa24a; --board-ink: #2b2116; }
-.board[data-theme='kaya'] { --board-bg: #ecca8c; --board-bg2: #e0b870; --board-ink: #3a2c18; }
-.board[data-theme='slate'] { --board-bg: #a9b6bf; --board-bg2: #96a4ae; --board-ink: #1f2a33; }
-.board[data-theme='green'] { --board-bg: #93ad74; --board-bg2: #84a065; --board-ink: #1f2c16; }
+/*
+ * Board themes. Flat themes fill the board's rect with --board-bg; textured
+ * ones paint the svg's own background and leave the rect transparent. The
+ * textures are vector (gradients, SVG noise) so they scale with the board.
+ */
+.board[data-theme='wood'] { --board-bg: #dcb35c; --board-ink: #2b2116; }
+.board[data-theme='kaya'] { --board-bg: #ecca8c; --board-ink: #3a2c18; }
 
-.wood {
+/* Walnut: dark, figured wood with pale inlaid lines. */
+.board[data-theme='walnut'] {
+  --board-bg: #6a3f22;
+  --board-ink: #f1d9a6;
+  --board-line-opacity: 0.7;
+  --board-win: #7cc4ff;
+  --board-ko: #ff8a6b;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' preserveAspectRatio='none'%3E %3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.003 0.06' numOctaves='4' seed='11'/%3E %3CfeColorMatrix values='0 0 0 0 0.16 0 0 0 0 0.07 0 0 0 0 0.02 1.5 0 0 0 -0.55'/%3E%3C/filter%3E %3Crect width='400' height='400' filter='url(%23g)'/%3E%3C/svg%3E") 0 0 / 100% 100%,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' preserveAspectRatio='none'%3E %3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.22' numOctaves='2' seed='4'/%3E %3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 0.78 0 0 0 0 0.52 0.7 0 0 0 -0.3'/%3E%3C/filter%3E %3Crect width='400' height='400' filter='url(%23g)'/%3E%3C/svg%3E") 0 0 / 100% 100%,
+    radial-gradient(ellipse 90% 70% at 28% 22%, rgba(255, 190, 120, 0.18), transparent 70%),
+    linear-gradient(172deg, #7f4c28, #5f361b 50%, #74431f);
+}
+
+/* Sakura: blossom pink, plum ink, a few drifting petals. */
+.board[data-theme='sakura'] {
+  --board-bg: #ebbcc2;
+  --board-ink: #4c1f31;
+  --board-line-opacity: 0.75;
+  --board-win: #2f7fd1;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3Cpath id='p' d='M0 7C-3 4-4.2-1-3.4-4.2-2.8-6.6-1-7.2 0-5.4 1-7.2 2.8-6.6 3.4-4.2 4.2-1 3 4 0 7Z'/%3E%3C/defs%3E%3Cg fill='%23fff6f8'%3E%3Cuse href='%23p' transform='translate(12 14) rotate(-25) scale(1)' opacity='0.55'/%3E%3Cuse href='%23p' transform='translate(46 8) rotate(40) scale(0.75)' opacity='0.4'/%3E%3Cuse href='%23p' transform='translate(84 22) rotate(165) scale(0.9)' opacity='0.5'/%3E%3Cuse href='%23p' transform='translate(30 48) rotate(95) scale(0.65)' opacity='0.35'/%3E%3Cuse href='%23p' transform='translate(66 44) rotate(-60) scale(0.85)' opacity='0.45'/%3E%3Cuse href='%23p' transform='translate(10 80) rotate(-130) scale(0.7)' opacity='0.42'/%3E%3Cuse href='%23p' transform='translate(52 86) rotate(20) scale(0.55)' opacity='0.32'/%3E%3Cuse href='%23p' transform='translate(88 70) rotate(120) scale(0.8)' opacity='0.48'/%3E%3Cuse href='%23p' transform='translate(76 96) rotate(-15) scale(0.5)' opacity='0.3'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 50% 50%,
+    radial-gradient(ellipse 80% 80% at 35% 30%, #f6d3d7, transparent 75%),
+    linear-gradient(160deg, #efc3c8, #e2adb4);
+}
+
+/* Diagram: a printed Go diagram. Ink lines, heavy frame, flat stones, serif labels. */
+.board[data-theme='diagram'] {
+  --board-bg: #f3ead8;
+  --board-ink: #1f1b17;
+  --board-line-opacity: 0.9;
+  --board-win: #c0392b;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.33 0 0 0 0 0.2 1.1 0 0 0 -0.42'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 160px 160px,
+    radial-gradient(ellipse 75% 75% at 50% 45%, #f8f1e2, #ece0c8);
+}
+.board[data-theme='diagram'] .edge { stroke-width: 0.075; }
+.board[data-theme='diagram'] .stoneShadow { display: none; }
+.board[data-theme='diagram'] .stoneBlack { fill: #1c1915; }
+.board[data-theme='diagram'] .stoneWhite { fill: #fffdf8; stroke: #1f1b17; stroke-width: 0.05; }
+.board[data-theme='diagram'] .coords text,
+.board[data-theme='diagram'] .number,
+.board[data-theme='diagram'] .markLabel {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+}
+
+/*
+ * Paper: five in a row on a squared notebook page. Black draws crosses, White
+ * circles, in the same ballpoint ink. Hairline grid, a ruled frame round the
+ * playing area and no coordinates; a won row is struck through with the pen
+ * and the last move's square is lightly shaded in pencil. The points are the
+ * squares' centres (see Board.tsx). Strokes keep their on-screen width at any
+ * board size (non-scaling), like a real pen on paper.
+ * The sheet's creases are a photo: ambientCG "Paper 003" (CC0, ambientcg.com),
+ * brightened into a shading layer (assets/paper-creased.jpg).
+ */
+.board[data-theme='paper'] {
+  --board-bg: #fbfaf5;
+  --board-ink: #6b7180;
+  --board-ko: #6b7180;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.42 0 0 0 0 0.36 0.8 0 0 0 -0.36'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 200px 200px,
+    url('../../assets/paper-creased.jpg') center / 100% 100%,
+    linear-gradient(170deg, #fefdf9, #f7f4ec);
+  background-blend-mode: normal, multiply, normal;
+}
+.board[data-theme='paper'] .sheetLine {
+  stroke: #9bbad8;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.7;
+}
+.board[data-theme='paper'] .sheetFrame {
+  fill: none;
+  stroke: #5d6472;
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.75;
+}
+.board[data-theme='paper'] .cross,
+.board[data-theme='paper'] .circle {
+  fill: none;
+  stroke: #1d2b52;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+.board[data-theme='paper'] .winLine {
+  fill: none;
+  stroke: #1d2b52;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+.board[data-theme='paper'] .lastMark {
+  fill: #5d6472;
+  opacity: 0.12;
+}
+.board[data-theme='paper'] .number {
+  font-size: 0.4px;
+  fill: #1d2b52;
+  stroke: var(--board-bg);
+  stroke-width: 0.1;
+  paint-order: stroke;
+}
+
+/* Midnight: deep blue, softly lit lines, gold for the winning row. */
+.board[data-theme='midnight'] {
+  --board-bg: #1b2640;
+  --board-ink: #aac0ec;
+  --board-line-opacity: 0.5;
+  --board-win: #f0b64a;
+  --board-ko: #ff7a6b;
+  background:
+    radial-gradient(ellipse 85% 70% at 30% 20%, rgba(96, 128, 205, 0.32), transparent 70%),
+    radial-gradient(ellipse 70% 60% at 85% 95%, rgba(120, 80, 170, 0.18), transparent 70%),
+    linear-gradient(165deg, #1f2b4a, #141c31);
+}
+.board[data-theme='midnight'] .hoshi { fill: #dbe6ff; }
+.board[data-theme='midnight'] .coords text { opacity: 0.65; }
+.board[data-theme='midnight'] .stoneShadow { fill: rgba(0, 0, 0, 0.5); }
+.board[data-theme='midnight'] .stoneBlack { stroke: rgba(170, 192, 236, 0.55); stroke-width: 0.03; }
+
+.surface {
   fill: var(--board-bg);
 }
-.board[data-theme] .wood {
-  fill: var(--board-bg);
+.board[data-theme='walnut'] .surface,
+.board[data-theme='sakura'] .surface,
+.board[data-theme='diagram'] .surface,
+.board[data-theme='paper'] .surface,
+.board[data-theme='midnight'] .surface {
+  fill: transparent;
 }
 .lines line {
   stroke: var(--board-ink);
   stroke-width: 0.035;
-  opacity: 0.85;
+  opacity: var(--board-line-opacity);
 }
 .hoshi {
   fill: var(--board-ink);
@@ -42,14 +181,14 @@
   opacity: 0.5;
 }
 .winLine {
-  stroke: var(--accent);
+  stroke: var(--board-win);
   stroke-width: 0.16;
   stroke-linecap: round;
   opacity: 0.85;
 }
 .ko {
   fill: none;
-  stroke: #b3362b;
+  stroke: var(--board-ko);
   stroke-width: 0.075;
 }
 .number,

@@ -1,5 +1,5 @@
 /** User persistence + mapping to wire types. Shared by every module. */
-import { DEFAULT_PREFERENCES, PROVISIONAL_RD, type Me, type Preferences, type PublicUser } from '@gir/shared';
+import { DEFAULT_PREFERENCES, isBoardTheme, PROVISIONAL_RD, type Me, type Preferences, type PublicUser } from '@gir/shared';
 import { db, type Queryable } from '../db';
 import { newId } from '../lib/ids';
 
@@ -20,14 +20,19 @@ export interface UserRow {
   bio: string;
   preferences: Partial<Preferences>;
   bot_level: number | null;
+  /** Current profile picture (avatars.id), null = generated avatar. */
+  avatar_id: string | null;
   created_at: Date;
   last_seen_at: Date;
 }
 
 /** Column list for SELECTs that feed toPublicUser (avoid leaking password_hash by accident). */
-export const PUBLIC_USER_COLUMNS = 'id, username, rating, rating_rd, is_guest, is_bot';
+export const PUBLIC_USER_COLUMNS = 'id, username, rating, rating_rd, is_guest, is_bot, avatar_id';
 
-export function toPublicUser(u: Pick<UserRow, 'id' | 'username' | 'rating' | 'rating_rd' | 'is_guest' | 'is_bot'>): PublicUser {
+/** Where a profile picture is served (GET /api/avatars/:id, social/avatars.ts). */
+export const avatarUrl = (avatarId: string | null): string | null => (avatarId ? `/api/avatars/${avatarId}` : null);
+
+export function toPublicUser(u: Pick<UserRow, 'id' | 'username' | 'rating' | 'rating_rd' | 'is_guest' | 'is_bot' | 'avatar_id'>): PublicUser {
   return {
     id: u.id,
     username: u.username,
@@ -35,13 +40,17 @@ export function toPublicUser(u: Pick<UserRow, 'id' | 'username' | 'rating' | 'ra
     provisional: u.rating_rd > PROVISIONAL_RD,
     isBot: u.is_bot,
     isGuest: u.is_guest,
+    avatarUrl: avatarUrl(u.avatar_id),
   };
 }
 
 export function toMe(u: UserRow): Me {
+  const preferences = { ...DEFAULT_PREFERENCES, ...(u.preferences ?? {}) };
+  // A board theme that was retired (slate, green) falls back to the default.
+  if (!isBoardTheme(preferences.boardTheme)) preferences.boardTheme = DEFAULT_PREFERENCES.boardTheme;
   return {
     ...toPublicUser(u),
-    preferences: { ...DEFAULT_PREFERENCES, ...(u.preferences ?? {}) },
+    preferences,
     createdAt: u.created_at.toISOString(),
   };
 }

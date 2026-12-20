@@ -47,7 +47,7 @@ describe('GET /api/users?search=', () => {
     const results = await viewer.get<PublicUser[]>('/api/users?search=SAM');
     expect(results.map((u) => u.username)).toEqual(['Sam', 'Samuel', 'samantha', 'SamBot']);
     expect(results.find((u) => u.username === 'SamBot')?.isBot).toBe(true);
-    expect(results[0]).toEqual({ id: sam.me.id, username: 'Sam', rating: 1500, provisional: true, isBot: false, isGuest: false });
+    expect(results[0]).toEqual({ id: sam.me.id, username: 'Sam', rating: 1500, provisional: true, isBot: false, isGuest: false, avatarUrl: null });
 
     expect((await viewer.get<PublicUser[]>('/api/users?search=@samu')).map((u) => u.username)).toEqual(['Samuel']);
   });

@@ -197,7 +197,7 @@ function GameRow({ game, ownerId }: { game: GameSummary; ownerId: string }) {
           {p.color && <span className={`stone-icon ${p.color}`} title={`Played ${p.color}`} aria-label={`Played ${p.color}`} />}
           <span className="muted">vs</span>
           <span className={styles.opponent}>
-            <UserLink user={p.opponent.user} rating={p.opponent.user.isGuest ? false : p.opponent.rating} />
+            <UserLink user={p.opponent.user} rating={p.opponent.user.isGuest ? false : p.opponent.rating} avatar={20} />
           </span>
         </div>
         <div className={styles.outcome}>

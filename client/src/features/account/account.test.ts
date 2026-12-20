@@ -120,7 +120,7 @@ describe('chart math', () => {
 });
 
 describe('game perspective', () => {
-  const user = (id: string, isBot = false): PublicUser => ({ id, username: id, rating: 1500, provisional: false, isBot, isGuest: false });
+  const user = (id: string, isBot = false): PublicUser => ({ id, username: id, rating: 1500, provisional: false, isBot, isGuest: false, avatarUrl: null });
   const game = (winner: 'black' | 'white' | null, status: GameSummary['status'] = 'finished') => ({
     black: { user: user('a'), rating: 1500, ratingDiff: winner === 'black' ? 9 : -9 },
     white: { user: user('b'), rating: 1510, ratingDiff: winner === 'white' ? 9 : -9 },

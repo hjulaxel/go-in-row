@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BIO_MAX_LENGTH, DEFAULT_PREFERENCES, type SessionResponse, type UserProfile } from '@gir/shared';
+import { db } from '../db';
 import { startTestServer, TestClient, type TestServer } from '../testing/harness';
 
 let srv: TestServer;
@@ -20,17 +21,17 @@ describe('PATCH /api/me/preferences', () => {
   it('lets guests change preferences and merges with defaults', async () => {
     const guest = await srv.client();
     expect(guest.me.preferences).toEqual(DEFAULT_PREFERENCES);
-    const res = await guest.patch<SessionResponse>('/api/me/preferences', { sound: false, boardTheme: 'slate' });
+    const res = await guest.patch<SessionResponse>('/api/me/preferences', { sound: false, boardTheme: 'midnight' });
     expect(res.user.id).toBe(guest.me.id);
-    expect(res.user.preferences).toEqual({ ...DEFAULT_PREFERENCES, sound: false, boardTheme: 'slate' });
+    expect(res.user.preferences).toEqual({ ...DEFAULT_PREFERENCES, sound: false, boardTheme: 'midnight' });
 
     // A second patch keeps the first one's values.
     const res2 = await guest.patch<SessionResponse>('/api/me/preferences', { confirmMoves: 'always' });
-    expect(res2.user.preferences).toEqual({ ...DEFAULT_PREFERENCES, sound: false, boardTheme: 'slate', confirmMoves: 'always' });
+    expect(res2.user.preferences).toEqual({ ...DEFAULT_PREFERENCES, sound: false, boardTheme: 'midnight', confirmMoves: 'always' });
 
     // And they persist on the session.
     const session = await guest.session();
-    expect(session.preferences.boardTheme).toBe('slate');
+    expect(session.preferences.boardTheme).toBe('midnight');
     expect(session.preferences.confirmMoves).toBe('always');
   });
 
@@ -60,13 +61,20 @@ describe('PATCH /api/me/preferences', () => {
 
   it('rejects invalid values and unknown keys', async () => {
     const c = await srv.client();
-    for (const body of [{ boardTheme: 'pink' }, { sound: 'yes' }, { confirmMoves: 'sometimes' }, { colour: 'red' }, [1, 2]]) {
+    for (const body of [{ boardTheme: 'pink' }, { boardTheme: 'slate' }, { sound: 'yes' }, { confirmMoves: 'sometimes' }, { colour: 'red' }, [1, 2]]) {
       const res = await c.request<{ error: string }>('PATCH', '/api/me/preferences', body);
       expect(res.status).toBe(400);
       expect(res.data.error).toBeTruthy();
     }
     // Nothing was applied.
     expect((await c.session()).preferences).toEqual(DEFAULT_PREFERENCES);
+  });
+
+  it('shows a retired board theme as the default one', async () => {
+    const c = await srv.client();
+    await c.patch('/api/me/preferences', { sound: false });
+    await db.query(`UPDATE users SET preferences = preferences || '{"boardTheme":"green"}'::jsonb WHERE id = $1`, [c.me.id]);
+    expect((await c.session()).preferences).toEqual({ ...DEFAULT_PREFERENCES, sound: false });
   });
 
   it('requires a session', async () => {

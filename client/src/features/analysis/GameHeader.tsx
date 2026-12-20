@@ -14,7 +14,7 @@ function PlayerLine({ color, player }: { color: Color; player: GamePlayer }) {
   return (
     <div className={styles.player}>
       <span className={`stone-icon ${color}`} aria-label={color === 'black' ? 'Black' : 'White'} role="img" />
-      <UserLink user={player.user} rating={player.user.isGuest ? false : player.rating} />
+      <UserLink user={player.user} rating={player.user.isGuest ? false : player.rating} avatar={20} />
       {diff !== null && diff !== 0 && (
         <span className={diff > 0 ? styles.diffUp : styles.diffDown}>
           {diff > 0 ? '+' : '−'}

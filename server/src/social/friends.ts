@@ -239,12 +239,13 @@ interface FriendListRow extends FriendshipRow {
   rating_rd: number;
   is_guest: boolean;
   is_bot: boolean;
+  avatar_id: string | null;
 }
 
 /** My friends (online first, then by name) and pending requests both ways (newest first). */
 export async function listFriends(me: UserRow): Promise<FriendsResponse> {
   const rows = await db.query<FriendListRow>(
-    `SELECT f.*, u.id, u.username, u.rating, u.rating_rd, u.is_guest, u.is_bot
+    `SELECT f.*, u.id, u.username, u.rating, u.rating_rd, u.is_guest, u.is_bot, u.avatar_id
      FROM friendships f
      JOIN users u ON u.id = CASE WHEN f.requester_id = $1 THEN f.addressee_id ELSE f.requester_id END
      WHERE f.requester_id = $1 OR f.addressee_id = $1

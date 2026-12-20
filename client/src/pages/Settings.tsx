@@ -10,6 +10,7 @@ import { useToast } from '../components/ui/Toast';
 import { api, ApiError, errorMessage } from '../lib/api';
 import { playSound } from '../lib/sound';
 import { useSession } from '../state/session';
+import { AvatarEditor } from '../features/account/AvatarEditor';
 import { BioEditor } from '../features/account/BioEditor';
 import { GuestPrompt } from '../features/account/GuestPrompt';
 import { useApiResource, useDocumentTitle } from '../features/account/hooks';
@@ -61,7 +62,7 @@ export default function Settings() {
             <SettingRow id="pref-theme" label="Board" control="group" wide>
               <ThemePicker labelledBy="pref-theme-label" value={prefs.boardTheme} onChange={(boardTheme) => save({ boardTheme })} />
             </SettingRow>
-            <SettingRow id="pref-coordinates" label="Coordinates" help="Letters and numbers around the board (A–N, 1–13).">
+            <SettingRow id="pref-coordinates" label="Coordinates" help="Letters and numbers around the board (A–N, 1–13). The Paper board never has them.">
               <Switch
                 id="pref-coordinates"
                 checked={prefs.coordinates}
@@ -158,6 +159,13 @@ function AccountSettings({ me }: { me: Me }) {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const verified = useRecentlyVerified(methods.data ?? NOT_VERIFIED);
 
+  const { hash } = useLocation();
+
+  // /settings#profile-picture (from the profile page) scrolls to the picture.
+  useEffect(() => {
+    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
+  }, [hash]);
+
   // Back from connecting or confirming with Google or Apple (/settings?oauth=…).
   // Good news only when the account says so too: anyone can link to /settings?oauth=connected.
   const oauthResult = useOAuthResult();
@@ -192,7 +200,6 @@ function AccountSettings({ me }: { me: Me }) {
   };
 
   // /settings#password (after "Forgot password?"): show that part once it's there.
-  const { hash } = useLocation();
   const scrolled = useRef(false);
   useEffect(() => {
     if (hash !== '#password' || !methods.data || scrolled.current) return;
@@ -209,6 +216,7 @@ function AccountSettings({ me }: { me: Me }) {
 
       <div className={styles.subsection}>
         <h3 className={styles.subTitle}>Profile</h3>
+        <AvatarEditor me={me} />
         {profile.data ? (
           <BioEditor initial={profile.data.bio} onSaved={(p) => profile.setData(p)} />
         ) : profile.loading ? (

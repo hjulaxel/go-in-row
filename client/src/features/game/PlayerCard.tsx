@@ -52,7 +52,7 @@ export function PlayerCard(props: {
           aria-label={connected ? 'connected' : 'not connected'}
           role="img"
         />
-        <UserLink user={player.user} rating={player.user.isGuest ? false : player.rating} className={styles.name} />
+        <UserLink user={player.user} rating={player.user.isGuest ? false : player.rating} className={styles.name} avatar={24} />
         {player.ratingDiff !== null && (
           <span className={`${styles.diff} ${player.ratingDiff > 0 ? styles.up : player.ratingDiff < 0 ? styles.down : ''}`} title="Rating change">
             {ratingDiffLabel(player.ratingDiff)}

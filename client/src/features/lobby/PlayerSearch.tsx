@@ -143,7 +143,7 @@ export function PlayerSearch(props: {
               }}
               onMouseEnter={() => setActive(i)}
             >
-              <UserLink user={u} rating plain />
+              <UserLink user={u} rating plain avatar={20} />
             </li>
           ))}
         </ul>

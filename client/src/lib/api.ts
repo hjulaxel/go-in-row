@@ -4,6 +4,7 @@
  *
  *   const profile = await api.get<UserProfile>(`/api/users/${name}`);
  *   await api.post('/api/friends/requests', { username });
+ *   await api.upload<SessionResponse>('PUT', '/api/me/avatar', blob);   // raw bytes, blob.type as Content-Type
  */
 export class ApiError extends Error {
   constructor(
@@ -17,11 +18,12 @@ export class ApiError extends Error {
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
+    const raw = body instanceof Blob;
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { 'content-type': raw ? body.type : 'application/json' },
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, 'Network error — check your connection.');
@@ -49,6 +51,7 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   del: <T = { ok: true }>(path: string) => request<T>('DELETE', path),
+  upload: <T>(method: 'PUT' | 'POST', path: string, file: Blob) => request<T>(method, path, file),
 };
 
 export function errorMessage(err: unknown): string {

@@ -48,7 +48,7 @@ export function GameInfo(props: { view: GameView; spectator: boolean; className?
         {(['black', 'white'] as const).map((c) => (
           <li key={c}>
             <span className={`stone-icon ${c}`} title={c === 'black' ? 'Black' : 'White'} />
-            <UserLink user={view[c].user} rating={view[c].user.isGuest ? false : view[c].rating} />
+            <UserLink user={view[c].user} rating={view[c].user.isGuest ? false : view[c].rating} avatar={20} />
           </li>
         ))}
       </ul>

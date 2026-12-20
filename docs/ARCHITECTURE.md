@@ -124,6 +124,20 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   "?" while RD > 110. Rated games require two registered players (house bots
   count as registered). Bot-vs-bot showcase games are always casual.
 - House bots are users with `is_bot = true`; the UI always shows a **BOT** tag.
+- **Avatars.** Every player shows a picture next to their name. Without an
+  upload it is generated on the client from the username (`lib/avatar.ts`:
+  a mirrored 5×5 pattern of stones on a coloured tile; all guests share a
+  grey one), so nothing is stored. Accounts may upload a picture
+  (`social/avatars.ts`): the browser crops it to a 256 px square WebP/JPEG;
+  the server checks the bytes themselves (PNG, JPEG or WebP by their header,
+  ≤ 256 KB, ≤ 1024 px a side), stores them in `avatars` and points
+  `users.avatar_id` at them. `PublicUser.avatarUrl` is that picture's URL
+  or null. A new upload gets a new id, so picture URLs are cached forever.
+- **Board themes** (`BOARD_THEMES` in protocol.ts, styles in
+  `components/board/Board.module.css`): Wood, Kaya, Walnut, Sakura, Paper
+  (a squared notebook page: crosses and circles in ballpoint ink, a won
+  row struck through, never coordinates; the colour icons become ✕/○), Diagram (a printed Go diagram) and
+  Midnight. A stored theme that no longer exists reads as the default.
 
 ## Gameplay timing (server/src/games)
 
@@ -251,6 +265,9 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 | `POST /api/auth/confirm` | `ConfirmPasswordRequest` → `SignInMethods` (account; confirms it's you and gives the browser a new session token; 400 wrong or no password; 409 the password changed meanwhile; 429 past `ACCOUNT_PASSWORD_LIMITS`, shared with `/api/me/password`) | foundation |
 | `PATCH /api/me/preferences` | `PreferencesPatch` → `SessionResponse` (guests too) | social |
 | `PATCH /api/me/profile` | `ProfilePatch` → `UserProfile` (account) | social |
+| `PUT /api/me/avatar` | the picture's bytes (`Content-Type` image/png, image/jpeg or image/webp) → `SessionResponse` (account; 400 not such an image or over 1024 px, 413 over 256 KB, 429 after 20 changes an hour) | social |
+| `DELETE /api/me/avatar` | → `SessionResponse` (account; back to the generated avatar) | social |
+| `GET /api/avatars/:id` | → the picture (immutable; 404 once replaced or removed) | social |
 | `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account; without `currentPassword` only after a recent confirmation with a connected provider, else 403; 429 shares the wrong-password limit with `/api/auth/confirm`; a new session token here, every other session signed out and disconnected) | social |
 | `GET /api/users?search=al` | → `PublicUser[]` (≤10, registered users + bots, prefix match) | social |
 | `GET /api/users/:username` | → `UserProfile` | social |
@@ -333,7 +350,9 @@ client/src/
   styles/tokens.css, global.css     design tokens + shared classes (foundation)
   lib/api.ts                        api.get/post/patch/del, ApiError, errorMessage
   lib/socket.ts                     socket, emitAck, useSocketEvent, useOnConnect, serverNow
-  lib/sound.ts                      playSound('move'|'capture'|'start'|'end'|'notify'|'lowTime'|'error'|'challenge')
+  lib/sound.ts                      playSound('move'|'capture'|'start'|'end'|'win'|'lose'|'notify'|'lowTime'|'error'|'challenge')
+  lib/soundSynth.ts                 the other sounds, synthesised sample by sample (and stones until the recording loads)
+  assets/stones.wav                 8 recorded takes of a stone being placed, played by lib/sound.ts
   lib/notify.ts                     desktop notifications, flashTitle (follows title changes made by the page)
   lib/format.ts                     time-control labels, timeAgo, resultSentence
   lib/title.ts                      usePageTitle()/pageTitle(): tab titles "Rules · Go in Row"

@@ -1,11 +1,18 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { GlobalListeners } from '../../features/notifications/GlobalListeners';
 import { useConnectionStatus } from '../../lib/socket';
+import { usePreferences } from '../../state/session';
 import { TopBar } from './TopBar';
 import styles from './Layout.module.css';
 
 export function Layout() {
+  // Lets page-wide styles follow the board theme (the Paper theme's colour icons are ✕ and ○).
+  const { boardTheme } = usePreferences();
+  useEffect(() => {
+    document.documentElement.dataset.boardTheme = boardTheme;
+  }, [boardTheme]);
+
   return (
     <div className={styles.shell}>
       <TopBar />

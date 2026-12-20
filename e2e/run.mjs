@@ -25,6 +25,7 @@ import {
   shownMoves,
   signup,
   sleep,
+  soundsSince,
   startServer,
   titlesSince,
   toastTexts,
@@ -350,8 +351,13 @@ async function ratedGame(s) {
   s.check(tookBack, `after the takeback both boards show 4 moves (carol ${await shownMoves(carol.page)}, dave ${await shownMoves(dave.page)})`);
   s.check(/your turn/.test((await gameBoard(carol.page).getAttribute('aria-label')) ?? ''), 'it is carol\'s turn again after the takeback');
   // White resigns (with the confirm step).
+  const tEnd = await carol.page.evaluate(() => Date.now());
   await dave.page.getByRole('button', { name: 'Resign' }).click();
   await dave.page.getByRole('group', { name: 'Confirm resignation' }).getByRole('button', { name: 'Resign' }).click();
+  for (const [p, sound] of [[carol, 'win'], [dave, 'lose']]) {
+    const ok = await waitUntil(() => heard(p.page, sound, tEnd), { timeout: 5000, msg: `${p.name} ${sound} sound` }).then(() => true, () => false);
+    s.check(ok, `${p.name} hears the ${sound} sound (heard: ${(await soundsSince(p.page, tEnd)).join(', ') || 'nothing'})`);
+  }
   const results = {};
   for (const p of [carol, dave]) {
     const panel = resultPanel(p.page);

@@ -17,7 +17,7 @@ describe('parsePreferencesPatch', () => {
   it('accepts every valid preference', () => {
     const patch = {
       sound: false,
-      boardTheme: 'slate',
+      boardTheme: 'midnight',
       coordinates: false,
       confirmMoves: 'always',
       browserNotifications: false,

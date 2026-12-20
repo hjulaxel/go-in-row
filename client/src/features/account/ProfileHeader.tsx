@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { FriendshipState, Me, UserProfile } from '@gir/shared';
+import { Avatar } from '../../components/ui/Avatar';
 import { ratingLabel, timeAgo } from '../../lib/format';
 import { BioEditor } from './BioEditor';
 import { ConfirmModal } from './ConfirmModal';
@@ -34,6 +35,13 @@ export function ProfileHeader(props: {
   return (
     <section className={`box ${styles.header}`} aria-labelledby="profile-name">
       <div className={styles.headTop}>
+        {isSelf ? (
+          <Link to="/settings#profile-picture" className={styles.avatarLink} title="Change your picture" aria-label="Change your picture">
+            <Avatar user={user} size={84} className={styles.avatar} />
+          </Link>
+        ) : (
+          <Avatar user={user} size={84} className={styles.avatar} />
+        )}
         <div className={styles.identity}>
           {/* The heading is the name alone; presence and the BOT tag sit beside it. */}
           <div className={styles.name}>

@@ -77,7 +77,7 @@ export default function Leaderboard() {
                   >
                     <td className={`${styles.rankCol} ${PODIUM[e.rank - 1] ?? ''}`}>{e.rank}</td>
                     <td className={styles.player}>
-                      <UserLink user={e.user} online={e.online} />
+                      <UserLink user={e.user} online={e.online} avatar={22} />
                     </td>
                     <td className={`${styles.num} ${styles.rating}`}>{ratingLabel(e.user)}</td>
                     <td className={`${styles.num} ${styles.gamesCol} muted`}>{e.games.toLocaleString()}</td>

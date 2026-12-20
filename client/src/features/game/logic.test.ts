@@ -4,6 +4,7 @@ import {
   clockRemaining,
   compactCountdown,
   documentTitle,
+  endSound,
   extendReplay,
   fadingStones,
   firstMoveText,
@@ -28,6 +29,7 @@ const user = (id: string, username = id, extra: Partial<PublicUser> = {}): Publi
   provisional: false,
   isBot: false,
   isGuest: false,
+  avatarUrl: null,
   ...extra,
 });
 const player = (u: PublicUser): GamePlayer => ({ user: u, rating: u.rating, ratingDiff: null });
@@ -132,6 +134,14 @@ describe('players', () => {
     expect(personalOutcome({ status: 'finished', winner: null }, 'white')).toBe('draw');
     expect(personalOutcome({ status: 'aborted', winner: null }, 'white')).toBe('aborted');
     expect(personalOutcome({ status: 'finished', winner: 'black' }, null)).toBeNull();
+  });
+
+  it('ends a game with a win or lose sound for its players, the plain one otherwise', () => {
+    expect(endSound('win')).toBe('win');
+    expect(endSound('loss')).toBe('lose');
+    expect(endSound('draw')).toBe('end');
+    expect(endSound('aborted')).toBe('end');
+    expect(endSound(null)).toBe('end');
   });
 
   it('explains an aborted game under its headline instead of repeating it', () => {

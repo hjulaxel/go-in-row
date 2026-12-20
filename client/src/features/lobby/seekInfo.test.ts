@@ -10,6 +10,7 @@ const user = (id: string, rating: number, extra: Partial<PublicUser> = {}): Publ
   provisional: false,
   isBot: false,
   isGuest: false,
+  avatarUrl: null,
   ...extra,
 });
 

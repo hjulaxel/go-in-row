@@ -105,7 +105,7 @@ const STATUS_MESSAGES: Record<Exclude<ChallengeStatus, 'pending'>, string> = {
   expired: 'This challenge has expired.',
 };
 
-const unknownUser = (id: string): PublicUser => ({ id, username: 'Unknown', rating: 1500, provisional: true, isBot: false, isGuest: true });
+const unknownUser = (id: string): PublicUser => ({ id, username: 'Unknown', rating: 1500, provisional: true, isBot: false, isGuest: true, avatarUrl: null });
 
 /** Map rows to wire challenges (one users query for the whole batch). */
 async function toChallenges(rows: ChallengeRow[], q: Queryable = db): Promise<Challenge[]> {

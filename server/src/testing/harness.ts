@@ -55,6 +55,17 @@ export class TestClient {
     return this.call<T>('DELETE', path);
   }
 
+  /** Send raw bytes (e.g. a picture) with this client's cookie; the reply is parsed as JSON. */
+  async upload<T>(method: string, path: string, bytes: Uint8Array, contentType: string): Promise<{ status: number; data: T }> {
+    const res = await fetch(this.base + path, {
+      method,
+      headers: { 'content-type': contentType, ...(this.cookie ? { cookie: this.cookie } : {}) },
+      body: bytes,
+    });
+    const text = await res.text();
+    return { status: res.status, data: (text ? JSON.parse(text) : null) as T };
+  }
+
   async session(): Promise<Me> {
     this.me = (await this.get<SessionResponse>('/api/session')).user;
     return this.me;

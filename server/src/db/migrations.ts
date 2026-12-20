@@ -182,12 +182,28 @@ CREATE INDEX oauth_flows_expires_idx ON oauth_flows (expires_at);
 `,
   },
   {
+    // Profile pictures. users.avatar_id names the current picture; a new
+    // upload gets a new id, so its URL can be cached forever.
+    id: '004_avatars',
+    sql: `
+ALTER TABLE users ADD COLUMN avatar_id TEXT;
+CREATE TABLE avatars (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mime        TEXT NOT NULL,              -- image/png | image/jpeg | image/webp
+  data        BYTEA NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX avatars_user_idx ON avatars (user_id);
+`,
+  },
+  {
     // "Confirm it's you" (auth/session.ts: rotateSession confirmedWith): when and how a session
     // last proved it's the account's owner; changing sign-in methods needs that
     // to be recent. A provider connected to an existing account can confirm only
     // after a day; the one an account was made with at once (from_signup).
     // A first sign-in waiting for its username belongs to the session that ran it.
-    id: '004_session_verified',
+    id: '005_session_verified',
     sql: `
 ALTER TABLE sessions ADD COLUMN verified_at TIMESTAMPTZ;
 -- password | google | apple

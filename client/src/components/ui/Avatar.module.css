@@ -1,0 +1,9 @@
+.avatar {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 24%;
+  object-fit: cover;
+  background: var(--surface-3);
+  vertical-align: middle;
+  overflow: hidden;
+}

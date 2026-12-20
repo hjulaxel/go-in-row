@@ -10,7 +10,7 @@ import { BotRunner, DEFAULT_RUNNER_TIMING, fallbackMove, positionKey, remainingC
 
 const FAST: RunnerTiming = { ...DEFAULT_RUNNER_TIMING, paceScale: 0, sweepIntervalMs: 3_600_000, greetChance: 0, farewellChance: 0 };
 
-const user = (id: string, isBot: boolean): PublicUser => ({ id, username: id, rating: 1500, provisional: false, isBot, isGuest: false });
+const user = (id: string, isBot: boolean): PublicUser => ({ id, username: id, rating: 1500, provisional: false, isBot, isGuest: false, avatarUrl: null });
 
 function bot(id: string, level = 3): HouseBot {
   return { id, username: id, level, description: '', brain: 'test', pacing: 'steady', greetings: ['Good luck!'], farewells: ['Good game!'], retired: false };

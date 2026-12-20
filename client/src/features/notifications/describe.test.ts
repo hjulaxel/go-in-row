@@ -3,7 +3,7 @@ import type { AppNotification, PublicUser } from '@gir/shared';
 import { challengeIdOfPath, gameStartToastTitle, notificationAlerts, notificationTarget, plainName } from './describe';
 import { expectOwnGameStart, isOwnGameStart } from './ownGameStart';
 
-const alice: PublicUser = { id: 'u1', username: 'alice', rating: 1500, provisional: false, isBot: false, isGuest: false };
+const alice: PublicUser = { id: 'u1', username: 'alice', rating: 1500, provisional: false, isBot: false, isGuest: false, avatarUrl: null };
 
 const note = (patch: Partial<AppNotification>): AppNotification => ({
   id: 'n1',

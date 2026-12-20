@@ -6,6 +6,7 @@
  * friend-presence fan-out and the hourly housekeeping job.
  *
  *   me.ts            PATCH /me/preferences, PATCH /me/profile, POST /me/password
+ *   avatars.ts       PUT/DELETE /me/avatar, GET /avatars/:id (profile pictures)
  *   players.ts       GET /users?search=, GET /users/:username, GET /leaderboard
  *   friends.ts       /friends, /friends/requests/…
  *   presence.ts      'friends:presence' + last-seen tracking (bus listeners)
@@ -14,6 +15,7 @@
  */
 import type { Router } from 'express';
 import { notificationsRouter } from '../notifications/routes';
+import { avatarsRouter, resetAvatarLimits } from './avatars';
 import { friendsRouter, resetFriendLimits } from './friends';
 import { startHousekeeping, stopHousekeeping } from './housekeeping';
 import { meRouter, resetPasswordLimits } from './me';
@@ -25,6 +27,7 @@ let stopPresence: (() => void) | null = null;
 export async function registerSocial(api: Router): Promise<void> {
   stopSocial();
   api.use(meRouter());
+  api.use(avatarsRouter());
   api.use(playersRouter());
   api.use(friendsRouter());
   api.use(notificationsRouter());
@@ -39,4 +42,5 @@ export function stopSocial(): void {
   stopHousekeeping();
   resetFriendLimits();
   resetPasswordLimits();
+  resetAvatarLimits();
 }
