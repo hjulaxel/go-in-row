@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { GlobalListeners } from '../../features/notifications/GlobalListeners';
 import { useConnectionStatus } from '../../lib/socket';
 import { TopBar } from './TopBar';
@@ -24,9 +24,9 @@ export function Layout() {
       </main>
       <footer className={styles.footer}>
         <span>Go in Row</span>
-        <a href="/learn/rules">Rules</a>
-        <a href="/learn/faq">FAQ</a>
-        <a href="/about">About</a>
+        <Link to="/learn/rules">Rules</Link>
+        <Link to="/learn/faq">FAQ</Link>
+        <Link to="/about">About</Link>
         <a href="https://github.com/hjulaxel/go-in-row" target="_blank" rel="noreferrer">
           Source
         </a>

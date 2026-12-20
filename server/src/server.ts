@@ -13,7 +13,7 @@ import { createApp, finishApp } from './http/app';
 import { bus } from './lib/bus';
 import { registerLobby, stopLobby } from './lobby';
 import { createIo } from './realtime/io';
-import { registerSocial } from './social';
+import { registerSocial, stopSocial } from './social';
 
 export interface StartOptions {
   port?: number;
@@ -55,6 +55,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
       stopBots();
       stopLobby();
       stopGames();
+      stopSocial();
       bus.removeAll();
       io.disconnectSockets(true);
       await new Promise<void>((resolve) => io.close(() => resolve()));

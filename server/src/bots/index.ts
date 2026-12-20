@@ -1,20 +1,134 @@
 /**
- * Bots module — OWNED BY THE LOBBY & BOTS AGENT (brains by the AI agent).
- * House bot roster, bot runner (plays bot turns), lobby keeper (keeps the
- * lobby lively), "play with the computer" routes.
+ * Bots module: house bot roster, the bot runner (plays bot turns in every
+ * game), the lobby keeper (keeps the lobby lively; only with house bots on)
+ * and the "play with the computer" routes.
+ *
+ * Brains (the move-choosing engines) are pluggable, see bots/brain.ts and
+ * docs/BOTS.md. Tests shrink every delay with configureBots() before
+ * starting the server; BOT_PACE_SCALE (e.g. 0.1) speeds up bot pacing in a
+ * running server (end-to-end tests).
  */
 import type { Router } from 'express';
-import { registerBrain } from './brain';
-import { createBuiltinBrain } from './builtinBrain';
+import * as games from '../games/service';
+import { bus } from '../lib/bus';
+import { acceptSeek, cancelSeek, createSeek, listSeekRecords } from '../lobby';
+import { onlineUserIds } from '../realtime/io';
+import { publicUsersById } from '../users/repo';
+import { getBrain, registerBrain } from './brain';
+import { createBuiltinBrain, shutdownBuiltinBrain } from './builtinBrain';
+import { DEFAULT_KEEPER_TIMING, LobbyKeeper, type KeeperTiming } from './keeper';
+import { getHouseBot, isHouseBot, listHouseBots, seedRoster } from './roster';
+import { botsRouter } from './routes';
+import { BotRunner, DEFAULT_RUNNER_TIMING, type RunnerTiming } from './runner';
 
 export interface BotsOptions {
   /** Start house bots: lobby seeks, bot-vs-bot games. */
   houseBots: boolean;
 }
 
-export async function registerBots(_api: Router, _opts: BotsOptions): Promise<void> {
-  registerBrain(createBuiltinBrain());
-  // Roster, runner, keeper and routes: implemented by the lobby & bots agent.
+export interface BotsTuning {
+  runner?: Partial<RunnerTiming>;
+  keeper?: Partial<KeeperTiming>;
 }
 
-export function stopBots(): void {}
+let tuning: BotsTuning = {};
+let runner: BotRunner | null = null;
+let keeper: LobbyKeeper | null = null;
+let unsubscribers: (() => void)[] = [];
+
+/** Override timings for the next registerBots() (tests). Pass {} to reset. */
+export function configureBots(next: BotsTuning): void {
+  tuning = next;
+}
+
+function envPaceScale(): Partial<RunnerTiming> {
+  const raw = process.env.BOT_PACE_SCALE;
+  if (raw === undefined || raw === '') return {};
+  const scale = Number(raw);
+  return Number.isFinite(scale) && scale >= 0 ? { paceScale: scale } : {};
+}
+
+export async function registerBots(api: Router, opts: BotsOptions): Promise<void> {
+  stopBots();
+  registerBrain(createBuiltinBrain());
+  await seedRoster();
+  api.use(botsRouter());
+
+  const botRunner = new BotRunner(
+    {
+      games: {
+        getGameView: games.getGameView,
+        submitMove: games.submitMove,
+        performAction: games.performAction,
+        postChat: games.postChat,
+        listActiveGamesForUser: games.listActiveGamesForUser,
+      },
+      getBot: getHouseBot,
+      listBots: () => listHouseBots({ includeRetired: true }),
+      getBrain,
+    },
+    { ...DEFAULT_RUNNER_TIMING, ...envPaceScale(), ...tuning.runner },
+  );
+  runner = botRunner;
+  botRunner.start();
+  unsubscribers.push(
+    bus.on('game:started', (view) => botRunner.onStarted(view)),
+    bus.on('game:updated', (view) => botRunner.handleGame(view)),
+    bus.on('game:ended', (view) => botRunner.handleGame(view)),
+  );
+
+  if (!opts.houseBots) {
+    await withdrawBotCorrespondenceSeeks();
+    return;
+  }
+
+  const lobbyKeeper = new LobbyKeeper(
+    {
+      lobby: { listSeekRecords, createSeek, cancelSeek, acceptSeek },
+      games: { createGame: games.createGame, currentLiveGameId: games.currentLiveGameId, listLiveGames: games.listLiveGames },
+      bots: () => listHouseBots(),
+      ratings: async (ids) => {
+        const users = await publicUsersById(ids);
+        return new Map([...users].map(([id, u]) => [id, u.rating]));
+      },
+      humansOnline: () => onlineUserIds().filter((id) => !isHouseBot(id)).length,
+    },
+    { ...DEFAULT_KEEPER_TIMING, ...tuning.keeper },
+  );
+  keeper = lobbyKeeper;
+  lobbyKeeper.start();
+  unsubscribers.push(
+    bus.on('game:ended', (view) => lobbyKeeper.onGameEnded(view)),
+    bus.on('presence:changed', ({ userId, online }) => {
+      if (online && !isHouseBot(userId)) lobbyKeeper.nudge();
+    }),
+  );
+}
+
+/** With house bots off, stored bot correspondence seeks would linger: withdraw them. */
+async function withdrawBotCorrespondenceSeeks(): Promise<void> {
+  for (const seek of listSeekRecords().correspondence) {
+    if (!seek.owner.isBot) continue;
+    try {
+      await cancelSeek(seek.ownerId, seek.id);
+    } catch (err) {
+      console.warn('[bots] could not withdraw bot seek', seek.id, err);
+    }
+  }
+}
+
+/** Clear all timers and abort pending thinks (tests / graceful shutdown). */
+export function stopBots(): void {
+  for (const off of unsubscribers) off();
+  unsubscribers = [];
+  runner?.stop();
+  keeper?.stop();
+  runner = null;
+  keeper = null;
+  void shutdownBuiltinBrain();
+}
+
+/** The running runner / keeper (tests and diagnostics). */
+export function botInternals(): { runner: BotRunner | null; keeper: LobbyKeeper | null } {
+  return { runner, keeper };
+}

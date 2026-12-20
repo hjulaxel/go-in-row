@@ -1,10 +1,201 @@
-/** Settings — OWNED BY THE ACCOUNTS & SOCIAL UI AGENT. */
+/**
+ * Settings (/settings): board & sounds, gameplay, notifications and account.
+ * Preferences save as soon as they change (guests too); a floating pill
+ * reports "Saved" or the error.
+ */
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import type { ConfirmMoves, Me, UserProfile } from '@gir/shared';
+import { useToast } from '../components/ui/Toast';
+import { errorMessage } from '../lib/api';
+import { playSound } from '../lib/sound';
+import { useSession } from '../state/session';
+import { BioEditor } from '../features/account/BioEditor';
+import { ChangePasswordForm } from '../features/account/ChangePasswordForm';
+import { GuestPrompt } from '../features/account/GuestPrompt';
+import { useApiResource, useDocumentTitle } from '../features/account/hooks';
+import { NotificationSettings } from '../features/account/NotificationSettings';
+import { BoardPreview, SaveIndicator, SettingRow, Switch, ThemePicker } from '../features/account/SettingsControls';
+import { usePreferenceSaver } from '../features/account/usePreferenceSaver';
+import styles from '../features/account/Settings.module.css';
+
+const CONFIRM_OPTIONS: { value: ConfirmMoves; label: string; help: string }[] = [
+  { value: 'never', label: 'Never', help: 'Moves are sent as soon as you click.' },
+  { value: 'correspondence', label: 'Correspondence', help: 'Confirm moves in correspondence games, where there’s no hurry.' },
+  { value: 'always', label: 'Always', help: 'Every move needs a second click — no more misclicks.' },
+];
+
 export default function Settings() {
+  useDocumentTitle('Settings');
+  const { me } = useSession();
+  const { prefs, save, status } = usePreferenceSaver();
+
+  if (!me) {
+    return (
+      <div className="page-narrow">
+        <div className="loading-block">
+          <div className="spinner" role="status" aria-label="Loading settings" />
+        </div>
+      </div>
+    );
+  }
+
+  const confirmHelp = CONFIRM_OPTIONS.find((o) => o.value === prefs.confirmMoves)?.help;
+
   return (
-    <div className="page">
-      <div className="box box-pad">
+    <div className={`page-narrow ${styles.page}`}>
+      <header className={styles.pageHead}>
         <h1>Settings</h1>
-        <p className="muted">Coming soon.</p>
+        <p className="muted">Changes are saved straight away{me.isGuest ? ' for this browser' : ' to your account'}.</p>
+      </header>
+
+      <section className={`box ${styles.section}`} aria-labelledby="settings-board">
+        <h2 id="settings-board" className={styles.sectionTitle}>
+          Board &amp; sounds
+        </h2>
+        <div className={styles.boardGrid}>
+          <div className={styles.rows}>
+            <SettingRow id="pref-theme" label="Board" control="group" wide>
+              <ThemePicker labelledBy="pref-theme-label" value={prefs.boardTheme} onChange={(boardTheme) => save({ boardTheme })} />
+            </SettingRow>
+            <SettingRow id="pref-coordinates" label="Coordinates" help="Letters and numbers around the board (A–N, 1–13).">
+              <Switch
+                id="pref-coordinates"
+                checked={prefs.coordinates}
+                describedBy="pref-coordinates-help"
+                onChange={(coordinates) => save({ coordinates })}
+              />
+            </SettingRow>
+            <SettingRow id="pref-last-move" label="Highlight last move" help="A ring on the stone that was played last.">
+              <Switch
+                id="pref-last-move"
+                checked={prefs.highlightLastMove}
+                describedBy="pref-last-move-help"
+                onChange={(highlightLastMove) => save({ highlightLastMove })}
+              />
+            </SettingRow>
+            <SettingRow id="pref-sound" label="Sound" help="Stone clicks, captures, game start and end, notifications.">
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  disabled={!prefs.sound}
+                  title={prefs.sound ? 'Play a test sound' : 'Turn sound on to test it'}
+                  onClick={() => {
+                    playSound('move');
+                    window.setTimeout(() => playSound('notify'), 450);
+                  }}
+                >
+                  Test
+                </button>
+                <Switch id="pref-sound" checked={prefs.sound} describedBy="pref-sound-help" onChange={(sound) => save({ sound })} />
+              </div>
+            </SettingRow>
+          </div>
+          <BoardPreview prefs={prefs} />
+        </div>
+      </section>
+
+      <section className={`box ${styles.section}`} aria-labelledby="settings-gameplay">
+        <h2 id="settings-gameplay" className={styles.sectionTitle}>
+          Gameplay
+        </h2>
+        <div className={styles.rows}>
+          <SettingRow id="pref-confirm" label="Confirm moves" control="group" help={confirmHelp} wide>
+            <div className="segmented" role="group" aria-labelledby="pref-confirm-label" aria-describedby="pref-confirm-help">
+              {CONFIRM_OPTIONS.map((o) => (
+                <button key={o.value} type="button" aria-pressed={prefs.confirmMoves === o.value} onClick={() => save({ confirmMoves: o.value })}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </SettingRow>
+        </div>
+      </section>
+
+      <section className={`box ${styles.section}`} aria-labelledby="settings-notifications">
+        <h2 id="settings-notifications" className={styles.sectionTitle}>
+          Notifications
+        </h2>
+        <div className={styles.rows}>
+          <NotificationSettings enabled={prefs.browserNotifications} onChange={(browserNotifications) => save({ browserNotifications })} />
+        </div>
+      </section>
+
+      <section className={`box ${styles.section}`} aria-labelledby="settings-account">
+        <h2 id="settings-account" className={styles.sectionTitle}>
+          Account
+        </h2>
+        {me.isGuest ? (
+          <GuestPrompt title="You’re playing as a guest" compact>
+            <p>
+              Sign up to keep your games, get a rating and play rated and correspondence games with friends. Your guest games and these settings
+              come with you.
+            </p>
+          </GuestPrompt>
+        ) : (
+          <AccountSettings me={me} />
+        )}
+      </section>
+
+      <SaveIndicator status={status} />
+    </div>
+  );
+}
+
+function AccountSettings({ me }: { me: Me }) {
+  const { logout } = useSession();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const profile = useApiResource<UserProfile>(`/api/users/${encodeURIComponent(me.username)}`);
+  const [signingOut, setSigningOut] = useState(false);
+
+  return (
+    <div className={styles.account}>
+      <div className={styles.accountLine}>
+        Signed in as <Link to={`/@/${encodeURIComponent(me.username)}`}>{me.username}</Link>
+        <span className="faint"> · member since {new Date(me.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
+      </div>
+
+      <div className={styles.subsection}>
+        <h3 className={styles.subTitle}>Profile</h3>
+        {profile.data ? (
+          <BioEditor initial={profile.data.bio} onSaved={(p) => profile.setData(p)} />
+        ) : profile.loading ? (
+          <div className="spinner" role="status" aria-label="Loading profile" />
+        ) : (
+          <div className="form-error">
+            Couldn’t load your profile: {errorMessage(profile.error)}{' '}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => void profile.reload()}>
+              Try again
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className={styles.subsection}>
+        <h3 className={styles.subTitle}>Change password</h3>
+        <ChangePasswordForm username={me.username} />
+      </div>
+
+      <div className={styles.subsection}>
+        <button
+          type="button"
+          className="btn btn-danger btn-sm"
+          disabled={signingOut}
+          onClick={async () => {
+            setSigningOut(true);
+            try {
+              await logout();
+              navigate('/');
+            } catch (err) {
+              toast({ title: 'Couldn’t sign out', body: errorMessage(err), kind: 'error' });
+              setSigningOut(false);
+            }
+          }}
+        >
+          {signingOut ? 'Signing out…' : 'Sign out'}
+        </button>
       </div>
     </div>
   );

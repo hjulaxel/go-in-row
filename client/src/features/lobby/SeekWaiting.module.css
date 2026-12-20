@@ -1,0 +1,111 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid rgba(98, 153, 36, 0.45);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  animation: cardIn 0.2s ease-out;
+}
+.corr {
+  border-color: var(--border);
+}
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.pulse {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.pulse i,
+.pulse::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.pulse::after {
+  content: '';
+  animation: ping 1.6s ease-out infinite;
+}
+@keyframes ping {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse::after {
+    animation: none;
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  color: var(--text-bright);
+  font-size: 15px;
+  font-weight: 500;
+}
+.meta {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text);
+}
+.elapsed {
+  margin-left: 10px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.notify {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.check {
+  margin-right: 6px;
+  color: var(--good-text);
+}
+.notifyBtn {
+  align-self: flex-start;
+}
+
+@media (max-width: 480px) {
+  .card {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+  }
+  .card > button {
+    margin-left: 28px;
+  }
+}

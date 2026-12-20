@@ -1,128 +1,105 @@
 # Go in Row
 
-A real-time, online two-player board game that mixes **Go** mechanics with a
-**connect-five** win condition. Play on a 13×13 board: place stones, capture
-your opponent's groups by surrounding them, respect the Ko rule and the
-no-suicide rule — and be the first to line up **five stones in a row**
-(horizontally, vertically, or diagonally).
+**Go captures meet five in a row.** A free online board game on a 13×13
+board: place stones, capture your opponent's groups the way you would in Go,
+and be the first to line up **five in a row**.
 
-Built as a small full-stack app — a Node.js + Socket.IO game server and a React
-client — and deployed on [Railway](https://railway.app).
+Version 2 is a complete rewrite: accounts and ratings, a live lobby,
+real-time and multi-day correspondence games, friends and challenges,
+notifications, an analysis board with a built-in engine, and interactive
+lessons — with a Lichess-style look.
 
-## Gameplay
+## Features
 
-- **Board:** 13×13 grid.
-- **Players:** exactly 2 (Player 1 and Player 2), turn-based.
-- **Win condition:** first player to get **5 in a row** wins.
-- **In-game actions:** resign, offer a draw, or ask for a takeback of your
-  last move (draws and takebacks must be accepted by the opponent).
-- **Go mechanics:**
-  - **Capture** — a stone or connected group with no remaining liberties is
-    captured and removed from the board.
-  - **No suicide** — you may not play a move that would leave your own stone
-    with no liberties (unless it captures).
-  - **Ko rule** — you may not immediately recapture to recreate the previous
-    board position.
+- **Lobby** — a small list of open games (seeks) to join, a quick way to
+  create your own, and games in progress to watch. House bots keep it lively
+  when few people are online; they are always marked **BOT**.
+- **Real-time games** with Fischer clocks (3+2 up to 30+20, custom),
+  **correspondence** games with 1–14 days per move, and **unlimited** games.
+- **Notifications** — sound, desktop notification and a blinking tab title
+  the moment someone accepts your game; a notification bell for challenges,
+  friend requests and "your turn" in correspondence games.
+- **Accounts & ratings** — sign up in seconds (your guest games are kept),
+  Glicko-2 rating with history chart, profile with game history.
+- **Friends & challenges** — add friends, see who's online, challenge them
+  directly or share an open challenge link.
+- **Play the computer** — eight bots from beginner to strong; the engine is
+  pluggable (see [docs/BOTS.md](docs/BOTS.md)).
+- **In-game** — move list with history browsing, draw offers, takebacks,
+  abort, resign, rematch, claim victory if the opponent leaves, chat, move
+  confirmation for correspondence, keyboard move entry, game record export.
+- **Analysis board** — variations, threat overlay (winning points, stones in
+  atari), local engine evaluation in a Web Worker, import/export, shareable
+  links.
+- **Learn** — complete illustrated rules, an interactive tutorial, FAQ.
+
+## Rules in short
+
+- Black moves first; players alternate placing one stone.
+- A group with no liberties is captured and removed.
+- Suicide is illegal — **unless** that move completes five in a row.
+- Ko: you can't immediately recapture a single stone that just captured one.
+- Five or more stones in a row (horizontal, vertical or diagonal) wins.
+- If the player to move has no legal move, the game is a draw.
+
+Full rules with diagrams are on the site under **Learn → Rules**.
 
 ## Tech stack
 
-| Layer      | Technology                                        |
-| ---------- | ------------------------------------------------- |
-| Server     | Node.js, Express, [Socket.IO](https://socket.io)  |
-| Client     | React 18, React Router, styled-components         |
-| Realtime   | WebSockets via Socket.IO (rooms, lobby, chat)     |
-| Deployment | Railway (Nixpacks, Node 22)                       |
+| Part | Technology |
+| --- | --- |
+| Shared | TypeScript rules engine, wire contract, AI (`shared/`) |
+| Server | Node 22, Express, Socket.IO, Postgres (or embedded PGlite) |
+| Client | React 18, Vite, React Router, CSS modules |
+| Tests | Vitest (unit + integration with in-memory Postgres), Playwright E2E |
+| Hosting | Railway (Nixpacks) |
 
-The server manages game rooms, validates moves through a `GoInRowEngine`, and
-broadcasts synchronized game state to connected clients. In production it also
-serves the built React client as static files.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, API and
+socket contract.
 
-## Getting started
+## Development
 
-### Prerequisites
-
-- Node.js 20+ (22 recommended)
-- npm
-
-### Install
+Requires Node 22+.
 
 ```bash
-# From the repo root — installs both server and client workspaces
-npm run install:all
+npm install
+npm run dev        # API + sockets on :8080, client on http://localhost:5173
 ```
 
-### Run locally
-
-Start the server and client in two terminals:
+No database setup is needed for development: without `DATABASE_URL` the
+server uses PGlite (Postgres compiled to WebAssembly) stored in `./data`.
 
 ```bash
-# Terminal 1 — game server (defaults to port 8080)
-npm run dev:server
-
-# Terminal 2 — React client (http://localhost:3000)
-npm run dev:client
+npm test           # unit + integration tests
+npm run typecheck  # TypeScript, all workspaces
+npm run build      # production bundles (server/dist, client/dist)
+npm start          # serve everything from one Node process on $PORT
+npm run e2e        # build first; Playwright end-to-end scenarios
 ```
 
-Then open http://localhost:3000, pick a username, create or join a room, and
-play.
+## Deploying on Railway
 
-### Environment variables
+The repo deploys as a single service (`railway.json`, `nixpacks.toml`):
+`npm run build`, then `npm start`, health check on `/health`.
 
-Copy the examples and adjust as needed:
+1. Add a **PostgreSQL** database to the project.
+2. On the game service set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`.
+3. Optional: `PUBLIC_URL` (used in exported game records), `HOUSE_BOTS=false`
+   to switch off lobby bots, `BOT_WORKERS` (engine threads, default 1).
 
-```bash
-cp server/.env.example server/.env
-cp client/.env.example client/.env
-```
-
-- `server/.env` — `PORT`, `CLIENT_URL` (CORS origin), `NODE_ENV`.
-- `client/.env` — `REACT_APP_SERVER_URL` (the game server URL; defaults to
-  `http://localhost:8080`). On Railway this is provided by the deployment
-  environment.
-
-## Deployment
-
-The repo is configured for [Railway](https://railway.app):
-
-- `railway.json` — build (Nixpacks) and deploy config, with a health check.
-- `nixpacks.toml` — pins Node 22, runs `npm run build`, then `npm start`.
-
-The production build compiles the React client and the Node server serves it
-alongside the Socket.IO endpoint. A health check is exposed at `/health`.
-
-The `deployment` branch is the branch tracked by Railway.
+Migrations run automatically at startup. Without `DATABASE_URL` the server
+still starts, using an embedded database on the container disk, which is lost
+on every redeploy — fine for a preview, not for production.
 
 ## Project layout
 
 ```
-go-in-row/
-├── server/                     # Node.js + Socket.IO game server
-│   └── src/
-│       ├── index.js            # Express + Socket.IO entry point
-│       ├── game/
-│       │   ├── GameEngine.js       # Abstract game-engine base class
-│       │   ├── GoInRowEngine.js    # Go-in-Row rules (capture, Ko, 5-in-a-row)
-│       │   └── GameRegistry.js     # Registry of available game types
-│       └── socket/                 # Socket.IO event + game handlers
-├── client/                     # React client
-│   └── src/
-│       ├── components/
-│       │   ├── games/GoInRowBoard.js   # Board rendering + interaction
-│       │   ├── Lobby.js / GameRoom.js  # Lobby, room, chat UI
-│       │   └── ...
-│       └── contexts/               # Auth + Socket React contexts
-├── railway.json                # Railway deployment config
-├── nixpacks.toml               # Nixpacks build config
-└── package.json                # Root workspace (server + client)
+shared/   rules engine, notation, time controls, protocol types, AI
+server/   API, sockets, games, lobby, bots, accounts, social
+client/   React app (pages/, features/, components/, lib/)
+e2e/      Playwright scenarios
+docs/     architecture and bot docs
 ```
-
-## Development notes
-
-- `BOT_PLAN.md` — design notes for an AI opponent (work in progress).
-- `prd.md` — the original product-requirements document this project grew from.
-- Earlier experimental code (a Python/FastAPI backend, alternate frontends,
-  and ML experiments) has been removed from `main`; it lives on in older
-  branches such as `model-showdown` and `AI`.
 
 ## License
 

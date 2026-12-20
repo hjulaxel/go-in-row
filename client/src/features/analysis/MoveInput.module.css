@@ -1,0 +1,23 @@
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  max-width: 220px;
+  padding: 5px 9px;
+  font-size: 13.5px;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+.input::placeholder {
+  font-family: var(--font);
+  text-transform: none;
+}
+.error {
+  flex-basis: 100%;
+  margin-top: 0;
+}

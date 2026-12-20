@@ -1,11 +1,11 @@
-/** Game — OWNED BY THE GAME PAGE UI AGENT. */
+/**
+ * /game/:id — play, spectate or review a game. Keyed by id so that moving to
+ * another game (e.g. a rematch) starts from a clean slate.
+ */
+import { useParams } from 'react-router-dom';
+import { GameScreen } from '../features/game/GameScreen';
+
 export default function Game() {
-  return (
-    <div className="page">
-      <div className="box box-pad">
-        <h1>Game</h1>
-        <p className="muted">Coming soon.</p>
-      </div>
-    </div>
-  );
+  const { id = '' } = useParams();
+  return <GameScreen key={id} gameId={id} />;
 }

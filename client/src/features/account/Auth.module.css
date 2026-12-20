@@ -1,0 +1,152 @@
+/* Sign in / sign up: Lichess-style centred boxes. */
+
+.page {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 36px 16px 60px;
+}
+.pageWide {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 36px 16px 60px;
+}
+.box {
+  padding: 28px 32px 24px;
+}
+.title {
+  font-size: 1.9rem;
+  margin-bottom: 22px;
+}
+.field {
+  margin-bottom: 18px;
+}
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.labelRow :global(.form-label) {
+  margin-bottom: 6px;
+}
+.submit {
+  margin-top: 8px;
+}
+.note {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin: -4px 0 16px;
+}
+.footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* Fixed-height message line under each sign-up field (help, error or ok) */
+.fieldMsg {
+  margin-top: 5px;
+  min-height: 1.5em;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.field:has(.fieldMsg) {
+  margin-bottom: 12px;
+}
+.msgHelp {
+  color: var(--text-muted);
+}
+.msgError {
+  color: var(--bad-text);
+}
+.msgOk {
+  color: var(--good-text);
+}
+.msgOk::before {
+  content: '✓ ';
+}
+
+/* Sign up: form + "why sign up" panel */
+.signup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  overflow: hidden;
+}
+.signupForm {
+  padding: 28px 32px 24px;
+}
+.perks {
+  padding: 28px 28px 24px;
+  background: var(--surface-2);
+  border-left: 1px solid var(--border);
+}
+.perks h2 {
+  font-size: 1.15rem;
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+.perkList {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px;
+}
+.perkList li {
+  display: flex;
+  gap: 11px;
+  margin-bottom: 14px;
+  line-height: 1.45;
+}
+.perkList li :global(.stone-icon) {
+  margin-top: 3px;
+}
+.perkList strong {
+  display: block;
+  color: var(--text-bright);
+  font-weight: 600;
+}
+.perkList span {
+  color: var(--text);
+  font-size: 13.5px;
+}
+.perksFoot {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* "You're signed in as …" */
+.signedIn {
+  text-align: center;
+}
+.signedIn p {
+  font-size: 15px;
+}
+.signedIn :global(.row-wrap) {
+  justify-content: center;
+}
+
+@media (max-width: 760px) {
+  .signup {
+    grid-template-columns: 1fr;
+  }
+  .perks {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+@media (max-width: 480px) {
+  .page,
+  .pageWide {
+    padding: 16px 10px 40px;
+  }
+  .box,
+  .signupForm,
+  .perks {
+    padding: 20px 16px;
+  }
+  .title {
+    font-size: 1.6rem;
+  }
+}

@@ -1,0 +1,107 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--gap);
+  align-items: start;
+}
+.board {
+  overflow: hidden;
+}
+.title {
+  font-size: 1.5rem;
+}
+.scroll {
+  overflow-x: auto;
+}
+.table td {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.table tbody tr:hover {
+  background: var(--surface-hover);
+}
+.rankCol {
+  width: 56px;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.table th.rankCol {
+  text-align: right;
+}
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.table th.num {
+  text-align: right;
+}
+.player {
+  max-width: 0;
+  width: 100%;
+}
+.rating {
+  color: var(--text-bright);
+  font-weight: 500;
+}
+
+/* Top three: a warm tint and a coloured rank. */
+.podium {
+  background: color-mix(in srgb, var(--warn) 6%, transparent);
+}
+.podium .rankCol {
+  font-weight: 700;
+}
+.first {
+  color: var(--warn-text);
+  font-size: 1.1em;
+}
+.second {
+  color: var(--text-bright);
+}
+.third {
+  color: var(--warn);
+}
+.me {
+  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent-soft);
+}
+.me .rating {
+  color: var(--accent-hover);
+}
+.table tbody tr:target {
+  background: var(--accent-soft);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.side p {
+  font-size: 13.5px;
+}
+.sideTitle {
+  font-size: 1.05rem;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 420px) {
+  .rankCol {
+    width: 40px;
+  }
+  .table th,
+  .table td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .gamesCol {
+    display: none;
+  }
+}

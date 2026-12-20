@@ -1,0 +1,95 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.clockSlot {
+  display: flex;
+}
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px 12px;
+  font-size: 15px;
+  background: var(--surface);
+}
+.top .clockSlot {
+  order: 0;
+  margin-bottom: 8px;
+}
+.top .strip {
+  order: 1;
+  border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.bottom .strip {
+  order: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  border-top: 1px solid var(--border-soft);
+}
+.bottom .clockSlot {
+  order: 1;
+  margin-top: 8px;
+}
+.name {
+  min-width: 0;
+}
+.diff {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.up {
+  color: var(--good-text);
+}
+.down {
+  color: var(--bad-text);
+}
+.spacer {
+  flex: 1;
+}
+.captures {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.capStone {
+  width: 11px;
+  height: 11px;
+}
+
+/* Phones: one row per player, name left and clock right, around the board. */
+@media (max-width: 799px) {
+  .card {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 3px 3px 0;
+    background: var(--surface);
+    border-radius: var(--radius);
+  }
+  .top .strip,
+  .bottom .strip {
+    order: 0;
+    flex: 1;
+    padding: 5px 10px;
+    font-size: 14px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+  .top .clockSlot,
+  .bottom .clockSlot {
+    order: 1;
+    margin: 0;
+  }
+  .toMove {
+    box-shadow: inset 3px 0 0 var(--primary);
+  }
+}

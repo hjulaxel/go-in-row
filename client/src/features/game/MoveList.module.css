@@ -1,0 +1,99 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+}
+.list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 72px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.row {
+  display: grid;
+  grid-template-columns: 2.8em 1fr 1fr;
+  line-height: 1.95;
+}
+.num {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-faint);
+  background: var(--surface-2);
+  border-right: 1px solid var(--border-soft);
+}
+.move {
+  display: flex;
+  align-items: baseline;
+  padding: 0 0 0 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.move:hover {
+  color: var(--text-bright);
+  background: var(--surface-hover);
+}
+.move:focus-visible,
+.nav button:focus-visible {
+  outline-offset: -2px;
+}
+.current,
+.current:hover {
+  color: var(--text-bright);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 32%, var(--surface));
+}
+.pending {
+  opacity: 0.6;
+  font-style: italic;
+}
+.cap {
+  margin-left: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--warn-text);
+}
+.none {
+  padding: 14px 12px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--border-soft);
+}
+.nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.nav button:hover:not(:disabled) {
+  color: var(--text-bright);
+  background: var(--surface-hover);
+}
+.nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (max-width: 799px) {
+  .list {
+    max-height: 150px;
+  }
+}

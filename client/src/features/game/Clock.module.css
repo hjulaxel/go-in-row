@@ -1,0 +1,49 @@
+.clock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 7.2ch;
+  padding: 2px 14px;
+  font-family: var(--font-mono);
+  font-size: 2.15rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.time {
+  white-space: nowrap;
+}
+.running {
+  color: var(--text-bright);
+  background: color-mix(in srgb, var(--primary) 34%, var(--surface-2));
+}
+.low {
+  color: var(--bad-text);
+}
+.running.low {
+  color: var(--text-bright);
+  background: color-mix(in srgb, var(--bad) 58%, var(--surface-2));
+}
+.running.warn {
+  background: color-mix(in srgb, var(--warn) 38%, var(--surface-2));
+}
+.corr {
+  font-size: 1.6rem;
+}
+@media (max-width: 799px) {
+  .clock {
+    min-width: 0;
+    padding: 2px 10px;
+    font-size: 1.4rem;
+    box-shadow: none;
+  }
+  .corr {
+    font-size: 1.15rem;
+  }
+}

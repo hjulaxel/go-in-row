@@ -319,6 +319,8 @@ export interface Challenge {
   status: ChallengeStatus;
   gameId: string | null;
   createdAt: string;
+  /** ISO time a pending challenge expires (15 min live, 24 h open live links, 7 days correspondence). */
+  expiresAt?: string;
 }
 
 /** POST /api/challenges → Challenge */

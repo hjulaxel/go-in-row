@@ -1,0 +1,583 @@
+/* Shared styles for the learning pages: /learn, rules, tutorial, FAQ, about. */
+
+/* ---------------- breadcrumbs ---------------- */
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.crumbs li + li::before {
+  content: '/';
+  margin-right: 6px;
+  color: var(--text-faint);
+}
+.crumbs a {
+  color: var(--text-muted);
+}
+.crumbs a:hover {
+  color: var(--accent);
+}
+
+/* ---------------- learn index ---------------- */
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+.hero h1 {
+  margin-bottom: 0.3em;
+}
+.hero p {
+  max-width: 560px;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.heroArt {
+  width: 150px;
+  flex-shrink: 0;
+}
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .heroArt {
+    display: none;
+  }
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: var(--gap);
+}
+.card {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 18px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.card:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+  border-color: var(--border);
+}
+.card:hover .cardTitle {
+  color: var(--accent);
+}
+.cardArt {
+  width: 76px;
+  flex-shrink: 0;
+}
+.cardBody {
+  min-width: 0;
+  flex: 1;
+}
+.cardTitle {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  color: var(--text-bright);
+}
+.cardText {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.cardMeta {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.playStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 18px 22px;
+}
+.playStrip h2 {
+  margin: 0 0 2px;
+  font-size: 1.1rem;
+}
+.playStrip p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* ---------------- progress bar ---------------- */
+
+.progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.progress > span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+.progressLabel {
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- diagrams ---------------- */
+
+.diagram {
+  margin: 0;
+  width: 100%;
+  max-width: 290px;
+}
+.diagram figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.diagramRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 24px;
+  margin: 14px 0 22px;
+}
+.diagramRow > .diagram {
+  flex: 1 1 200px;
+}
+.diagramWide {
+  max-width: 380px;
+}
+.diagramSolo {
+  margin: 14px 0 22px;
+}
+
+/* ---------------- rules page ---------------- */
+
+.rulesLayout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.toc {
+  position: sticky;
+  top: calc(var(--topbar-h) + 14px);
+  padding: 14px 0;
+  font-size: 13.5px;
+}
+.toc h2 {
+  margin: 0 16px 8px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.toc ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toc a {
+  display: block;
+  padding: 4px 16px;
+  color: var(--text);
+  border-left: 2px solid transparent;
+}
+.toc a:hover {
+  color: var(--accent);
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+.rules section {
+  scroll-margin-top: calc(var(--topbar-h) + 12px);
+}
+.rules section + section {
+  border-top: 1px solid var(--border-soft);
+  margin-top: 28px;
+  padding-top: 4px;
+}
+.rules h2 {
+  margin-top: 1em;
+}
+.keyIdea {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text-bright);
+}
+.record {
+  margin: 10px 0 16px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-bright);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.defs {
+  margin: 0 0 1em;
+}
+.defs dt {
+  color: var(--text-bright);
+  font-weight: 500;
+}
+.defs dd {
+  margin: 0 0 10px 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--border);
+}
+@media (max-width: 980px) {
+  .rulesLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toc {
+    position: static;
+  }
+  .toc ol {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0 10px;
+  }
+  .toc a {
+    border-left: 0;
+    padding: 3px 8px;
+    border-radius: var(--radius-sm);
+  }
+}
+
+/* ---------------- tutorial index ---------------- */
+
+.tutorialHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+.tutorialHead h1 {
+  margin-bottom: 0.25em;
+}
+.subtitle {
+  margin: 0;
+  color: var(--text-muted);
+}
+.overallActions {
+  margin-top: 10px;
+}
+.allDone {
+  padding: 0 28px 20px;
+}
+.allDone :global(.alert) {
+  margin: 0;
+}
+.overall {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.overall .progress {
+  margin: 6px 0 4px;
+}
+.lessonList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lessonList li + li {
+  border-top: 1px solid var(--border-soft);
+}
+.lessonRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  color: var(--text);
+}
+.lessonRow:hover {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+.lessonRow:hover .lessonTitle {
+  color: var(--accent);
+}
+.lessonNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-bright);
+  background: var(--surface-3);
+}
+.lessonNumDone {
+  background: var(--primary);
+  color: var(--text-bright);
+}
+.lessonText {
+  flex: 1;
+  min-width: 0;
+}
+.lessonTitle {
+  display: block;
+  color: var(--text-bright);
+  font-weight: 500;
+}
+.lessonSummary {
+  display: block;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.pips {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.pip {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--surface-3);
+}
+.pipDone {
+  background: var(--primary);
+}
+
+/* ---------------- lesson view ---------------- */
+
+.lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+  grid-template-areas:
+    'board head'
+    'board side';
+  grid-template-rows: auto 1fr;
+  gap: 16px 20px;
+  align-items: start;
+}
+.lessonHead {
+  grid-area: head;
+}
+.lessonBoard {
+  grid-area: board;
+  width: 100%;
+  max-width: min(640px, calc(100vh - 140px));
+  justify-self: end;
+}
+.lessonSide {
+  grid-area: side;
+}
+.lessonHead h1 {
+  margin-bottom: 0.4em;
+  font-size: 1.5rem;
+}
+.lessonHead p {
+  margin-bottom: 0.7em;
+}
+.kicker {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 32px;
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.step:hover {
+  background: var(--surface-2);
+  color: var(--text-bright);
+}
+.step[aria-current='step'] {
+  border-color: var(--accent);
+  color: var(--text-bright);
+}
+.stepDone {
+  color: var(--good-text);
+}
+.prompt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 15px;
+  color: var(--text-bright);
+}
+.prompt :global(.stone-icon) {
+  margin-top: 4px;
+}
+.feedback {
+  margin: 14px 0 0;
+  min-height: 1.5em;
+}
+.feedback :global(.alert) {
+  margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.hintText {
+  align-self: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.moveInput {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+}
+.lessonNav {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 13.5px;
+}
+.complete {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.complete h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  color: var(--good-text);
+}
+@media (max-width: 860px) {
+  .lesson {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'board'
+      'side';
+    grid-template-rows: auto;
+  }
+  .lessonBoard {
+    max-width: 560px;
+    justify-self: center;
+  }
+}
+
+/* ---------------- FAQ ---------------- */
+
+.faqGroup + .faqGroup {
+  margin-top: 26px;
+}
+.faqGroup h2 {
+  font-size: 1.1rem;
+  margin-bottom: 8px;
+}
+.faqItem {
+  border-bottom: 1px solid var(--border-soft);
+}
+.faqItem summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 4px;
+  color: var(--text-bright);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.faqItem summary::-webkit-details-marker {
+  display: none;
+}
+.faqItem summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.faqItem[open] summary::before {
+  transform: rotate(45deg);
+}
+.faqItem summary:hover {
+  color: var(--accent);
+}
+.faqAnswer {
+  padding: 0 4px 14px 21px;
+  color: var(--text);
+  line-height: 1.65;
+}
+.faqAnswer p:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------------- about ---------------- */
+
+.aboutHead {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 8px;
+}
+.aboutArt {
+  width: 110px;
+  flex-shrink: 0;
+}
+.version {
+  display: inline-block;
+  margin-left: 8px;
+  vertical-align: 4px;
+}
+@media (max-width: 520px) {
+  .aboutArt {
+    display: none;
+  }
+}

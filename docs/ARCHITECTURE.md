@@ -27,7 +27,9 @@ npm start            # production: node server/dist/index.js serves API + socket
 
 Environment (all optional): `DATABASE_URL` (Postgres; otherwise PGlite stored
 in `./data/pglite`, or `DATA_DIR=memory`), `PORT` (8080), `NODE_ENV`,
-`PUBLIC_URL`, `HOUSE_BOTS=false` to disable house bots.
+`PUBLIC_URL`, `HOUSE_BOTS=false` to disable house bots, `BOT_WORKERS`
+(search worker threads, default 1), `BOT_PACE_SCALE` (multiplies bot
+thinking pauses, e.g. `0.1` for fast end-to-end tests).
 
 ## Game rules (shared/src/engine.ts)
 
@@ -60,7 +62,8 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
 
 - **Real-time** (`{kind:'realtime', initial, increment}` in seconds, Fischer):
   clocks do not run until both players have made their first move. Each side
-  has `FIRST_MOVE_SECONDS` (30 s) for its first move (`firstMoveDeadline`),
+  has `FIRST_MOVE_SECONDS` (30 s) for its first move (`firstMoveDeadline`;
+  correspondence games also set it, equal to `deadline`, until both have moved),
   else the game is **aborted** (unrated, no result). After White's first move
   Black's clock runs. On each move the mover's elapsed time is deducted, then
   the increment added. Server timers flag the side to move at zero → loss on
@@ -81,7 +84,13 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
 - **Rematch**: either player offers after the game; accept creates a new game
   with colors swapped, same time control and rated flag.
 - Finished (not aborted) games update `games_played/wins/losses/draws`; rated
-  games also update ratings and `rating_history`.
+  games also update ratings and `rating_history` (house bots' ratings move too,
+  like Lichess BOT accounts).
+- `createGame` throws `HttpError` (400 for self-play, bad time control,
+  correspondence with a guest; 404 for an unknown player) and silently makes
+  games casual for guests, bot-vs-bot and house games.
+- Test seam: `server/src/games/settings.ts` (`gameSettings` /
+  `resetGameSettings`) shortens grace periods and timers in tests.
 
 ## Server structure and ownership
 
@@ -164,7 +173,8 @@ Rooms: `user:<id>` (all sockets of a user), `game:<id>`, `lobby`.
 | `counts` | S→C broadcast | lobby |
 | `game:watch` (ack `{game, chat}`) / `game:unwatch` | C→S | games |
 | `game:move` (`ply` = moves already played) / `game:action` / `game:chat` | C→S (ack) | games |
-| `game:state` / `game:chat` | S→C to `game:<id>` | games |
+| `game:state` | S→C to `game:<id>` | games |
+| `game:chat` | S→C to both players' `user:<id>` rooms (spectators don't see player chat; system lines have `user: null`) | games |
 | `user:gameStart` | S→C to both players when any game is created | games |
 | `user:notification` | S→C | social (via `notify()`) |
 | `user:challenge` | S→C to recipient and sender | lobby |
@@ -182,6 +192,11 @@ Rooms: `user:<id>` (all sockets of a user), `game:<id>`, `lobby`.
   seeks, and 2 bot-vs-bot showcase games to watch. If a human's seek allows
   bots and nobody takes it within ~30–60 s, a bot of similar rating accepts it.
   Bots play with human-like pacing, answer offers and say "Good game".
+- `BotInfo.busy` means the bot is in a live (real-time/unlimited) game;
+  correspondence games don't count. Guests can challenge house bots (casual
+  only). Challenges carry `expiresAt`.
+- Tests that need bots call `configureBots({ runner, keeper })` from
+  `server/src/bots` before `startTestServer()`.
 - See docs/BOTS.md for plugging in a different engine.
 
 ## Client structure and ownership

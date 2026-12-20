@@ -1,0 +1,199 @@
+.card {
+  margin-top: 20px;
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 28px 0;
+}
+.head h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.status {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 3px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+.statusGood {
+  color: var(--good-text);
+  border-color: rgba(98, 153, 36, 0.45);
+}
+
+/* ---------- the two players ---------- */
+
+.matchup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin: 22px 28px 0;
+  padding: 18px 20px;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+.side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.side:last-child {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.stone {
+  width: 30px;
+  height: 30px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+.sideText {
+  min-width: 0;
+}
+.sideName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  min-width: 0;
+}
+.side:last-child .sideName {
+  justify-content: flex-end;
+}
+.sideColor {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.vs {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-faint);
+}
+.you {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.open {
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+/* ---------- facts ---------- */
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 28px 0;
+}
+.facts dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.facts dd {
+  margin: 2px 0 0;
+  color: var(--text-bright);
+}
+.rated {
+  color: var(--good-text) !important;
+}
+
+/* ---------- body: actions & states ---------- */
+
+.body {
+  padding: 22px 28px 26px;
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.lead {
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+.note {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 16px;
+  color: var(--text-bright);
+}
+.waiting :global(.spinner) {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+.expiry {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+.share {
+  margin-bottom: 20px;
+}
+.shareRow {
+  display: flex;
+  gap: 8px;
+}
+.shareInput {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+}
+
+@media (max-width: 560px) {
+  .head,
+  .body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .matchup,
+  .facts {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+  .matchup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+  .side:last-child {
+    flex-direction: row;
+    text-align: left;
+  }
+  .side:last-child .sideName {
+    justify-content: flex-start;
+  }
+  .vs {
+    padding-left: 42px;
+  }
+  .shareRow {
+    flex-wrap: wrap;
+  }
+  .shareInput {
+    flex-basis: 100%;
+  }
+}

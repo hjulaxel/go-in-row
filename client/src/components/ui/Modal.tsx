@@ -10,11 +10,15 @@ import styles from './Modal.module.css';
 export function Modal(props: { open: boolean; onClose: () => void; title?: string; width?: number; children: ReactNode }) {
   const { open, onClose, title, width = 440, children } = props;
   const panel = useRef<HTMLDivElement>(null);
+  // Callers often pass an inline onClose; keep it in a ref so re-renders
+  // don't re-run the focus effect (which would steal focus from inputs).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
     };
     document.addEventListener('keydown', onKey);
     const prev = document.activeElement as HTMLElement | null;
@@ -23,7 +27,7 @@ export function Modal(props: { open: boolean; onClose: () => void; title?: strin
       document.removeEventListener('keydown', onKey);
       prev?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return createPortal(

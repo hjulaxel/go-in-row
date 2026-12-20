@@ -1,0 +1,80 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 8px;
+  min-width: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition: border-color 0.12s, background-color 0.12s, transform 0.12s;
+}
+.card:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+  border-color: var(--surface-3);
+}
+.card:hover .board {
+  transform: scale(1.01);
+}
+
+.board {
+  transition: transform 0.15s;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+}
+.name {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.turnDot {
+  margin-left: auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px rgba(98, 153, 36, 0.2);
+  flex-shrink: 0;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 8px;
+}
+.row .board {
+  width: 84px;
+  flex-shrink: 0;
+}
+.rowInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.row .meta {
+  margin-top: 2px;
+}

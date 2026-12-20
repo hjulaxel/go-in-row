@@ -1,0 +1,144 @@
+.guestPage {
+  padding-top: 40px;
+}
+
+/* Desktop: friends (with incoming requests above) on the left, add + sent on the right. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--gap);
+  align-items: start;
+}
+.main,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+.main {
+  grid-column: 1;
+  grid-row: 1;
+}
+.side {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.section {
+  padding: 16px 18px 18px;
+}
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1.05rem;
+  margin: 0 0 12px;
+}
+.incoming {
+  border-left: 3px solid var(--accent);
+}
+.title {
+  font-size: 1.5rem;
+}
+
+.addForm {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.list,
+.friendList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.item,
+.friend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.item:last-child,
+.friend:last-child {
+  border-bottom: 0;
+}
+.item:first-child {
+  padding-top: 0;
+}
+.friend {
+  padding: 11px 20px;
+}
+.friend:hover {
+  background: var(--surface-hover);
+}
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  padding-left: 13px;
+}
+.list .sub {
+  padding-left: 0;
+}
+.playingText {
+  color: var(--good-text);
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.remove {
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-muted);
+}
+.remove:hover:not(:disabled) {
+  color: var(--bad-text);
+}
+
+/* Mobile: one column — add, incoming, friends, then sent requests. */
+@media (max-width: 860px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .main,
+  .side {
+    display: contents;
+  }
+  .addBox {
+    order: 1;
+  }
+  .incoming {
+    order: 2;
+  }
+  .friendsBox {
+    order: 3;
+  }
+  .sentBox {
+    order: 4;
+  }
+}
+@media (max-width: 480px) {
+  .friend {
+    padding: 10px 12px;
+    flex-wrap: wrap;
+  }
+  .friend .actions {
+    margin-left: auto;
+  }
+}

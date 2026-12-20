@@ -51,13 +51,13 @@ const router = createBrowserRouter([
       { path: '*', element: <NotFound /> },
     ],
   },
-]);
+], { future: { v7_relativeSplatPath: true } });
 
 export default function App() {
   return (
     <SessionProvider>
       <ToastProvider>
-        <RouterProvider router={router} />
+        <RouterProvider router={router} future={{ v7_startTransition: true }} />
       </ToastProvider>
     </SessionProvider>
   );

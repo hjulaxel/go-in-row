@@ -72,10 +72,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         apply(r.user, true);
       },
       async updatePreferences(patch) {
-        if (me) setMe({ ...me, preferences: { ...me.preferences, ...patch } }); // optimistic
+        // Optimistic; on failure reload the real state from the server.
+        setMe((cur) => (cur ? { ...cur, preferences: { ...cur.preferences, ...patch } } : cur));
         if (patch.sound !== undefined) setSoundEnabled(patch.sound);
-        const r = await api.patch<SessionResponse>('/api/me/preferences', patch);
-        setMe(r.user);
+        try {
+          const r = await api.patch<SessionResponse>('/api/me/preferences', patch);
+          setMe(r.user);
+          setSoundEnabled(r.user.preferences.sound);
+        } catch (err) {
+          await refresh().catch(() => undefined);
+          throw err;
+        }
       },
     }),
     [me, refresh, apply],

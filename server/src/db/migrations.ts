@@ -144,4 +144,8 @@ CREATE TABLE notifications (
 CREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);
 `,
   },
+  {
+    id: '002_seek_allow_bots',
+    sql: `ALTER TABLE correspondence_seeks ADD COLUMN allow_bots BOOLEAN NOT NULL DEFAULT FALSE;`,
+  },
 ];

@@ -1,0 +1,224 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding-bottom: 90px;
+}
+.pageHead h1 {
+  margin-bottom: 4px;
+}
+.pageHead p {
+  margin: 0;
+}
+
+.section {
+  padding: 18px 24px 8px;
+}
+.sectionTitle {
+  font-size: 1.15rem;
+  margin: 0 0 4px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.rows > .row:last-child,
+.rows > :last-child .row {
+  border-bottom: 0;
+}
+.rowWide {
+  flex-wrap: wrap;
+}
+.rowText {
+  flex: 1;
+  min-width: 180px;
+}
+.rowLabel {
+  display: block;
+  color: var(--text-bright);
+  font-weight: 500;
+}
+.rowHelp {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.control {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.rowWide .control {
+  flex-shrink: 1;
+  max-width: 100%;
+}
+
+/* Board theme swatches */
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.theme {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.swatch {
+  display: block;
+  width: 52px;
+  border-radius: var(--radius-sm);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.12s;
+}
+.theme:hover .swatch {
+  outline-color: var(--border);
+}
+.themeInput:checked + .swatch {
+  outline-color: var(--accent);
+}
+.themeInput:focus-visible + .swatch {
+  outline: 2px dashed var(--accent);
+}
+.themeName {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.themeInput:checked ~ .themeName {
+  color: var(--text-bright);
+}
+
+/* Board settings next to the preview */
+.boardGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 24px;
+  align-items: start;
+}
+.preview {
+  margin: 14px 0 16px;
+}
+.previewCaption {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* Notification permission notes */
+.note {
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.noteRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.granted {
+  color: var(--good-text);
+}
+
+/* Account */
+.account {
+  padding-bottom: 12px;
+}
+.accountLine {
+  padding: 8px 0 4px;
+  color: var(--text);
+}
+.subsection {
+  padding: 16px 0 8px;
+  border-top: 1px solid var(--border-soft);
+  margin-top: 12px;
+}
+.subTitle {
+  font-size: 1rem;
+  margin-bottom: 10px;
+}
+.passwordForm {
+  max-width: 380px;
+}
+
+/* Floating save status */
+.saveDock {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 1200;
+  pointer-events: none;
+}
+.savePill {
+  display: inline-block;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-bright);
+  font-size: 13px;
+  box-shadow: var(--shadow-lg);
+  white-space: nowrap;
+  animation: rise 0.15s ease-out;
+}
+.saved {
+  background: var(--primary);
+  color: var(--text-bright);
+}
+.saveError {
+  background: var(--bad);
+  color: var(--text-bright);
+  white-space: normal;
+  max-width: calc(100vw - 32px);
+}
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .boardGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .preview {
+    max-width: 240px;
+    margin: 4px auto 16px;
+  }
+}
+@media (max-width: 480px) {
+  .section {
+    padding: 14px 16px 4px;
+  }
+  .row {
+    gap: 12px;
+  }
+  .rowText {
+    min-width: 0;
+  }
+  .rowWide .control {
+    width: 100%;
+  }
+  .rowWide :global(.segmented) {
+    width: 100%;
+  }
+  .rowWide :global(.segmented) > button {
+    flex: 1;
+    padding: 7px 6px;
+  }
+}

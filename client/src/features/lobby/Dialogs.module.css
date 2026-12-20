@@ -1,0 +1,142 @@
+.body {
+  display: flex;
+  flex-direction: column;
+}
+
+.lead {
+  margin: 0 0 16px;
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.field {
+  margin-bottom: 18px;
+}
+.field :global(.form-help) {
+  margin-top: 6px;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+.check input {
+  margin: 3px 0 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+.check small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.linkBtn {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.linkBtn:hover {
+  color: var(--accent-hover);
+}
+
+/* ---------- computer opponents ---------- */
+
+.bots {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.bots legend {
+  padding: 0;
+}
+.botGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.botCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 6px 8px;
+  text-align: center;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+  min-width: 0;
+}
+.botCard:hover {
+  background: var(--surface-2);
+}
+.botCard:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.botChecked,
+.botChecked:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.botName {
+  max-width: 100%;
+  font-weight: 600;
+  color: var(--text-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.botRating {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.pips {
+  display: flex;
+  gap: 2px;
+}
+.pips i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--surface-3);
+}
+.pips i.pipOn {
+  background: var(--bot);
+}
+.botAbout {
+  margin: 10px 0 0;
+  min-height: 2.9em;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.botAbout strong {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+.botBusy {
+  color: var(--text-faint);
+}
+
+@media (max-width: 480px) {
+  .botGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

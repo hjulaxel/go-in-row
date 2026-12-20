@@ -1,0 +1,207 @@
+.wrap {
+  position: relative;
+}
+
+.bell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.12s, background-color 0.12s;
+}
+.bell:hover,
+.bellOpen {
+  color: var(--text-bright);
+  background: var(--surface-2);
+}
+
+.badge {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  color: #fff;
+  background: var(--bad);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--bg);
+  animation: pop 0.25s ease-out;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+.panel {
+  position: absolute;
+  right: -6px;
+  top: calc(100% + 6px);
+  z-index: 1200;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(520px, calc(100vh - var(--topbar-h) - 24px));
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  animation: drop 0.12s ease-out;
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.headTitle {
+  font-weight: 600;
+  color: var(--text-bright);
+}
+.markAll {
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.markAll:hover:not(:disabled) {
+  color: var(--accent-hover);
+}
+.markAll:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.loading {
+  display: flex;
+  justify-content: center;
+  padding: 28px;
+}
+.empty {
+  margin: 0;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: background-color 0.1s;
+}
+.item:hover,
+.item:focus-visible {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+.unread .item {
+  background: rgba(54, 146, 231, 0.06);
+}
+.unread .item:hover {
+  background: var(--accent-soft);
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--text-muted);
+  background: var(--surface-3);
+}
+.icon_yourTurn,
+.icon_gameStarted {
+  color: var(--good-text);
+}
+.icon_challenge,
+.icon_challengeDeclined {
+  color: var(--warn-text);
+}
+.icon_friendRequest,
+.icon_friendAccepted {
+  color: var(--accent);
+}
+
+.itemText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.itemBody {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.unread .itemBody {
+  color: var(--text-bright);
+}
+.itemTime {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.unreadDot {
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+@media (max-width: 520px) {
+  .panel {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    top: calc(var(--topbar-h) + 2px);
+    width: auto;
+  }
+}

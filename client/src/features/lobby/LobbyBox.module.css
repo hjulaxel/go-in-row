@@ -1,0 +1,247 @@
+.lobby {
+  display: flex;
+  flex-direction: column;
+  min-height: 360px;
+  overflow: hidden;
+}
+
+.tabs {
+  padding: 0 8px;
+  background: var(--surface-2);
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+.tabs > button {
+  padding-top: 12px;
+  padding-bottom: 11px;
+}
+
+.panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.empty p {
+  margin: 0;
+  max-width: 340px;
+}
+.empty .emptyTitle {
+  font-size: 16px;
+  color: var(--text-bright);
+}
+.empty button {
+  margin-top: 14px;
+}
+
+/* ---------- table ---------- */
+
+.table {
+  table-layout: fixed;
+}
+.table th {
+  padding-top: 10px;
+  padding-bottom: 8px;
+}
+.table td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  transition: background-color 0.15s;
+}
+.table tbody tr.fresh td {
+  animation: rowIn 1.4s ease-out;
+}
+@keyframes rowIn {
+  from {
+    background: var(--accent-soft);
+  }
+}
+
+.colorCol {
+  width: 40px;
+  text-align: center;
+  padding-left: 14px !important;
+  padding-right: 4px !important;
+}
+.table th:nth-child(3),
+.table td:nth-child(3) {
+  width: 76px;
+}
+.table th:nth-child(4),
+.table td:nth-child(4) {
+  width: 118px;
+}
+.modeCol {
+  width: 82px;
+  text-align: right;
+  padding-right: 16px !important;
+}
+
+.player {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.player > * {
+  vertical-align: middle;
+}
+.youTag {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.rating {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.time {
+  white-space: nowrap;
+}
+.tc {
+  color: var(--text-bright);
+  font-weight: 500;
+}
+.speed {
+  margin-left: 7px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.rated {
+  color: var(--good-text);
+}
+.casual {
+  color: var(--text-muted);
+}
+
+.sortBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.sortBtn:hover {
+  color: var(--text-bright);
+}
+.arrow {
+  font-size: 8px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.sortBtn:hover .arrow {
+  opacity: 0.5;
+}
+.arrowOn,
+.sortBtn:hover .arrowOn {
+  opacity: 1;
+}
+
+/* Your own seek */
+.mine td {
+  background: rgba(98, 153, 36, 0.1);
+}
+.mine td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.cancel {
+  width: 26px;
+  height: 26px;
+  font-size: 19px;
+  line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color 0.12s, background-color 0.12s, border-color 0.12s;
+}
+.cancel:hover {
+  color: var(--bad-text);
+  border-color: rgba(204, 51, 51, 0.5);
+  background: rgba(204, 51, 51, 0.15);
+}
+
+/* Rows the viewer cannot take (guest + rated/correspondence) */
+.blocked td {
+  opacity: 0.5;
+}
+.table tbody tr.blocked {
+  cursor: not-allowed;
+}
+.table tbody tr.blocked:hover td {
+  opacity: 0.65;
+}
+
+.busy td {
+  background: var(--accent-soft);
+}
+.dimmed {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.rowSpinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  vertical-align: -2px;
+}
+
+@media (max-width: 760px) {
+  .lobby {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .speed {
+    display: none;
+  }
+  .table th:nth-child(4),
+  .table td:nth-child(4) {
+    width: 66px;
+  }
+  .table th:nth-child(3),
+  .table td:nth-child(3) {
+    width: 58px;
+  }
+  .modeCol {
+    width: 64px;
+  }
+  .table td,
+  .table th {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .colorCol {
+    width: 30px;
+    padding-left: 10px !important;
+  }
+  .modeCol {
+    padding-right: 10px !important;
+  }
+  .youTag {
+    display: none;
+  }
+}

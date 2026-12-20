@@ -1,0 +1,50 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.action {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.confirm {
+  padding: 4px 0;
+}
+.question {
+  flex-basis: 100%;
+  text-align: center;
+  font-weight: 600;
+  color: var(--text-bright);
+}
+.note {
+  margin: 0;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.cancel {
+  margin-left: 8px;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.cancel:hover:not(:disabled) {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+.cancel:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

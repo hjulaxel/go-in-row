@@ -1,0 +1,238 @@
+/*
+ * Game page layout.
+ *   ≥ 1260 px: info + chat | board | players, moves, controls
+ *   800–1259:  board | players, moves, controls; info + chat below the side panel
+ *   < 800:     one column — opponent, board, you, controls, moves, info, chat
+ * The side panel is exactly as tall as the board: it is an empty grid item
+ * stretched to the board's row with its content absolutely positioned inside.
+ */
+.game {
+  --board-max: min(720px, calc(100vh - 120px));
+  display: grid;
+  gap: 16px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+}
+.left,
+.side {
+  position: relative;
+  min-width: 0;
+}
+.left {
+  grid-area: left;
+}
+.side {
+  grid-area: side;
+}
+.boardCol {
+  grid-area: board;
+  position: relative;
+  min-width: 0;
+}
+.under {
+  grid-area: under;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.under:empty {
+  display: none;
+}
+.sideInner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.moves {
+  flex: 1 1 auto;
+  min-height: 96px;
+}
+.controls {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+.controls:empty {
+  display: none;
+}
+.topCard,
+.bottomCard {
+  flex-shrink: 0;
+}
+.leftInner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.chat {
+  height: 300px;
+}
+
+/* Illegal-move hint floating over the bottom of the board. */
+.illegal {
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  z-index: 2;
+  max-width: 88%;
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-bright);
+  background: color-mix(in srgb, var(--bad) 78%, var(--bg-deep));
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: pop 0.18s ease-out;
+}
+.history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.moveInput {
+  margin-left: auto;
+}
+.watching {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.notFoundActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+@media (min-width: 1260px) {
+  .game {
+    grid-template-columns: minmax(220px, 290px) minmax(0, var(--board-max)) minmax(280px, 350px);
+    grid-template-areas:
+      'left board side'
+      '.    under .';
+    justify-content: center;
+  }
+  .leftInner {
+    position: absolute;
+    inset: 0;
+  }
+  .chat {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 800px) and (max-width: 1259px) {
+  .game {
+    grid-template-columns: minmax(0, var(--board-max)) minmax(260px, 340px);
+    grid-template-areas:
+      'board side'
+      'under left';
+    justify-content: center;
+  }
+}
+
+@media (max-width: 799px) {
+  .game {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 8px 32px;
+  }
+  .left,
+  .leftInner,
+  .side,
+  .sideInner,
+  .panel {
+    display: contents;
+  }
+  .topCard {
+    order: 1;
+  }
+  .boardCol {
+    order: 2;
+  }
+  .bottomCard {
+    order: 3;
+  }
+  .under {
+    order: 4;
+    align-items: center;
+  }
+  .controls {
+    order: 5;
+    background: var(--surface);
+    border: 0;
+    border-radius: var(--radius);
+  }
+  .moves {
+    order: 6;
+    flex: none;
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .meta {
+    order: 7;
+  }
+  .chat {
+    order: 8;
+    height: 280px;
+  }
+  .watching {
+    display: inline-flex;
+  }
+  .moveInput {
+    margin-left: 0;
+  }
+  .illegal {
+    font-size: 12.5px;
+  }
+}
+
+/* Spectators only see a one-line note in the chat box. */
+.chat.chatNote {
+  flex: 0 0 auto;
+  height: auto;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .illegal {
+    animation: none;
+  }
+}
