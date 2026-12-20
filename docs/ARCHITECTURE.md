@@ -78,6 +78,20 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   "?" while RD > 110. Rated games require two registered players (house bots
   count as registered). Bot-vs-bot showcase games are always casual.
 - House bots are users with `is_bot = true`; the UI always shows a **BOT** tag.
+- **Avatars.** Every player shows a picture next to their name. Without an
+  upload it is generated on the client from the username (`lib/avatar.ts`:
+  a mirrored 5×5 pattern of stones on a coloured tile; all guests share a
+  grey one), so nothing is stored. Accounts may upload a picture
+  (`social/avatars.ts`): the browser crops it to a 256 px square WebP/JPEG;
+  the server checks the bytes themselves (PNG, JPEG or WebP by their header,
+  ≤ 256 KB, ≤ 1024 px a side), stores them in `avatars` and points
+  `users.avatar_id` at them. `PublicUser.avatarUrl` is that picture's URL
+  or null. A new upload gets a new id, so picture URLs are cached forever.
+- **Board themes** (`BOARD_THEMES` in protocol.ts, styles in
+  `components/board/Board.module.css`): Wood, Kaya, Walnut, Sakura, Paper
+  (squared paper: crosses and circles drawn in the squares, handwritten
+  labels; the colour icons become ✕/○), Diagram (a printed Go diagram) and
+  Midnight. A stored theme that no longer exists reads as the default.
 
 ## Gameplay timing (server/src/games)
 
@@ -203,6 +217,9 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 | `DELETE /api/auth/identities/:provider` | → `SignInMethods` (account; 409 when it is the last way to sign in) | foundation |
 | `PATCH /api/me/preferences` | `PreferencesPatch` → `SessionResponse` (guests too) | social |
 | `PATCH /api/me/profile` | `ProfilePatch` → `UserProfile` (account) | social |
+| `PUT /api/me/avatar` | the picture's bytes (`Content-Type` image/png, image/jpeg or image/webp) → `SessionResponse` (account; 400 not such an image or over 1024 px, 413 over 256 KB, 429 after 20 changes an hour) | social |
+| `DELETE /api/me/avatar` | → `SessionResponse` (account; back to the generated avatar) | social |
+| `GET /api/avatars/:id` | → the picture (immutable; 404 once replaced or removed) | social |
 | `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account; signs out and disconnects every other session) | social |
 | `GET /api/users?search=al` | → `PublicUser[]` (≤10, registered users + bots, prefix match) | social |
 | `GET /api/users/:username` | → `UserProfile` | social |

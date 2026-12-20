@@ -24,7 +24,18 @@ export interface PublicUser {
   isBot: boolean;
   /** Anonymous visitor (auto-created). Can play casual games only. */
   isGuest: boolean;
+  /**
+   * The player's uploaded profile picture (a same-origin URL), or null: then
+   * the client draws the avatar generated from the username (avatar.ts).
+   */
+  avatarUrl: string | null;
 }
+
+/** Profile pictures: PUT /api/me/avatar takes a PNG, JPEG or WebP of at most this many bytes… */
+export const AVATAR_MAX_BYTES = 256 * 1024;
+/** …at most this many pixels wide and high (the client uploads AVATAR_UPLOAD_SIZE square). */
+export const AVATAR_MAX_DIMENSION = 1024;
+export const AVATAR_UPLOAD_SIZE = 256;
 
 /** Board looks, in the order the Settings page shows them. */
 export const BOARD_THEMES = ['wood', 'kaya', 'walnut', 'sakura', 'paper', 'diagram', 'midnight'] as const;

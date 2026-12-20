@@ -34,7 +34,7 @@ const BOTS: HouseBot[] = NAMES.map((name, i) => ({
   farewells: [],
   retired: false,
 }));
-const botUser = (b: HouseBot): PublicUser => ({ id: b.id, username: b.username, rating: botStartingRating(b.level), provisional: false, isBot: true, isGuest: false });
+const botUser = (b: HouseBot): PublicUser => ({ id: b.id, username: b.username, rating: botStartingRating(b.level), provisional: false, isBot: true, isGuest: false, avatarUrl: null });
 
 class FakeGames implements KeeperGames {
   live = new Map<string, CreateGameOptions>();
@@ -123,7 +123,7 @@ function setup(opts: { seed?: number; humansOnline?: () => number; timing?: Part
     { ...DEFAULT_KEEPER_TIMING, ...opts.timing },
   );
   const addHuman = (id: string, rating: number, provisional = false) => {
-    users.set(id, { id, username: id, rating, provisional, isBot: false, isGuest: false });
+    users.set(id, { id, username: id, rating, provisional, isBot: false, isGuest: false, avatarUrl: null });
     return id;
   };
   return {

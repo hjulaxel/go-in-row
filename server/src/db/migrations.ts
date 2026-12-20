@@ -181,4 +181,20 @@ CREATE TABLE oauth_flows (
 CREATE INDEX oauth_flows_expires_idx ON oauth_flows (expires_at);
 `,
   },
+  {
+    // Profile pictures. users.avatar_id names the current picture; a new
+    // upload gets a new id, so its URL can be cached forever.
+    id: '004_avatars',
+    sql: `
+ALTER TABLE users ADD COLUMN avatar_id TEXT;
+CREATE TABLE avatars (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mime        TEXT NOT NULL,              -- image/png | image/jpeg | image/webp
+  data        BYTEA NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX avatars_user_idx ON avatars (user_id);
+`,
+  },
 ];

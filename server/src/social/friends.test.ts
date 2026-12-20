@@ -311,8 +311,8 @@ describe('friend presence', () => {
     await rosa.socket();
     await sleep(100);
     const bot = await createUser({ username: 'PresenceBot', isBot: true, botLevel: 1 });
-    const botUser = { id: bot.id, username: bot.username, rating: 1500, provisional: true, isBot: true, isGuest: false };
-    const rosaUser: PublicUser = { id: rosa.me.id, username: 'Rosa', rating: 1500, provisional: true, isBot: false, isGuest: false };
+    const botUser = { id: bot.id, username: bot.username, rating: 1500, provisional: true, isBot: true, isGuest: false, avatarUrl: null };
+    const rosaUser: PublicUser = { id: rosa.me.id, username: 'Rosa', rating: 1500, provisional: true, isBot: false, isGuest: false, avatarUrl: null };
     const blitz: TimeControl = { kind: 'realtime', initial: 180, increment: 2 };
 
     const started = nextEvent(quinnSock, 'friends:presence', 5000, (p) => p.userId === rosa.me.id);

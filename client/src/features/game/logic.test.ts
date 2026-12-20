@@ -28,6 +28,7 @@ const user = (id: string, username = id, extra: Partial<PublicUser> = {}): Publi
   provisional: false,
   isBot: false,
   isGuest: false,
+  avatarUrl: null,
   ...extra,
 });
 const player = (u: PublicUser): GamePlayer => ({ user: u, rating: u.rating, ratingDiff: null });

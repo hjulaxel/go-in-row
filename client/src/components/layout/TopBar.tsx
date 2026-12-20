@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { SeekIndicator } from '../../features/lobby/SeekIndicator';
 import { NotificationBell } from '../../features/notifications/NotificationBell';
 import { useSession } from '../../state/session';
+import { Avatar } from '../ui/Avatar';
 import styles from './TopBar.module.css';
 
 const NAV = [
@@ -81,6 +82,7 @@ function UserMenu() {
   return (
     <div className={styles.user} ref={ref}>
       <button type="button" className={styles.userBtn} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={me.username}>
+        <Avatar user={me} size={24} />
         <span className={styles.userName}>{me.username}</span>
         <span className={styles.caret} />
       </button>

@@ -82,7 +82,7 @@ export function FriendsOnline() {
         <ul className={styles.list}>
           {online.slice(0, MAX_SHOWN).map((f) => (
             <li key={f.user.id}>
-              <UserLink user={f.user} online={f.online} className={styles.name} />
+              <UserLink user={f.user} online={f.online} className={styles.name} avatar={20} />
               {f.playingGameId ? (
                 <Link to={`/game/${f.playingGameId}`} className={styles.action} title={`Watch ${f.user.username}'s game`}>
                   Playing

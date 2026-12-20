@@ -139,7 +139,7 @@ function FriendsView({ meName }: { meName: string }) {
               {data.outgoing.map((r) => (
                 <li key={r.user.id} className={styles.item}>
                   <div className={styles.who}>
-                    <UserLink user={r.user} rating />
+                    <UserLink user={r.user} rating avatar={24} />
                     <span className={styles.sub}>sent {timeAgo(r.at)}</span>
                   </div>
                   <button type="button" className="btn btn-ghost btn-sm" disabled={!!busyWith(r.user.username)} onClick={() => void act('cancel', r.user)}>
@@ -164,7 +164,7 @@ function FriendsView({ meName }: { meName: string }) {
                 return (
                   <li key={r.user.id} className={styles.item}>
                     <div className={styles.who}>
-                      <UserLink user={r.user} rating />
+                      <UserLink user={r.user} rating avatar={24} />
                       <span className={styles.sub}>{timeAgo(r.at)}</span>
                     </div>
                     <div className={styles.actions}>
@@ -205,7 +205,7 @@ function FriendsView({ meName }: { meName: string }) {
               {friends.map((f) => (
                 <li key={f.user.id} className={styles.friend}>
                   <div className={styles.who}>
-                    <UserLink user={f.user} rating online={f.online} />
+                    <UserLink user={f.user} rating online={f.online} avatar={24} />
                     <span className={styles.sub}>
                       {f.playingGameId ? (
                         <span className={styles.playingText}>Playing now</span>

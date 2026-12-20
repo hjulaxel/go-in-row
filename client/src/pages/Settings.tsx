@@ -4,12 +4,13 @@
  * reports "Saved" or the error.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { ConfirmMoves, Me, SignInMethods, UserProfile } from '@gir/shared';
 import { useToast } from '../components/ui/Toast';
 import { errorMessage } from '../lib/api';
 import { playSound } from '../lib/sound';
 import { useSession } from '../state/session';
+import { AvatarEditor } from '../features/account/AvatarEditor';
 import { BioEditor } from '../features/account/BioEditor';
 import { ChangePasswordForm } from '../features/account/ChangePasswordForm';
 import { GuestPrompt } from '../features/account/GuestPrompt';
@@ -152,6 +153,12 @@ function AccountSettings({ me }: { me: Me }) {
   const profile = useApiResource<UserProfile>(`/api/users/${encodeURIComponent(me.username)}`);
   const methods = useApiResource<SignInMethods>('/api/auth/identities');
   const [signingOut, setSigningOut] = useState(false);
+  const { hash } = useLocation();
+
+  // /settings#profile-picture (from the profile page) scrolls to the picture.
+  useEffect(() => {
+    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
+  }, [hash]);
 
   // Back from connecting Google or Apple (/settings?oauth=…).
   const oauthResult = useOAuthResult();
@@ -172,6 +179,7 @@ function AccountSettings({ me }: { me: Me }) {
 
       <div className={styles.subsection}>
         <h3 className={styles.subTitle}>Profile</h3>
+        <AvatarEditor me={me} />
         {profile.data ? (
           <BioEditor initial={profile.data.bio} onSaved={(p) => profile.setData(p)} />
         ) : profile.loading ? (
