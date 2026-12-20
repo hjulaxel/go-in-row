@@ -12,7 +12,7 @@ security settings that go with it. Code-side hardening lives in
 | Web service | `go-i-rad`, built by Railpack from the **`deployment`** branch of this repo |
 | Database | `Postgres` service (Postgres 18, 5 GB volume), reachable only on Railway's private network |
 | Region | US East (Virginia), both services |
-| Address | https://go-i-rad.up.railway.app (`PUBLIC_URL` is set to it) |
+| Address | https://goinrow.com (`PUBLIC_URL`); go-i-rad.up.railway.app and www redirect to it |
 | Domain | **goinrow.com**, attached to the web service with `www.goinrow.com` (see below) |
 | Sleeping | on: the app sleeps when idle and wakes on the next visit |
 
@@ -39,9 +39,9 @@ domain) is not in use.
 | TXT | `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` | reject mail spoofing it |
 | MX | `goinrow.com` | `.` (priority 0) | null MX: the domain receives no mail |
 
-What is left is step 3 below (set `PUBLIC_URL`) once both names show an
-issued certificate on Railway, after this branch's server changes are on
-`deployment`. The sections below are the general guide.
+Step 3 below is done too: `PUBLIC_URL=https://goinrow.com` (seen
+2026-12-20: the Railway address answers `301` to goinrow.com). The sections
+below are the general guide.
 
 ## 1. Pick and buy a domain
 
@@ -182,9 +182,8 @@ provider's user id: no e-mail address, no name.
 
 The address the provider sends people back to is
 `PUBLIC_URL` + `/api/auth/oauth/google/callback` (or `/apple/callback`).
-It must match what you register below exactly, so finish step 3 (set
-`PUBLIC_URL=https://goinrow.com`) first, or register the address that
-`PUBLIC_URL` holds today as well.
+It must match what you register below exactly. With `PUBLIC_URL` at
+`https://goinrow.com` (step 3), that is the address to register.
 
 ### Google
 
