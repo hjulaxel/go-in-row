@@ -1,34 +1,32 @@
 {
-  "name": "multiplayer-game-template",
-  "version": "1.0.0",
-  "description": "A production-ready multiplayer game template for Railway deployment",
-  "main": "server/src/index.js",
-  "scripts": {
-    "start": "cd server && npm start",
-    "build": "cd server && npm install && cd ../client && npm install && CI=false npm run build",
-    "dev:server": "cd server && npm run dev",
-    "dev:client": "cd client && npm start",
-    "install:all": "cd server && npm install && cd ../client && npm install"
-  },
-  "keywords": [
-    "multiplayer",
-    "game",
-    "socket.io",
-    "react",
-    "nodejs",
-    "railway",
-    "template"
-  ],
-  "author": "",
-  "license": "MIT",
-  "engines": {
-    "node": ">=20.0.0"
-  },
+  "name": "go-in-row",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Go in Row — an online board game: Go captures meet five in a row.",
+  "type": "module",
   "workspaces": [
+    "shared",
     "server",
     "client"
   ],
-  "overrides": {
-    "typescript": "^4.9.5"
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c blue,green \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev -w client",
+    "build": "npm run build -w server && npm run build -w client",
+    "start": "node server/dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p client --noEmit",
+    "e2e": "node e2e/run.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

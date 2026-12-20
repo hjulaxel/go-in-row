@@ -2,9 +2,7 @@
 nixPkgs = ['nodejs_22']
 
 [phases.build]
-cmds = [
-  'npm run build'
-]
+cmds = ['npm run build']
 
-[phases.start]
+[start]
 cmd = 'npm start'

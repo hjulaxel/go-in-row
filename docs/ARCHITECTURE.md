@@ -1,0 +1,222 @@
+# Go in Row v2 — Architecture
+
+Go in Row is a small online board game: Go captures meet five in a row. v2 is a
+full rewrite with accounts and ratings, a live lobby (kept lively by house
+bots), real-time and correspondence games, friends, notifications, an analysis
+board and learning pages. The look follows Lichess: dark warm neutrals, one
+green call-to-action, blue links.
+
+```
+shared/   @gir/shared — rules engine, notation, time controls, wire contract, AI
+server/   Node 22 + Express + Socket.IO + Postgres (PGlite when no DATABASE_URL)
+client/   React 18 + Vite + React Router, CSS modules
+e2e/      Playwright end-to-end scenarios
+docs/     this file, BOTS.md
+```
+
+## Running
+
+```bash
+npm install          # installs all workspaces
+npm run dev          # server on :8080 (tsx watch) + client on :5173 (Vite, proxies /api and /socket.io)
+npm test             # vitest: shared + server (integration tests use in-memory PGlite)
+npm run typecheck    # tsc for all three workspaces
+npm run build        # bundles server/dist (esbuild) and client/dist (Vite)
+npm start            # production: node server/dist/index.js serves API + socket + client
+```
+
+Environment (all optional): `DATABASE_URL` (Postgres; otherwise PGlite stored
+in `./data/pglite`, or `DATA_DIR=memory`), `PORT` (8080), `NODE_ENV`,
+`PUBLIC_URL`, `HOUSE_BOTS=false` to disable house bots.
+
+## Game rules (shared/src/engine.ts)
+
+- 13×13 board, Black first, alternate single stones.
+- Captures as in Go (opponent groups without liberties are removed).
+- Suicide is illegal **unless** the move completes five in a row.
+- Simple ko: a lone stone that just captured exactly one stone and has that
+  point as its only liberty may not be recaptured immediately (`position.ko`).
+- Five or more in a row in any direction wins. If the side to move has no
+  legal move the game is drawn.
+- Coordinates: columns A–N skipping I, rows 1–13 from the bottom (`K10`).
+
+The engine is immutable: `play(pos, idx)` → `{ ok, position, captured }`.
+Moves travel as coordinate strings; positions are rebuilt with `replay()`.
+
+## Identity, ratings, permissions
+
+- Every visitor gets a user row and a session cookie on `GET /api/session`. Until
+  they register they are a **guest** (`guest-1234`, shown as "Anonymous").
+  Registering upgrades the guest in place (its games are kept).
+- Guests may play casual real-time/unlimited games (lobby, open challenge
+  links, the computer). Rated games, correspondence, friends, direct challenges
+  and notifications history require an account.
+- One Glicko-2 rating per player (start 1500, RD 350, vol 0.06). Shown with a
+  "?" while RD > 110. Rated games require two registered players (house bots
+  count as registered). Bot-vs-bot showcase games are always casual.
+- House bots are users with `is_bot = true`; the UI always shows a **BOT** tag.
+
+## Gameplay timing (server/src/games)
+
+- **Real-time** (`{kind:'realtime', initial, increment}` in seconds, Fischer):
+  clocks do not run until both players have made their first move. Each side
+  has `FIRST_MOVE_SECONDS` (30 s) for its first move (`firstMoveDeadline`),
+  else the game is **aborted** (unrated, no result). After White's first move
+  Black's clock runs. On each move the mover's elapsed time is deducted, then
+  the increment added. Server timers flag the side to move at zero → loss on
+  time.
+- **Correspondence** (`{kind:'correspondence', daysPerMove}`): the side to move
+  must play before `deadline` (last move time + days). Missed before both
+  players moved → aborted; afterwards → loss on time. Checked by a sweeper
+  every minute; survives restarts (state is in the DB).
+- **Unlimited**: no clock. Idle for 3 days → side to move loses on time (or
+  aborted if fewer than 2 moves).
+- **Abort** is allowed until both players have moved. Resign is allowed after.
+- **Draw offers** stand until the opponent moves or declines; mutual → draw.
+- **Takebacks** (opponent must accept) undo the proposer's last move (two plies
+  if the opponent already replied). Clocks are not restored.
+- **Leaving**: in real-time games, if a player has no socket watching the game
+  for 30 s (blitz) / 60 s (slower), the opponent may claim victory
+  (`claimVictory`, end reason `abandoned`; aborted if < 2 moves).
+- **Rematch**: either player offers after the game; accept creates a new game
+  with colors swapped, same time control and rated flag.
+- Finished (not aborted) games update `games_played/wins/losses/draws`; rated
+  games also update ratings and `rating_history`.
+
+## Server structure and ownership
+
+| Path | Owner | What |
+| --- | --- | --- |
+| `src/server.ts`, `index.ts`, `config.ts` | foundation | assembly, boot |
+| `src/db/*` | foundation | `db.query/one/tx`, migrations (append-only) |
+| `src/lib/*` | foundation | `bus` (typed events), `route()`/`HttpError`/`UserError`, ids |
+| `src/auth/*` | foundation | sessions, password hashing, `/api/session`, `/api/auth/*` |
+| `src/users/repo.ts` | foundation | `UserRow`, `toPublicUser`, `toMe`, lookups |
+| `src/realtime/io.ts` | foundation | Socket.IO, cookie auth, presence, rooms, `emitToUser`, `safeHandler` |
+| `src/testing/harness.ts` | foundation | `startTestServer()`, `TestClient`, `nextEvent` |
+| `src/social/**`, `src/notifications/**` | accounts & social | profiles, search, leaderboard, `/api/me/*`, friends, notifications, friend presence |
+| `src/games/**` | games | game lifecycle, clocks, ratings, chat, game routes + socket handlers |
+| `src/lobby/**`, `src/challenges/**`, `src/bots/{index,runner,roster,keeper,routes}.ts` | lobby & bots | seeks, lobby snapshots, counts, challenges, house bots, play-the-computer |
+| `shared/src/ai/**`, `src/bots/{builtinBrain,worker}.ts` | AI | search engine, strength levels, worker pool |
+
+Modules talk through **exported service functions** (signatures fixed in the
+stub files, e.g. `games/service.ts`, `notifications/service.ts`,
+`bots/brain.ts`) and the **bus** (`lib/bus.ts`: `game:started`,
+`game:updated`, `game:ended`, `presence:changed`, `challenge:changed`).
+
+Conventions:
+- REST handlers: `r.get('/x', route(async (req) => value))`. Throw
+  `badRequest()/forbidden()/notFound()/conflict()`; errors become
+  `{ error }` with the right status. Use `requireUser(req)` /
+  `requireAccount(req)` from `auth/session.ts`.
+- Socket handlers: `onConnection((socket) => socket.on('x', safeHandler('x', async (p, ack) => …)))`.
+  Throw `UserError` for expected failures; always answer acks.
+- DB: SQL with `$1` params; JSONB params as `JSON.stringify(v)`; cast counts
+  `::int`; inside `db.tx(async (q) => …)` use `q`, never the global `db`.
+- Time: store `TIMESTAMPTZ`, send ISO strings; clocks use epoch ms.
+- Never trust client input: validate with `normalizeTimeControl`, `fromCoord`, etc.
+
+## REST API
+
+All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
+
+| Method & path | Body → Response | Owner |
+| --- | --- | --- |
+| `GET /api/session` | → `SessionResponse` (creates guest + cookie if needed) | foundation |
+| `POST /api/auth/register` | `RegisterRequest` → `SessionResponse` | foundation |
+| `POST /api/auth/login` | `LoginRequest` → `SessionResponse` | foundation |
+| `POST /api/auth/logout` | → `{ok}` | foundation |
+| `PATCH /api/me/preferences` | `PreferencesPatch` → `SessionResponse` (guests too) | social |
+| `PATCH /api/me/profile` | `ProfilePatch` → `UserProfile` (account) | social |
+| `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account) | social |
+| `GET /api/users?search=al` | → `PublicUser[]` (≤10, registered users + bots, prefix match) | social |
+| `GET /api/users/:username` | → `UserProfile` | social |
+| `GET /api/leaderboard` | → `LeaderboardEntry[]` (top 100; humans with ≥1 rated game, plus house bots) | social |
+| `GET /api/friends` | → `FriendsResponse` (account) | social |
+| `POST /api/friends/requests` | `{username}` → `{ok}` (auto-accepts if they already asked you) | social |
+| `POST /api/friends/requests/:userId/accept` · `/decline` | → `{ok}` | social |
+| `DELETE /api/friends/requests/:userId` | cancel my request → `{ok}` | social |
+| `DELETE /api/friends/:userId` | unfriend → `{ok}` | social |
+| `GET /api/notifications` | → `NotificationsResponse` (latest 30) | social |
+| `POST /api/notifications/read` | `{ids?: string[]}` (omit = all) → `{ok}` | social |
+| `GET /api/games/:id` | → `GameView` | games |
+| `GET /api/games/:id/record` | → `text/plain` game record (`formatRecord`) as a download | games |
+| `GET /api/me/games` | → `MyGamesResponse` (my active games) | games |
+| `GET /api/users/:username/games?page=0&filter=all\|rated\|wins\|losses\|draws` | → `Paged<GameSummary>` (finished/aborted, newest first, 20/page) | games |
+| `GET /api/lobby` | → `LobbySnapshot` | lobby |
+| `POST /api/challenges` | `CreateChallengeRequest` → `Challenge` | lobby |
+| `GET /api/challenges` | → `ChallengesResponse` (pending, mine) | lobby |
+| `GET /api/challenges/:id` | → `Challenge` | lobby |
+| `POST /api/challenges/:id/accept` | → `{gameId}` | lobby |
+| `POST /api/challenges/:id/decline` · `/cancel` | → `{ok}` | lobby |
+| `GET /api/bots` | → `BotInfo[]` | lobby & bots |
+| `POST /api/bots/:username/play` | `PlayComputerRequest` → `{gameId}` | lobby & bots |
+
+## Socket.IO
+
+Typed in `shared/src/protocol.ts` (`ClientToServerEvents`, `ServerToClientEvents`).
+Rooms: `user:<id>` (all sockets of a user), `game:<id>`, `lobby`.
+
+| Event | Direction | Owner |
+| --- | --- | --- |
+| `lobby:subscribe` / `lobby:unsubscribe` → `lobby:snapshot` | C→S / S→C | lobby |
+| `seek:create` / `seek:cancel` / `seek:accept` | C→S (ack) | lobby |
+| `counts` | S→C broadcast | lobby |
+| `game:watch` (ack `{game, chat}`) / `game:unwatch` | C→S | games |
+| `game:move` (`ply` = moves already played) / `game:action` / `game:chat` | C→S (ack) | games |
+| `game:state` / `game:chat` | S→C to `game:<id>` | games |
+| `user:gameStart` | S→C to both players when any game is created | games |
+| `user:notification` | S→C | social (via `notify()`) |
+| `user:challenge` | S→C to recipient and sender | lobby |
+| `friends:presence` | S→C to friends | social |
+
+## Lobby & house bots
+
+- Real-time/unlimited seeks live in memory and disappear when their owner goes
+  offline or starts a live game; correspondence seeks are stored in the DB.
+- Accepting a seek creates the game; both players get `user:gameStart` and the
+  client jumps to the game with a sound, a desktop notification and a blinking
+  tab title (people wait in the lobby in another tab).
+- House bots (8 personalities, levels 1–8) keep the lobby alive: 2–4 bot seeks
+  with varied time controls that churn every few minutes, 1–2 correspondence
+  seeks, and 2 bot-vs-bot showcase games to watch. If a human's seek allows
+  bots and nobody takes it within ~30–60 s, a bot of similar rating accepts it.
+  Bots play with human-like pacing, answer offers and say "Good game".
+- See docs/BOTS.md for plugging in a different engine.
+
+## Client structure and ownership
+
+```
+client/src/
+  main.tsx, App.tsx                 routes (foundation)
+  styles/tokens.css, global.css     design tokens + shared classes (foundation)
+  lib/api.ts                        api.get/post/patch/del, ApiError, errorMessage
+  lib/socket.ts                     socket, emitAck, useSocketEvent, useOnConnect, serverNow
+  lib/sound.ts                      playSound('move'|'capture'|'start'|'end'|'notify'|'lowTime'|'error'|'challenge')
+  lib/notify.ts                     desktop notifications, flashTitle
+  lib/format.ts                     time-control labels, timeAgo, resultSentence
+  state/session.tsx                 useSession(), usePreferences()
+  components/board/Board.tsx        the SVG goban (+ MiniBoard)
+  components/ui/                    Modal, Toast (useToast), UserLink
+  components/layout/                Layout, TopBar
+  pages/ + features/<area>/         feature code, see below
+```
+
+| Area | Owner | Files |
+| --- | --- | --- |
+| Home/lobby, watch, challenges, notifications UI | home & lobby UI | `pages/Home.tsx`, `pages/Watch.tsx`, `pages/Challenge.tsx`, `features/lobby/**`, `features/notifications/**` |
+| Game page | game UI | `pages/Game.tsx`, `features/game/**` |
+| Analysis board & learning pages | analysis & learn UI | `pages/Analysis.tsx`, `pages/learn/**`, `features/analysis/**`, `features/learn/**` |
+| Sign in/up, profile, friends, leaderboard, settings | accounts UI | `pages/{Login,Signup,Profile,Friends,Leaderboard,Settings}.tsx`, `features/account/**` |
+
+Cross-area entry points are URLs, not imports:
+`/?create=1` (create-game dialog), `/?computer=1` or `/?computer=<botname>`,
+`/?challenge=<username>` (challenge a player), `/?friend=1` (play with a friend
+via link), `/analysis/<gameId>`, `/analysis?moves=G7,H8,…`, `/game/<id>`,
+`/@/<username>`, `/challenge/<id>`.
+
+Styling: component CSS modules + the global classes in `global.css`
+(`.page`, `.box`, `.box-pad`, `.btn btn-primary|btn-ghost|btn-danger|btn-sm`,
+`.form-control`, `.segmented`, `.switch`, `.table`, `.tabs`, `.badge`,
+`.stone-icon black|white|random`, `.dot dot-online`, `.spinner`, `.alert`).
+Colors only via CSS variables from `tokens.css`.

@@ -1,35 +1,23 @@
 {
-  "name": "multiplayer-game-server",
-  "version": "1.0.0",
-  "description": "Backend server for multiplayer game template",
-  "main": "src/index.js",
+  "name": "@gir/server",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "nodemon src/index.js",
-    "build": "echo \"Server build complete\"",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "tsx watch --clear-screen=false src/index.ts",
+    "build": "node build.mjs"
   },
-  "keywords": [
-    "multiplayer",
-    "game",
-    "socket.io",
-    "nodejs",
-    "railway",
-    "template"
-  ],
-  "author": "",
-  "license": "MIT",
   "dependencies": {
-    "cors": "^2.8.5",
-    "dotenv": "^16.3.1",
-    "express": "^4.18.2",
-    "socket.io": "^4.7.2",
-    "uuid": "^9.0.1"
+    "@electric-sql/pglite": "^0.6.3",
+    "cookie": "^2.0.2",
+    "express": "^4.22.3",
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "nodemon": "^3.0.1"
-  },
-  "engines": {
-    "node": ">=20.0.0"
+    "@types/express": "^4.17.25",
+    "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16"
   }
 }

@@ -1,0 +1,477 @@
+/**
+ * The client ⇄ server contract: REST payloads and Socket.IO events.
+ *
+ * Everything that crosses the wire is typed here. Server and client both
+ * import these types, so a mismatch is a compile error. See
+ * docs/ARCHITECTURE.md for the list of REST endpoints and which type each
+ * one takes and returns.
+ */
+import type { Color } from './engine';
+import type { TimeControl } from './timeControl';
+
+/* ------------------------------------------------------------------ */
+/* Users & session                                                     */
+/* ------------------------------------------------------------------ */
+
+export interface PublicUser {
+  id: string;
+  username: string;
+  /** Rounded Glicko-2 rating. */
+  rating: number;
+  /** Rating deviation is still high: show as "1500?". */
+  provisional: boolean;
+  /** House bot / computer player. Always shown with a BOT tag. */
+  isBot: boolean;
+  /** Anonymous visitor (auto-created). Can play casual games only. */
+  isGuest: boolean;
+}
+
+export type BoardTheme = 'wood' | 'kaya' | 'slate' | 'green';
+export type ConfirmMoves = 'never' | 'correspondence' | 'always';
+
+export interface Preferences {
+  sound: boolean;
+  boardTheme: BoardTheme;
+  coordinates: boolean;
+  /** Ask for a second click to confirm a move (avoids misclicks). */
+  confirmMoves: ConfirmMoves;
+  /** Desktop notifications when a game starts / it's your turn while the tab is hidden. */
+  browserNotifications: boolean;
+  /** Highlight the last-played stone with a ring. */
+  highlightLastMove: boolean;
+}
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  sound: true,
+  boardTheme: 'wood',
+  coordinates: true,
+  confirmMoves: 'correspondence',
+  browserNotifications: true,
+  highlightLastMove: true,
+};
+
+/** The signed-in (or guest) user, as seen by themselves. */
+export interface Me extends PublicUser {
+  preferences: Preferences;
+  createdAt: string;
+}
+
+/** GET /api/session, POST /api/auth/login, POST /api/auth/register */
+export interface SessionResponse {
+  user: Me;
+}
+
+/** POST /api/auth/register — upgrades the current guest in place (keeps its games). */
+export interface RegisterRequest {
+  username: string;
+  password: string;
+}
+
+/** POST /api/auth/login */
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export const USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/;
+export const PASSWORD_MIN_LENGTH = 6;
+
+/* ------------------------------------------------------------------ */
+/* Profiles, leaderboard                                               */
+/* ------------------------------------------------------------------ */
+
+export interface UserStats {
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+export interface RatingPoint {
+  /** ISO time */
+  at: string;
+  rating: number;
+}
+
+export type FriendshipState = 'self' | 'none' | 'friends' | 'requestSent' | 'requestReceived';
+
+/** GET /api/users/:username */
+export interface UserProfile {
+  user: PublicUser;
+  bio: string;
+  createdAt: string;
+  lastSeenAt: string;
+  online: boolean;
+  /** A live game they are playing right now, if any. */
+  playingGameId: string | null;
+  stats: UserStats;
+  ratingHistory: RatingPoint[];
+  /** Relation to the viewer. */
+  friendship: FriendshipState;
+}
+
+export interface Paged<T> {
+  items: T[];
+  page: number;
+  hasMore: boolean;
+}
+
+/** GET /api/leaderboard */
+export interface LeaderboardEntry {
+  rank: number;
+  user: PublicUser;
+  games: number;
+  online: boolean;
+}
+
+/** PATCH /api/me/preferences (partial) → SessionResponse */
+export type PreferencesPatch = Partial<Preferences>;
+
+/** PATCH /api/me/profile → UserProfile */
+export interface ProfilePatch {
+  bio?: string;
+}
+
+/** POST /api/me/password */
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Games                                                               */
+/* ------------------------------------------------------------------ */
+
+export type GameStatus = 'active' | 'finished' | 'aborted';
+
+export type EndReason =
+  | 'five' // five in a row
+  | 'resign'
+  | 'timeout' // flag fell / correspondence deadline passed
+  | 'agreement' // draw agreed
+  | 'noMoves' // side to move had no legal move → draw
+  | 'abandoned' // opponent left, victory claimed
+  | 'aborted'; // no moves / aborted before both players moved
+
+/** How the game came to be. 'house' = bot-vs-bot showcase game. */
+export type GameSource = 'lobby' | 'challenge' | 'computer' | 'rematch' | 'house';
+
+export interface GamePlayer {
+  user: PublicUser;
+  /** Rating when the game started. */
+  rating: number;
+  /** Rating change, set when a rated game ends. */
+  ratingDiff: number | null;
+}
+
+export interface ClockState {
+  /** Milliseconds remaining, measured at `at`. */
+  black: number;
+  white: number;
+  /** Whose clock is running (null before both players moved, or when over). */
+  running: Color | null;
+  /** Server epoch ms when the values above were measured. */
+  at: number;
+}
+
+/** Full live view of one game — sent on watch and after every change. */
+export interface GameView {
+  id: string;
+  status: GameStatus;
+  rated: boolean;
+  timeControl: TimeControl;
+  source: GameSource;
+  black: GamePlayer;
+  white: GamePlayer;
+  /** Coordinates, e.g. ["G7", "H8", ...] */
+  moves: string[];
+  /** Milliseconds spent on each move (same length as moves). */
+  moveTimes: number[];
+  toMove: Color;
+  /** Realtime games only. */
+  clock: ClockState | null;
+  /** Correspondence: ISO time by which the side to move must play. */
+  deadline: string | null;
+  /** Realtime: epoch ms by which the side to move must make its FIRST move, else the game is aborted. */
+  firstMoveDeadline: number | null;
+  winner: Color | null;
+  endReason: EndReason | null;
+  /** Pending offers: which color made them. */
+  drawOffer: Color | null;
+  takebackOffer: Color | null;
+  rematchOffer: Color | null;
+  /** Set once a rematch was accepted. */
+  rematchGameId: string | null;
+  /** Whether each player currently has the game open. */
+  connected: { black: boolean; white: boolean };
+  /** Realtime: the player who may claim victory because the opponent left, and from when (epoch ms). */
+  claimVictory: { color: Color; at: number } | null;
+  createdAt: string;
+  lastMoveAt: string | null;
+  endedAt: string | null;
+  /** Server epoch ms when this view was produced (for clock sync). */
+  serverNow: number;
+}
+
+/** Compact game for lists (lobby "games in progress", profiles, my games). */
+export interface GameSummary {
+  id: string;
+  status: GameStatus;
+  rated: boolean;
+  timeControl: TimeControl;
+  source: GameSource;
+  black: GamePlayer;
+  white: GamePlayer;
+  /** Included so lists can draw a miniature board. */
+  moves: string[];
+  toMove: Color;
+  winner: Color | null;
+  endReason: EndReason | null;
+  /** Correspondence deadline for the side to move. */
+  deadline: string | null;
+  createdAt: string;
+  lastMoveAt: string | null;
+  endedAt: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  gameId: string;
+  /** null = system message ("White offers a draw") */
+  user: PublicUser | null;
+  text: string;
+  at: string;
+}
+
+export type GameAction =
+  | 'resign'
+  | 'abort'
+  | 'drawOffer'
+  | 'drawAccept'
+  | 'drawDecline'
+  | 'takebackOffer'
+  | 'takebackAccept'
+  | 'takebackDecline'
+  | 'rematchOffer'
+  | 'rematchAccept'
+  | 'rematchDecline'
+  | 'claimVictory';
+
+/** GET /api/me/games — my ongoing games (realtime + correspondence). */
+export interface MyGamesResponse {
+  games: GameSummary[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Lobby                                                               */
+/* ------------------------------------------------------------------ */
+
+export type ColorChoice = 'random' | 'black' | 'white';
+
+export interface Seek {
+  id: string;
+  user: PublicUser;
+  timeControl: TimeControl;
+  rated: boolean;
+  color: ColorChoice;
+  createdAt: string;
+}
+
+export interface CreateSeekRequest {
+  timeControl: TimeControl;
+  rated: boolean;
+  color: ColorChoice;
+  /** If nobody accepts for a while, a house bot of similar strength may accept. */
+  allowBots: boolean;
+}
+
+export interface LobbyCounts {
+  /** Players online (includes house bots). */
+  online: number;
+  /** Games in progress. */
+  games: number;
+}
+
+export interface LobbySnapshot {
+  /** Open realtime / unlimited seeks. */
+  seeks: Seek[];
+  /** Open correspondence seeks. */
+  correspondence: Seek[];
+  /** A few games in progress, for spectating. */
+  liveGames: GameSummary[];
+  counts: LobbyCounts;
+}
+
+/* ------------------------------------------------------------------ */
+/* Challenges (direct or open link)                                    */
+/* ------------------------------------------------------------------ */
+
+export type ChallengeStatus = 'pending' | 'accepted' | 'declined' | 'canceled' | 'expired';
+
+export interface Challenge {
+  id: string;
+  from: PublicUser;
+  /** null = open challenge: anyone with the link can accept. */
+  to: PublicUser | null;
+  timeControl: TimeControl;
+  rated: boolean;
+  color: ColorChoice;
+  status: ChallengeStatus;
+  gameId: string | null;
+  createdAt: string;
+}
+
+/** POST /api/challenges → Challenge */
+export interface CreateChallengeRequest {
+  /** Username to challenge; omit for an open challenge link. */
+  to?: string;
+  timeControl: TimeControl;
+  rated: boolean;
+  color: ColorChoice;
+}
+
+/** GET /api/challenges */
+export interface ChallengesResponse {
+  incoming: Challenge[];
+  outgoing: Challenge[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Computer opponents                                                  */
+/* ------------------------------------------------------------------ */
+
+/** GET /api/bots → BotInfo[] */
+export interface BotInfo {
+  user: PublicUser;
+  /** 1 (beginner) … 8 (strongest) */
+  level: number;
+  description: string;
+  /** Currently in a game with someone. */
+  busy: boolean;
+}
+
+/** POST /api/bots/:username/play → { gameId } */
+export interface PlayComputerRequest {
+  timeControl: TimeControl;
+  color: ColorChoice;
+  rated: boolean;
+}
+
+/* ------------------------------------------------------------------ */
+/* Friends                                                             */
+/* ------------------------------------------------------------------ */
+
+export interface FriendEntry {
+  user: PublicUser;
+  online: boolean;
+  playingGameId: string | null;
+  /** ISO time the friendship started. */
+  since: string;
+}
+
+export interface FriendRequestEntry {
+  user: PublicUser;
+  at: string;
+}
+
+/** GET /api/friends */
+export interface FriendsResponse {
+  friends: FriendEntry[];
+  incoming: FriendRequestEntry[];
+  outgoing: FriendRequestEntry[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Notifications                                                       */
+/* ------------------------------------------------------------------ */
+
+export type NotificationKind =
+  | 'friendRequest'
+  | 'friendAccepted'
+  | 'challenge'
+  | 'challengeDeclined'
+  | 'gameStarted'
+  | 'yourTurn'
+  | 'gameOver';
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  read: boolean;
+  createdAt: string;
+  actor: PublicUser | null;
+  gameId: string | null;
+  challengeId: string | null;
+  /** Ready-to-display sentence, e.g. "alice accepted your friend request". */
+  text: string;
+}
+
+/** GET /api/notifications */
+export interface NotificationsResponse {
+  items: AppNotification[];
+  unread: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* Errors                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Every non-2xx REST response has this body. */
+export interface ApiErrorBody {
+  error: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Socket.IO                                                           */
+/* ------------------------------------------------------------------ */
+
+export type Ack<T extends object = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+export interface GameStartPayload {
+  gameId: string;
+  opponent: PublicUser;
+  timeControl: TimeControl;
+  source: GameSource;
+}
+
+export interface PresencePayload {
+  userId: string;
+  online: boolean;
+  playingGameId: string | null;
+}
+
+export interface ServerToClientEvents {
+  /** Full lobby state; sent on subscribe and whenever it changes (throttled). */
+  'lobby:snapshot': (s: LobbySnapshot) => void;
+  /** Online/games counters for the top bar; broadcast to everyone (throttled). */
+  counts: (c: LobbyCounts) => void;
+  /** Full game view; sent to everyone watching after every change. */
+  'game:state': (g: GameView) => void;
+  'game:chat': (m: ChatMessage) => void;
+  /** A game you are playing has started (seek / challenge / rematch accepted). */
+  'user:gameStart': (p: GameStartPayload) => void;
+  'user:notification': (n: AppNotification) => void;
+  /** A challenge to you was created, or one of yours changed status. */
+  'user:challenge': (c: Challenge) => void;
+  /** A friend came online / went offline / started playing. */
+  'friends:presence': (p: PresencePayload) => void;
+}
+
+export interface ClientToServerEvents {
+  'lobby:subscribe': () => void;
+  'lobby:unsubscribe': () => void;
+  'seek:create': (req: CreateSeekRequest, ack: (r: Ack<{ seekId: string }>) => void) => void;
+  'seek:cancel': (p: { seekId: string }, ack?: (r: Ack) => void) => void;
+  'seek:accept': (p: { seekId: string }, ack: (r: Ack<{ gameId: string }>) => void) => void;
+  /** Join a game's room as player or spectator. Chat is empty for spectators. */
+  'game:watch': (p: { gameId: string }, ack: (r: Ack<{ game: GameView; chat: ChatMessage[] }>) => void) => void;
+  'game:unwatch': (p: { gameId: string }) => void;
+  /** `ply` = number of moves already played; guards against duplicate submits. */
+  'game:move': (p: { gameId: string; move: string; ply: number }, ack: (r: Ack) => void) => void;
+  /** rematchAccept returns the new game's id. */
+  'game:action': (p: { gameId: string; action: GameAction }, ack?: (r: Ack<{ gameId?: string }>) => void) => void;
+  'game:chat': (p: { gameId: string; text: string }, ack?: (r: Ack) => void) => void;
+}
+
+export const CHAT_MAX_LENGTH = 280;
+export const BIO_MAX_LENGTH = 400;

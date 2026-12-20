@@ -1,0 +1,48 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.main {
+  flex: 1;
+}
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px 16px 32px;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+.footer a {
+  color: var(--text-muted);
+}
+.footer a:hover {
+  color: var(--accent);
+}
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e9b2b2;
+  background: #3a2422;
+  border-bottom: 1px solid rgba(204, 51, 51, 0.4);
+}
+.bannerDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bad);
+  animation: blink 1.2s ease-in-out infinite;
+}
+@keyframes blink {
+  50% { opacity: 0.3; }
+}

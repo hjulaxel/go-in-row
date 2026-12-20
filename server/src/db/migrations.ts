@@ -1,0 +1,147 @@
+/**
+ * Schema migrations, applied in order at startup. Never edit an applied
+ * migration — append a new one.
+ *
+ * Conventions: TEXT ids (see lib/ids.ts), TIMESTAMPTZ times, JSONB for
+ * structured columns (always pass JSON.stringify(value) as the parameter),
+ * INT counters. Cast COUNT(*) to ::int.
+ */
+export const migrations: { id: string; sql: string }[] = [
+  {
+    id: '001_init',
+    sql: `
+CREATE TABLE users (
+  id              TEXT PRIMARY KEY,
+  username        TEXT NOT NULL,
+  username_lower  TEXT NOT NULL UNIQUE,
+  password_hash   TEXT,
+  is_guest        BOOLEAN NOT NULL DEFAULT FALSE,
+  is_bot          BOOLEAN NOT NULL DEFAULT FALSE,
+  rating          DOUBLE PRECISION NOT NULL DEFAULT 1500,
+  rating_rd       DOUBLE PRECISION NOT NULL DEFAULT 350,
+  rating_vol      DOUBLE PRECISION NOT NULL DEFAULT 0.06,
+  games_played    INT NOT NULL DEFAULT 0,
+  wins            INT NOT NULL DEFAULT 0,
+  losses          INT NOT NULL DEFAULT 0,
+  draws           INT NOT NULL DEFAULT 0,
+  bio             TEXT NOT NULL DEFAULT '',
+  preferences     JSONB NOT NULL DEFAULT '{}'::jsonb,
+  bot_level       INT,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX users_rating_idx ON users (rating DESC) WHERE NOT is_guest;
+
+CREATE TABLE sessions (
+  id            TEXT PRIMARY KEY,           -- sha256(token), hex
+  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at    TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX sessions_user_idx ON sessions (user_id);
+
+CREATE TABLE games (
+  id                 TEXT PRIMARY KEY,
+  status             TEXT NOT NULL,            -- active | finished | aborted
+  rated              BOOLEAN NOT NULL,
+  source             TEXT NOT NULL,            -- lobby | challenge | computer | rematch | house
+  tc_kind            TEXT NOT NULL,            -- realtime | correspondence | unlimited
+  tc_initial         INT,                      -- seconds (realtime)
+  tc_increment       INT,                      -- seconds (realtime)
+  tc_days            INT,                      -- days per move (correspondence)
+  black_id           TEXT NOT NULL REFERENCES users(id),
+  white_id           TEXT NOT NULL REFERENCES users(id),
+  black_rating       INT NOT NULL,
+  white_rating       INT NOT NULL,
+  black_rating_diff  INT,
+  white_rating_diff  INT,
+  moves              JSONB NOT NULL DEFAULT '[]'::jsonb,   -- ["G7","H8",...]
+  move_times         JSONB NOT NULL DEFAULT '[]'::jsonb,   -- ms per move
+  clock_black_ms     INT,
+  clock_white_ms     INT,
+  move_deadline      TIMESTAMPTZ,              -- correspondence
+  winner             TEXT,                     -- black | white | NULL
+  end_reason         TEXT,
+  draw_offer         TEXT,
+  takeback_offer     TEXT,
+  rematch_offer      TEXT,
+  rematch_of         TEXT,
+  rematch_id         TEXT,
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_move_at       TIMESTAMPTZ,
+  ended_at           TIMESTAMPTZ
+);
+CREATE INDEX games_black_idx ON games (black_id, created_at DESC);
+CREATE INDEX games_white_idx ON games (white_id, created_at DESC);
+CREATE INDEX games_active_idx ON games (status) WHERE status = 'active';
+
+CREATE TABLE game_chat (
+  id          TEXT PRIMARY KEY,
+  game_id     TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  user_id     TEXT REFERENCES users(id) ON DELETE SET NULL,
+  body        TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX game_chat_game_idx ON game_chat (game_id, created_at);
+
+CREATE TABLE rating_history (
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_id     TEXT REFERENCES games(id) ON DELETE SET NULL,
+  rating      INT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX rating_history_user_idx ON rating_history (user_id, created_at);
+
+CREATE TABLE friendships (
+  requester_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  addressee_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status        TEXT NOT NULL,              -- pending | accepted
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  accepted_at   TIMESTAMPTZ,
+  PRIMARY KEY (requester_id, addressee_id)
+);
+CREATE INDEX friendships_addressee_idx ON friendships (addressee_id);
+
+CREATE TABLE challenges (
+  id            TEXT PRIMARY KEY,
+  from_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id         TEXT REFERENCES users(id) ON DELETE CASCADE,   -- NULL = open link
+  tc_kind       TEXT NOT NULL,
+  tc_initial    INT,
+  tc_increment  INT,
+  tc_days       INT,
+  rated         BOOLEAN NOT NULL,
+  color         TEXT NOT NULL,              -- random | black | white
+  status        TEXT NOT NULL,              -- pending | accepted | declined | canceled | expired
+  game_id       TEXT REFERENCES games(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at    TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX challenges_to_idx ON challenges (to_id, status);
+CREATE INDEX challenges_from_idx ON challenges (from_id, status);
+
+CREATE TABLE correspondence_seeks (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tc_days     INT NOT NULL,
+  rated       BOOLEAN NOT NULL,
+  color       TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE notifications (
+  id            TEXT PRIMARY KEY,
+  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind          TEXT NOT NULL,
+  actor_id      TEXT REFERENCES users(id) ON DELETE SET NULL,
+  game_id       TEXT,
+  challenge_id  TEXT,
+  body          TEXT NOT NULL,
+  read          BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);
+`,
+  },
+];

@@ -1,0 +1,39 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8vh 12px 12px;
+  overflow-y: auto;
+  animation: fade 0.12s ease-out;
+}
+.panel {
+  width: 100%;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 0;
+}
+.header h2 { margin: 0; font-size: 1.25rem; }
+.close {
+  background: none;
+  border: 0;
+  color: var(--text-muted);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.close:hover { color: var(--text-bright); }
+.content { padding: 16px 20px 20px; }
+@keyframes fade {
+  from { opacity: 0; }
+}

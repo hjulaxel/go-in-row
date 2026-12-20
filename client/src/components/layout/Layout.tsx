@@ -1,0 +1,52 @@
+import { Suspense } from 'react';
+import { Outlet } from 'react-router-dom';
+import { GlobalListeners } from '../../features/notifications/GlobalListeners';
+import { useConnectionStatus } from '../../lib/socket';
+import { TopBar } from './TopBar';
+import styles from './Layout.module.css';
+
+export function Layout() {
+  return (
+    <div className={styles.shell}>
+      <TopBar />
+      <ConnectionBanner />
+      <GlobalListeners />
+      <main className={styles.main}>
+        <Suspense
+          fallback={
+            <div className="loading-block">
+              <div className="spinner" />
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
+      </main>
+      <footer className={styles.footer}>
+        <span>Go in Row</span>
+        <a href="/learn/rules">Rules</a>
+        <a href="/learn/faq">FAQ</a>
+        <a href="/about">About</a>
+        <a href="https://github.com/hjulaxel/go-in-row" target="_blank" rel="noreferrer">
+          Source
+        </a>
+      </footer>
+    </div>
+  );
+}
+
+function ConnectionBanner() {
+  const status = useConnectionStatus();
+  if (status === 'connected') return null;
+  return (
+    <div className={styles.banner} role="status">
+      <span className={styles.bannerDot} />
+      {status === 'connecting' ? 'Reconnecting…' : 'Disconnected from the server.'}
+      {status === 'offline' && (
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+      )}
+    </div>
+  );
+}

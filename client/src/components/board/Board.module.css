@@ -1,0 +1,85 @@
+.board {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  border-radius: 3px;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
+}
+
+/* Board themes */
+.board[data-theme='wood'] { --board-bg: #dcb35c; --board-bg2: #cfa24a; --board-ink: #2b2116; }
+.board[data-theme='kaya'] { --board-bg: #ecca8c; --board-bg2: #e0b870; --board-ink: #3a2c18; }
+.board[data-theme='slate'] { --board-bg: #a9b6bf; --board-bg2: #96a4ae; --board-ink: #1f2a33; }
+.board[data-theme='green'] { --board-bg: #93ad74; --board-bg2: #84a065; --board-ink: #1f2c16; }
+
+.wood {
+  fill: var(--board-bg);
+}
+.board[data-theme] .wood {
+  fill: var(--board-bg);
+}
+.lines line {
+  stroke: var(--board-ink);
+  stroke-width: 0.035;
+  opacity: 0.85;
+}
+.hoshi {
+  fill: var(--board-ink);
+}
+.coords text {
+  fill: var(--board-ink);
+  opacity: 0.75;
+  font-size: 0.36px;
+  font-family: var(--font);
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.shade {
+  opacity: 0.5;
+}
+.winLine {
+  stroke: var(--accent);
+  stroke-width: 0.16;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.ko {
+  fill: none;
+  stroke: #b3362b;
+  stroke-width: 0.075;
+}
+.number,
+.markLabel {
+  font-size: 0.42px;
+  font-family: var(--font);
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.labelBg {
+  fill: var(--board-bg);
+}
+.pendingRing {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.08;
+  stroke-dasharray: 0.25 0.15;
+  animation: pulse 1s ease-in-out infinite;
+}
+.fading {
+  animation: fadeOut 0.7s ease-in forwards;
+}
+.interactive {
+  cursor: pointer;
+}
+@keyframes pulse {
+  50% { opacity: 0.35; }
+}
+@keyframes fadeOut {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
+}
