@@ -302,7 +302,7 @@ client/src/
   styles/tokens.css, global.css     design tokens + shared classes (foundation)
   lib/api.ts                        api.get/post/patch/del, ApiError, errorMessage
   lib/socket.ts                     socket, emitAck, useSocketEvent, useOnConnect, serverNow
-  lib/sound.ts                      playSound('move'|'capture'|'start'|'end'|'notify'|'lowTime'|'error'|'challenge')
+  lib/sound.ts                      playSound('move'|'capture'|'start'|'end'|'win'|'lose'|'notify'|'lowTime'|'error'|'challenge')
   lib/soundSynth.ts                 the other sounds, synthesised sample by sample (and stones until the recording loads)
   assets/stones.wav                 8 recorded takes of a stone being placed, played by lib/sound.ts
   lib/notify.ts                     desktop notifications, flashTitle (follows title changes made by the page)

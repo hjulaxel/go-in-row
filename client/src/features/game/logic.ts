@@ -150,6 +150,13 @@ export function personalOutcome(view: Pick<GameView, 'status' | 'winner'>, me: C
   return view.winner === me ? 'win' : 'loss';
 }
 
+/** The sound for a game's end: 'win' or 'lose' for its players, 'end' for a draw, an aborted game or spectators. */
+export function endSound(outcome: PersonalOutcome | null): 'win' | 'lose' | 'end' {
+  if (outcome === 'win') return 'win';
+  if (outcome === 'loss') return 'lose';
+  return 'end';
+}
+
 /**
  * The sentence under the result headline. The headline of an aborted game
  * already says "Game aborted", so the sentence explains it instead.

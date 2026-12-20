@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderLid, renderSound, seededRandom, type SoundName } from './soundSynth';
 
-const NAMES: SoundName[] = ['move', 'capture', 'start', 'end', 'notify', 'lowTime', 'error', 'challenge'];
+const NAMES: SoundName[] = ['move', 'capture', 'start', 'end', 'win', 'lose', 'notify', 'lowTime', 'error', 'challenge'];
 
 function energy(x: ArrayLike<number>, from = 0, to = x.length): number {
   let e = 0;

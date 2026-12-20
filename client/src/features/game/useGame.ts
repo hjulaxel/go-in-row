@@ -9,8 +9,9 @@
  * - Moves are optimistic: the stone shows at once and is rolled back with a
  *   toast if the server refuses it. A safety net re-syncs if the confirming
  *   state never arrives.
- * - Plays the move/capture sound for every new move and the end sound when
- *   the game finishes while open.
+ * - Plays the move/capture sound for every new move and, when the game
+ *   finishes while open, the end sound: 'win' or 'lose' for its players,
+ *   'end' for a draw, an aborted game or spectators.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ack, ChatMessage, GameAction, GameStatus, GameView, Position } from '@gir/shared';
@@ -18,7 +19,8 @@ import { useToast } from '../../components/ui/Toast';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { emitAck, noteServerTime, socket, useOnConnect, useSocketEvent } from '../../lib/socket';
 import { playSound } from '../../lib/sound';
-import { extendReplay, mergeChat, type ReplayState } from './logic';
+import { useSession } from '../../state/session';
+import { endSound, extendReplay, mergeChat, personalOutcome, playerColor, type ReplayState } from './logic';
 import { useMountedRef } from './useMountedRef';
 
 export type LoadState = 'loading' | 'ready' | 'notFound' | 'error';
@@ -200,17 +202,21 @@ export function useGame(gameId: string): GameController {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestPly, hasView]);
 
+  const { me } = useSession();
   const status: GameStatus | null = view?.status ?? null;
+  const ending = endSound(view ? personalOutcome(view, playerColor(view, me?.id)) : null);
   const prevStatus = useRef<GameStatus | null>(null);
   useEffect(() => {
     const was = prevStatus.current;
     prevStatus.current = status;
     if (was === 'active' && status && status !== 'active') {
       // Let the last move's clack finish first.
-      const t = window.setTimeout(() => playSound('end'), 150);
+      const t = window.setTimeout(() => playSound(ending), 150);
       return () => window.clearTimeout(t);
     }
     return undefined;
+    // `ending` comes with the same update as `status`; it only matters when that changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
   /* ---------------- commands ---------------- */

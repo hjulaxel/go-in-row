@@ -44,7 +44,8 @@ export function ExerciseView(props: {
     const custom = exercise.wrong?.[toCoord(idx, size)];
     if (result.result === 'solved') {
       setState({ kind: 'solved', after: result.after, captured: result.captured, wonOutright: result.wonOutright });
-      playSound(result.after.outcome ? 'end' : result.captured.length ? 'capture' : 'move');
+      const { outcome } = result.after;
+      playSound(outcome ? (outcome.winner === start.toMove ? 'win' : 'end') : result.captured.length ? 'capture' : 'move');
       onSolved();
       return;
     }

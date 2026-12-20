@@ -2,7 +2,7 @@
  * Sound effects, played through Web Audio. Respect the user's
  * `preferences.sound` by calling setSoundEnabled() — SessionProvider does.
  *
- *   playSound('move');  'capture' | 'start' | 'end' | 'notify' | 'lowTime' | 'error' | 'challenge'
+ *   playSound('move');  'capture' | 'start' | 'end' | 'win' | 'lose' | 'notify' | 'lowTime' | 'error' | 'challenge'
  *
  * A placed stone is a recording of real stones (assets/stones.wav, loaded in
  * the background from page load), and a capture is that stone with the
