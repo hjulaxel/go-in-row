@@ -17,9 +17,12 @@
  * render draws new detail from `random`, so no two stones sound quite alike.
  *
  * The signals are struck wood too, marimba notes and a wood-block tick, so
- * they sound like part of the same board instead of electronic beeps.
+ * they sound like part of the same board instead of electronic beeps. A
+ * game's end has three: 'win' rises through a major chord, 'lose' falls
+ * slowly through a minor one, and 'end' (a draw, or a game you only
+ * watched) falls gently home.
  */
-export type SoundName = 'move' | 'capture' | 'start' | 'end' | 'notify' | 'lowTime' | 'error' | 'challenge';
+export type SoundName = 'move' | 'capture' | 'start' | 'end' | 'win' | 'lose' | 'notify' | 'lowTime' | 'error' | 'challenge';
 
 /** A source of uniform numbers in [0, 1), like Math.random. */
 export type Random = () => number;
@@ -79,6 +82,9 @@ const D5 = 587.33;
 const D6 = 1174.66;
 const D4 = 293.66;
 const B3 = 246.94;
+const C6 = 1046.5;
+const Eb4 = 311.13;
+const C4 = 261.63;
 
 const SOUNDS: Record<SoundName, Spec> = {
   move: { seconds: 0.25, peak: 0.65, draw: (o) => stone(o, 0, 1) },
@@ -98,6 +104,25 @@ const SOUNDS: Record<SoundName, Spec> = {
       bar(o, 0, E5, 0.9, 0.45);
       bar(o, 0.15, C5, 0.9, 0.45);
       bar(o, 0.3, G4, 1, 1.1);
+    },
+  },
+  win: {
+    seconds: 1.8,
+    peak: 0.135,
+    draw: (o) => {
+      bar(o, 0, C5, 0.75, 0.4);
+      bar(o, 0.09, E5, 0.8, 0.4);
+      bar(o, 0.18, G5, 0.85, 0.45);
+      bar(o, 0.3, C6, 1, 1.3);
+    },
+  },
+  lose: {
+    seconds: 2.0,
+    peak: 0.25,
+    draw: (o) => {
+      bar(o, 0, G4, 0.9, 0.5);
+      bar(o, 0.22, Eb4, 0.9, 0.55);
+      bar(o, 0.44, C4, 1, 1.4);
     },
   },
   notify: {
