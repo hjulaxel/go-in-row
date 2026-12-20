@@ -33,7 +33,10 @@ checked, `disable` = none), `PORT` (8080), `NODE_ENV`,
 redirected to it), `TRUST_PROXY` (proxies in front of the server: default 1
 for Railway, 2 behind Cloudflare's proxy), `HOUSE_BOTS=false` to disable house bots, `BOT_WORKERS`
 (search worker threads, default 1), `BOT_PACE_SCALE` (multiplies bot
-thinking pauses, e.g. `0.1` for fast end-to-end tests).
+thinking pauses, e.g. `0.1` for fast end-to-end tests). Sign in with Google:
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; with Apple: `APPLE_CLIENT_ID`,
+`APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (docs/HOSTING.md); each
+button appears only when its provider is set up.
 
 ## Game rules (shared/src/engine.ts)
 
@@ -54,6 +57,20 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
 - Every visitor gets a user row and a session cookie on `GET /api/session`. Until
   they register they are a **guest** (`guest-1234`, shown as "Anonymous").
   Registering upgrades the guest in place (its games are kept).
+- **Sign in with Google or Apple** (`src/auth/oauth/`): OpenID Connect,
+  authorization code flow run by the server (state, nonce, PKCE for Google;
+  the ID token's signature, issuer, audience, expiry and nonce are checked
+  with node:crypto against the provider's published keys). Only the
+  provider's user id (`sub`) is kept, in `user_identities`; no e-mail, no
+  name. The first sign-in with a provider account asks for a username
+  (`/signup/finish`) and upgrades the guest in place, like a password
+  sign-up; later ones sign straight in. Signed-in players connect or
+  disconnect providers in Settings; the last way to sign in can't be
+  removed. Accounts made this way have no password (password sign-in and
+  password change don't apply to them). A flow in progress lives in
+  `oauth_flows`, tied to the browser by the `gir_oauth` cookie
+  (HttpOnly, SameSite=Lax, path `/api/auth/oauth`). Tests use a fake
+  provider (`src/testing/fakeOAuthProvider.ts`, `configureOAuth`).
 - Guests may play casual real-time/unlimited games (lobby, open challenge
   links, the computer). Rated games, correspondence, friends, direct challenges
   and notifications history require an account.
@@ -134,10 +151,10 @@ the remaining timers only touch memory, so Railway's app sleeping works.
 | `src/http/*` | foundation | Express app, static client, security headers, canonical host, same-origin checks (docs/HOSTING.md) |
 | `src/db/*` | foundation | `db.query/one/tx`, migrations (append-only) |
 | `src/lib/*` | foundation | `bus` (typed events), `route()`/`HttpError`/`UserError`, ids |
-| `src/auth/*` | foundation | sessions, password hashing, `/api/session`, `/api/auth/*` |
+| `src/auth/*` | foundation | sessions, password hashing, `/api/session`, `/api/auth/*`, sign in with Google/Apple (`auth/oauth/`) |
 | `src/users/repo.ts` | foundation | `UserRow`, `toPublicUser`, `toMe`, lookups |
 | `src/realtime/io.ts` | foundation | Socket.IO, cookie auth, presence, rooms, `emitToUser`, `safeHandler` |
-| `src/testing/harness.ts` | foundation | `startTestServer()`, `TestClient`, `nextEvent` |
+| `src/testing/harness.ts`, `fakeOAuthProvider.ts` | foundation | `startTestServer()`, `TestClient`, `nextEvent`; a fake OpenID provider |
 | `src/social/**`, `src/notifications/**` | accounts & social | profiles, search, leaderboard, `/api/me/*`, friends, notifications, friend presence |
 | `src/games/**` | games | game lifecycle, clocks, ratings, chat, game routes + socket handlers |
 | `src/lobby/**`, `src/challenges/**` | lobby & challenges | seeks, lobby snapshots, counts, challenges |
@@ -177,6 +194,13 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 | `POST /api/auth/register` | `RegisterRequest` → `SessionResponse` (409 name taken, also when two register it at once; 429 after 30 sign-ups per IP per hour) | foundation |
 | `POST /api/auth/login` | `LoginRequest` → `SessionResponse` | foundation |
 | `POST /api/auth/logout` | → `{ok}` (also closes the session's sockets) | foundation |
+| `GET /api/auth/providers` | → `AuthProvidersResponse` (the providers set up on this server) | foundation |
+| `POST /api/auth/oauth/:provider/start` | `OAuthStartRequest` → `OAuthStartResponse` (`{url}` of the provider's sign-in page; `link` needs an account; 409 already linked; 429 after 60 starts per IP per 10 min) | foundation |
+| `GET /api/auth/oauth/:provider/callback` | the provider's redirect → `303` to `next`, `/signup/finish?next=…`, or `/login?oauth=<OAuthOutcome>&provider=…` (`/settings?…` for `link`) | foundation |
+| `GET /api/auth/oauth/pending` | → `OAuthPendingResponse` (a first sign-in waiting for its username; 404 none) | foundation |
+| `POST /api/auth/oauth/complete` | `OAuthCompleteRequest` → `SessionResponse` (creates the account, upgrading the guest; 409 name taken or provider account already has one; 410 expired; counts as a sign-up for the IP limit) | foundation |
+| `GET /api/auth/identities` | → `SignInMethods` (account) | foundation |
+| `DELETE /api/auth/identities/:provider` | → `SignInMethods` (account; 409 when it is the last way to sign in) | foundation |
 | `PATCH /api/me/preferences` | `PreferencesPatch` → `SessionResponse` (guests too) | social |
 | `PATCH /api/me/profile` | `ProfilePatch` → `UserProfile` (account) | social |
 | `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account; signs out and disconnects every other session) | social |
@@ -277,7 +301,7 @@ client/src/
 | Home/lobby, watch, challenges, notifications UI | home & lobby UI | `pages/Home.tsx`, `pages/Watch.tsx`, `pages/Challenge.tsx`, `features/lobby/**`, `features/notifications/**` |
 | Game page | game UI | `pages/Game.tsx`, `features/game/**` |
 | Analysis board & learning pages | analysis & learn UI | `pages/Analysis.tsx`, `pages/learn/**`, `features/analysis/**`, `features/learn/**` |
-| Sign in/up, profile, friends, leaderboard, settings | accounts UI | `pages/{Login,Signup,Profile,Friends,Leaderboard,Settings}.tsx`, `features/account/**` |
+| Sign in/up (also with Google/Apple), profile, friends, leaderboard, settings | accounts UI | `pages/{Login,Signup,SignupFinish,Profile,Friends,Leaderboard,Settings}.tsx`, `features/account/**` |
 
 Bot-related UI (the play-with-the-computer dialog, bot rows in the lobby, bot
 profiles, the analysis board's engine) follows the bot contract that the bot

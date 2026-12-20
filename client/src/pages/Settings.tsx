@@ -3,9 +3,9 @@
  * Preferences save as soon as they change (guests too); a floating pill
  * reports "Saved" or the error.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { ConfirmMoves, Me, UserProfile } from '@gir/shared';
+import type { ConfirmMoves, Me, SignInMethods, UserProfile } from '@gir/shared';
 import { useToast } from '../components/ui/Toast';
 import { errorMessage } from '../lib/api';
 import { playSound } from '../lib/sound';
@@ -15,6 +15,8 @@ import { ChangePasswordForm } from '../features/account/ChangePasswordForm';
 import { GuestPrompt } from '../features/account/GuestPrompt';
 import { useApiResource, useDocumentTitle } from '../features/account/hooks';
 import { NotificationSettings } from '../features/account/NotificationSettings';
+import { oauthResultMessage, useOAuthResult } from '../features/account/oauth';
+import { SignInMethodsSettings } from '../features/account/SignInMethodsSettings';
 import { BoardPreview, SaveIndicator, SettingRow, Switch, ThemePicker } from '../features/account/SettingsControls';
 import { usePreferenceSaver } from '../features/account/usePreferenceSaver';
 import styles from '../features/account/Settings.module.css';
@@ -148,7 +150,18 @@ function AccountSettings({ me }: { me: Me }) {
   const toast = useToast();
   const navigate = useNavigate();
   const profile = useApiResource<UserProfile>(`/api/users/${encodeURIComponent(me.username)}`);
+  const methods = useApiResource<SignInMethods>('/api/auth/identities');
   const [signingOut, setSigningOut] = useState(false);
+
+  // Back from connecting Google or Apple (/settings?oauth=…).
+  const oauthResult = useOAuthResult();
+  const shownResult = useRef(false);
+  useEffect(() => {
+    if (!oauthResult || shownResult.current) return;
+    shownResult.current = true;
+    const { kind, text } = oauthResultMessage(oauthResult);
+    toast({ title: kind === 'success' ? 'Connected' : 'Not connected', body: text, kind });
+  }, [oauthResult, toast]);
 
   return (
     <div className={styles.account}>
@@ -174,9 +187,27 @@ function AccountSettings({ me }: { me: Me }) {
       </div>
 
       <div className={styles.subsection}>
-        <h3 className={styles.subTitle}>Change password</h3>
-        <ChangePasswordForm username={me.username} />
+        <h3 className={styles.subTitle}>Sign-in methods</h3>
+        {methods.data ? (
+          <SignInMethodsSettings methods={methods.data} onChange={(m) => methods.setData(m)} />
+        ) : methods.loading ? (
+          <div className="spinner" role="status" aria-label="Loading sign-in methods" />
+        ) : (
+          <div className="form-error">
+            Couldn’t load your sign-in methods: {errorMessage(methods.error)}{' '}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => void methods.reload()}>
+              Try again
+            </button>
+          </div>
+        )}
       </div>
+
+      {methods.data?.hasPassword && (
+        <div className={styles.subsection}>
+          <h3 className={styles.subTitle}>Change password</h3>
+          <ChangePasswordForm username={me.username} />
+        </div>
+      )}
 
       <div className={styles.subsection}>
         <button

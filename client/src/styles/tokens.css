@@ -39,6 +39,13 @@
   --bad-text: #e08080;
   --bot: #a37bd6;
 
+  /* Sign-in buttons: colors fixed by Google's and Apple's brand guidelines */
+  --google-bg: #131314;
+  --google-border: #8e918f;
+  --google-text: #e3e3e3;
+  --apple-bg: #ffffff;
+  --apple-text: #000000;
+
   /* Board themes are applied by the Board component via [data-theme] */
   --stone-black: #1c1c1c;
   --stone-white: #f2f0e8;

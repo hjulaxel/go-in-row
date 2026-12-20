@@ -11,7 +11,7 @@
 import { Router } from 'express';
 import type { SessionResponse, UserProfile } from '@gir/shared';
 import { verifyPassword, hashPassword } from '../auth/password';
-import { validateNewPassword } from '../auth/routes';
+import { validateNewPassword } from '../auth/validation';
 import { requireAccount, requireUser } from '../auth/session';
 import { db } from '../db';
 import { badRequest, HttpError, route, str } from '../lib/http';
@@ -67,6 +67,7 @@ export function meRouter(): Router {
       const currentPassword = str(req.body, 'currentPassword', { max: 300 });
       const newPassword = str(req.body, 'newPassword', { max: 300 });
       if (passwordFailures.isLimited(user.id)) throw new HttpError(429, 'Too many attempts. Try again in a few minutes.');
+      if (!user.password_hash) throw badRequest('Your account has no password: you sign in with Google or Apple.');
       if (!(await verifyPassword(currentPassword, user.password_hash))) {
         passwordFailures.hit(user.id);
         throw badRequest('Your current password is not correct.');

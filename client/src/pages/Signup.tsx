@@ -3,20 +3,21 @@
  * games played as a guest stay with the new account. Validates as you type
  * (after a field was first left) and checks whether the username is free.
  */
-import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FocusEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { PASSWORD_MIN_LENGTH, type PublicUser } from '@gir/shared';
+import { PASSWORD_MIN_LENGTH } from '@gir/shared';
 import { useToast } from '../components/ui/Toast';
-import { api, ApiError, errorMessage } from '../lib/api';
+import { ApiError, errorMessage } from '../lib/api';
 import { useSession } from '../state/session';
-import { useDebouncedValue, useDocumentTitle } from '../features/account/hooks';
+import { useDocumentTitle } from '../features/account/hooks';
+import { OAuthButtons } from '../features/account/OAuthButtons';
 import { PasswordInput } from '../features/account/PasswordInput';
 import { SignedInNotice } from '../features/account/SignedInNotice';
+import { FieldMessage, useUsernameAvailability } from '../features/account/UsernameField';
 import { confirmPasswordError, newPasswordError, safeNextPath, usernameError, USERNAME_MAX_LENGTH } from '../features/account/validation';
 import styles from '../features/account/Auth.module.css';
 
 type Field = 'username' | 'password' | 'confirm';
-type Availability = 'unknown' | 'checking' | 'available' | 'taken';
 
 export default function Signup() {
   useDocumentTitle('Sign up');
@@ -110,6 +111,7 @@ export default function Signup() {
       <div className={`box ${styles.signup}`}>
         <div className={styles.signupForm}>
           <h1 className={styles.title}>Create an account</h1>
+          <OAuthButtons next={next} dividerLabel="or choose a username and password" />
           <form onSubmit={onSubmit} noValidate>
             {error && (
               <div className="alert alert-error" role="alert">
@@ -229,49 +231,4 @@ function Perk(props: { stone: 'black' | 'white'; title: string; children: string
       </div>
     </li>
   );
-}
-
-/**
- * The line under a field: an error, a success note or help text. Always
- * rendered (fixed height) so messages never shift the form under the pointer.
- */
-function FieldMessage(props: { id: string; error?: string | null; ok?: string | null; children?: ReactNode }) {
-  const { id, error, ok, children } = props;
-  const cls = error ? styles.msgError : ok ? styles.msgOk : styles.msgHelp;
-  return (
-    <div id={id} className={`${styles.fieldMsg} ${cls}`} aria-live="polite">
-      {error ?? ok ?? children}
-    </div>
-  );
-}
-
-/**
- * Is `name` free? Asks the player search (exact matches come first) after
- * the user paused typing. '' = nothing to check. Errors leave it 'unknown';
- * the server checks again on submit anyway.
- */
-function useUsernameAvailability(name: string): Availability {
-  const debounced = useDebouncedValue(name, 400);
-  const [result, setResult] = useState<{ name: string; availability: Availability }>({ name: '', availability: 'unknown' });
-
-  useEffect(() => {
-    if (!debounced) return;
-    let cancelled = false;
-    setResult({ name: debounced, availability: 'checking' });
-    api
-      .get<PublicUser[]>(`/api/users?search=${encodeURIComponent(debounced)}`)
-      .then((users) => {
-        if (cancelled) return;
-        const taken = users.some((u) => u.username.toLowerCase() === debounced.toLowerCase());
-        setResult({ name: debounced, availability: taken ? 'taken' : 'available' });
-      })
-      .catch(() => !cancelled && setResult({ name: debounced, availability: 'unknown' }));
-    return () => {
-      cancelled = true;
-    };
-  }, [debounced]);
-
-  if (!name) return 'unknown';
-  if (name.toLowerCase() !== result.name.toLowerCase()) return 'unknown';
-  return name === debounced || result.availability !== 'checking' ? result.availability : 'unknown';
 }

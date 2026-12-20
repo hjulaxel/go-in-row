@@ -1,11 +1,18 @@
 /**
  * Session state: the current user (guest or registered) and preferences.
  *
- *   const { me, login, logout, register, updatePreferences } = useSession();
+ *   const { me, login, logout, register, completeOAuthSignup, updatePreferences } = useSession();
  *   const prefs = usePreferences();
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_PREFERENCES, type Me, type Preferences, type PreferencesPatch, type SessionResponse } from '@gir/shared';
+import {
+  DEFAULT_PREFERENCES,
+  type Me,
+  type OAuthCompleteRequest,
+  type Preferences,
+  type PreferencesPatch,
+  type SessionResponse,
+} from '@gir/shared';
 import { api } from '../lib/api';
 import { reconnectSocket, socket } from '../lib/socket';
 import { setSoundEnabled } from '../lib/sound';
@@ -17,6 +24,8 @@ interface SessionContextValue {
   refresh(): Promise<void>;
   login(username: string, password: string): Promise<void>;
   register(username: string, password: string): Promise<void>;
+  /** After a first Google/Apple sign-in: create the account with this username. */
+  completeOAuthSignup(username: string): Promise<void>;
   logout(): Promise<void>;
   updatePreferences(patch: PreferencesPatch): Promise<void>;
 }
@@ -109,6 +118,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         switchIdentity(async () => (await api.post<SessionResponse>('/api/auth/login', { username, password })).user),
       register: (username, password) =>
         switchIdentity(async () => (await api.post<SessionResponse>('/api/auth/register', { username, password })).user),
+      completeOAuthSignup: (username) =>
+        switchIdentity(async () => {
+          const body: OAuthCompleteRequest = { username };
+          return (await api.post<SessionResponse>('/api/auth/oauth/complete', body)).user;
+        }),
       logout: () =>
         switchIdentity(async () => {
           await api.post('/api/auth/logout');

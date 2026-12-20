@@ -45,6 +45,26 @@
   color: var(--text-muted);
 }
 
+/* Without the rule above it (after the "or" buttons) */
+.footerPlain {
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* "Signed in with Google" above the title of /signup/finish */
+.providerBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 5px 12px 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13px;
+}
+
 /* Fixed-height message line under each sign-up field (help, error or ok) */
 .fieldMsg {
   margin-top: 5px;

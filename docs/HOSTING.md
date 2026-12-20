@@ -170,6 +170,77 @@ the app limits abuse itself. If you turn it on:
   app connects over the private network. Keep it that way; don't add a
   public database URL.
 
+## 7. Sign in with Google and Apple
+
+The Sign in page and the Sign up page show "Continue with Google" and
+"Continue with Apple" once a provider's variables are set on the service
+(each one separately). Players who sign in this way for the first time
+choose a username, and the games they played as a guest come with them.
+Players who already have an account connect Google or Apple under
+**Settings → Account → Sign-in methods**. The site keeps only the
+provider's user id: no e-mail address, no name.
+
+The address the provider sends people back to is
+`PUBLIC_URL` + `/api/auth/oauth/google/callback` (or `/apple/callback`).
+It must match what you register below exactly, so finish step 3 (set
+`PUBLIC_URL=https://goinrow.com`) first, or register the address that
+`PUBLIC_URL` holds today as well.
+
+### Google
+
+1. https://console.cloud.google.com → create a project (e.g. "Go in Row").
+2. **Google Auth Platform** (APIs & Services → OAuth consent screen):
+   - Branding: app name "Go in Row", your support e-mail, home page
+     `https://goinrow.com`, authorized domain `goinrow.com`.
+   - Audience: **External**, then **Publish app** (in production). The site
+     asks only for the `openid` scope, which needs no review by Google.
+3. **Clients → Create client** → type **Web application**:
+   - Authorized redirect URIs: `https://goinrow.com/api/auth/oauth/google/callback`
+     (and, for local development, `http://localhost:5173/api/auth/oauth/google/callback`).
+   - No JavaScript origins are needed: the server does the sign-in.
+4. Copy the client ID and the client secret (Google may show the secret
+   only once). On Railway → `go-i-rad` service → Variables, set
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+### Apple
+
+Needs a paid Apple Developer Program membership (developer.apple.com →
+Account), with the Account Holder or Admin role.
+
+1. **Certificates, Identifiers & Profiles → Identifiers → +** → **App IDs**:
+   register one (e.g. `com.goinrow.app`) with **Sign in with Apple**
+   checked. Apple wants every website tied to such a "primary App ID",
+   even without an iPhone app.
+2. **Identifiers → +** → **Services IDs**: description "Go in Row" (people
+   see it when they sign in), identifier e.g. `com.goinrow.web`; this is
+   `APPLE_CLIENT_ID`. Open it, check **Sign in with Apple** →
+   **Configure**: primary App ID from step 1; Domains `goinrow.com`;
+   Return URLs `https://goinrow.com/api/auth/oauth/apple/callback`.
+   Done → Continue → Save. (No verification file is needed. Apple accepts
+   only real HTTPS addresses, so try Apple on the live site, not locally.)
+3. **Keys → +**: a name, check **Sign in with Apple**, Configure → the
+   primary App ID → Continue → Register → **Download** the `.p8` file. It
+   can be downloaded only once: keep it safe. Note the **Key ID** shown
+   with the key, and your **Team ID** (top right of the page, or
+   Membership details).
+4. On Railway, set `APPLE_CLIENT_ID` (the Services ID), `APPLE_TEAM_ID`,
+   `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY` with the whole `.p8` text,
+   `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines
+   included (real line breaks or `\n` both work). If the key can't be read,
+   the server logs it and leaves the Apple button off.
+
+### Check
+
+After the redeploy: https://goinrow.com/api/auth/providers lists the
+providers that are on. Sign in with each from a private window: the first
+time asks for a username, the second time goes straight in. A failed
+sign-in lands on the Sign in page with a message, and the server log
+gives the reason (`[auth] sign-in with google failed: …`).
+
+Treat the Google client secret and the Apple key like passwords: they let
+whoever holds them pose as this site to Google and Apple. Revoke and
+replace them in the consoles if they leak.
+
 ## What the server does
 
 `server/src/http/security.ts`, wired up in `http/app.ts` and `realtime/io.ts`:
@@ -183,6 +254,7 @@ the app limits abuse itself. If you turn it on:
 | Cross-site writes | In production, `/api` POST/PATCH/PUT/DELETE whose `Origin` is another site (or `Sec-Fetch-Site: cross-site`) get `403`. This adds to the `SameSite=Lax` session cookie. |
 | Socket hijacking | In production, Socket.IO refuses handshakes from another site's pages; client messages are capped at 64 KB. |
 | Proxies | `TRUST_PROXY` (default `1`: Railway's edge) decides whose `X-Forwarded-*` headers count, for client addresses and HTTPS detection. |
+| Google / Apple sign-in | `server/src/auth/oauth/`: the server runs the authorization code flow itself. A random `state` tied to the browser by an HttpOnly cookie (stops sign-in CSRF), single-use flows that expire in 10 minutes, PKCE (Google), a `nonce`, and the ID token checked (RS256 signature against the provider's published keys, issuer, audience, expiry). Return paths are checked to stay on this site. |
 
 Already in place before: session tokens stored only as SHA-256 hashes,
 `HttpOnly; Secure; SameSite=Lax` cookies, salted password hashing, per-address

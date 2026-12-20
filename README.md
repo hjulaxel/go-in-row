@@ -94,9 +94,13 @@ same games.
    `TRUST_PROXY` (proxies in front of the server, default 1; 2 behind
    Cloudflare's proxy), `HOUSE_BOTS=false` to switch off lobby bots,
    `BOT_WORKERS` (engine threads, default 1).
+4. Optional: sign in with Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`)
+   and with Apple (`APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`,
+   `APPLE_PRIVATE_KEY`). Each button appears once its variables are set.
 
-For a custom domain, security headers and the recommended Railway
-settings (backups, region), see [docs/HOSTING.md](docs/HOSTING.md).
+For a custom domain, security headers, setting up Google and Apple
+sign-in and the recommended Railway settings (backups, region), see
+[docs/HOSTING.md](docs/HOSTING.md).
 
 Migrations run automatically at startup. Without `DATABASE_URL` the server
 still starts, using an embedded database on the container disk, which is lost

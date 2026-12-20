@@ -76,6 +76,57 @@ export interface LoginRequest {
 export const USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/;
 export const PASSWORD_MIN_LENGTH = 6;
 
+/* Sign in with Google / Apple (OpenID Connect, see docs/HOSTING.md) */
+
+export type OAuthProvider = 'google' | 'apple';
+export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['google', 'apple'];
+
+/** GET /api/auth/providers: the providers this server is set up for. */
+export interface AuthProvidersResponse {
+  providers: OAuthProvider[];
+}
+
+/**
+ * POST /api/auth/oauth/:provider/start → OAuthStartResponse. The browser then
+ * goes to `url` (the provider's sign-in page), which sends it back to the
+ * server's callback; the callback redirects to the page it lands on:
+ *  - `login`: signed in → `next`; first time with this provider →
+ *    `/signup/finish?next=…` to choose a username; failure → `/login?oauth=<OAuthOutcome>`.
+ *  - `link` (account only): `/settings?oauth=<OAuthOutcome>&provider=<provider>`.
+ */
+export interface OAuthStartRequest {
+  intent: 'login' | 'link';
+  /** In-app path to return to after signing in. */
+  next?: string;
+}
+export interface OAuthStartResponse {
+  url: string;
+}
+
+/** The `?oauth=` value the callback puts on the page it redirects to. */
+export type OAuthOutcome =
+  | 'connected' // link: the provider account is now a way to sign in
+  | 'cancelled' // the person cancelled at the provider
+  | 'expired' // too slow, started in another tab, or the session changed
+  | 'failed' // the provider's answer could not be checked
+  | 'in-use'; // link: that provider account already signs in to another account
+
+/** GET /api/auth/oauth/pending: a first sign-in waiting for its username (404 when none). */
+export interface OAuthPendingResponse {
+  provider: OAuthProvider;
+}
+
+/** POST /api/auth/oauth/complete → SessionResponse. Creates the account (upgrading the guest in place). */
+export interface OAuthCompleteRequest {
+  username: string;
+}
+
+/** GET /api/auth/identities, DELETE /api/auth/identities/:provider (account only). */
+export interface SignInMethods {
+  hasPassword: boolean;
+  identities: { provider: OAuthProvider; linkedAt: string }[];
+}
+
 /* ------------------------------------------------------------------ */
 /* Profiles, leaderboard                                               */
 /* ------------------------------------------------------------------ */

@@ -1,11 +1,14 @@
 /**
  * Sign in (/login). Returns to `?next=` (a safe in-app path) or the lobby.
+ * Also where a failed or cancelled Google/Apple sign-in lands (`?oauth=`).
  */
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, errorMessage } from '../lib/api';
 import { useSession } from '../state/session';
 import { useDocumentTitle } from '../features/account/hooks';
+import { OAuthButtons } from '../features/account/OAuthButtons';
+import { oauthResultMessage, useAuthProviders, useOAuthResult } from '../features/account/oauth';
 import { PasswordInput } from '../features/account/PasswordInput';
 import { SignedInNotice } from '../features/account/SignedInNotice';
 import { safeNextPath } from '../features/account/validation';
@@ -27,6 +30,8 @@ export default function Login() {
   const passwordRef = useRef<HTMLInputElement>(null);
   /** Set while our own sign-in completes, so we navigate on instead of flashing "already signed in". */
   const signingIn = useRef(false);
+  const oauthResult = useOAuthResult();
+  const providers = useAuthProviders();
 
   if (me && !me.isGuest && !signingIn.current) {
     return <SignedInNotice me={me} next={next} switchLabel="Sign in as someone else" />;
@@ -52,8 +57,10 @@ export default function Login() {
       navigate(next, { replace: true });
     } catch (err) {
       signingIn.current = false;
-      setError(errorMessage(err));
-      if (err instanceof ApiError && err.status === 401) {
+      const wrong = err instanceof ApiError && err.status === 401;
+      // Accounts made with Google or Apple have no password.
+      setError(wrong && providers?.length ? `${errorMessage(err)} If you signed up with Google or Apple, use that button instead.` : errorMessage(err));
+      if (wrong) {
         setPassword('');
         passwordRef.current?.focus();
       }
@@ -67,6 +74,8 @@ export default function Login() {
     <div className={styles.page}>
       <div className={`box ${styles.box}`}>
         <h1 className={styles.title}>Sign in</h1>
+        {oauthResult && !error && <OAuthResultAlert message={oauthResultMessage(oauthResult)} />}
+        <OAuthButtons next={next} dividerLabel="or use your username" />
         <form onSubmit={onSubmit} noValidate>
           {error && (
             <div className="alert alert-error" role="alert">
@@ -137,6 +146,14 @@ export default function Login() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function OAuthResultAlert({ message }: { message: ReturnType<typeof oauthResultMessage> }) {
+  return (
+    <div className={`alert alert-${message.kind}`} role={message.kind === 'error' ? 'alert' : 'status'}>
+      {message.text}
     </div>
   );
 }

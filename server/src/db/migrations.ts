@@ -148,4 +148,37 @@ CREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);
     id: '002_seek_allow_bots',
     sql: `ALTER TABLE correspondence_seeks ADD COLUMN allow_bots BOOLEAN NOT NULL DEFAULT FALSE;`,
   },
+  {
+    // Sign in with Google / Apple (auth/oauth). Only the provider's stable
+    // user id is kept: no e-mail address, no name.
+    id: '003_oauth',
+    sql: `
+CREATE TABLE user_identities (
+  provider      TEXT NOT NULL,              -- google | apple
+  subject       TEXT NOT NULL,              -- the provider's user id ("sub" in its ID token)
+  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (provider, subject)
+);
+CREATE UNIQUE INDEX user_identities_user_idx ON user_identities (user_id, provider);
+
+-- A sign-in in progress, tied to one browser by the gir_oauth cookie.
+CREATE TABLE oauth_flows (
+  id            TEXT PRIMARY KEY,           -- sha256(cookie token), hex
+  provider      TEXT NOT NULL,
+  intent        TEXT NOT NULL,              -- login | link | signup (answered; username still to choose)
+  user_id       TEXT REFERENCES users(id) ON DELETE CASCADE,   -- link: the account that asked
+  state         TEXT NOT NULL DEFAULT '',
+  nonce         TEXT NOT NULL DEFAULT '',
+  verifier      TEXT NOT NULL DEFAULT '',   -- PKCE code verifier
+  redirect_uri  TEXT NOT NULL DEFAULT '',
+  next_path     TEXT NOT NULL DEFAULT '/',
+  subject       TEXT,                       -- signup: the provider's verified user id
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at    TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX oauth_flows_expires_idx ON oauth_flows (expires_at);
+`,
+  },
 ];
