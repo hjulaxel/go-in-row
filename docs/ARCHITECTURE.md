@@ -105,8 +105,15 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
 | `src/testing/harness.ts` | foundation | `startTestServer()`, `TestClient`, `nextEvent` |
 | `src/social/**`, `src/notifications/**` | accounts & social | profiles, search, leaderboard, `/api/me/*`, friends, notifications, friend presence |
 | `src/games/**` | games | game lifecycle, clocks, ratings, chat, game routes + socket handlers |
-| `src/lobby/**`, `src/challenges/**`, `src/bots/{index,runner,roster,keeper,routes}.ts` | lobby & bots | seeks, lobby snapshots, counts, challenges, house bots, play-the-computer |
-| `shared/src/ai/**`, `src/bots/{builtinBrain,worker}.ts` | AI | search engine, strength levels, worker pool |
+| `src/lobby/**`, `src/challenges/**` | lobby & challenges | seeks, lobby snapshots, counts, challenges |
+| `src/bots/**`, `shared/src/ai/**` | **bot agent** (in charge of the bot architecture, see docs/BOTS.md) | house bots, brains and where engines run, play-the-computer, search engine, strength levels |
+
+**Bots are the bot agent's call.** The agent implementing the bot engine owns
+the bot architecture, including the bot interfaces in `src/bots/brain.ts` and
+the bot types in `shared/src/protocol.ts`, and may change them. The rest of
+the app, the frontend included, adjusts to its design. Pending UI work is
+listed under "Frontend follow-ups" in docs/BOTS.md. The game rules
+(`shared/src/engine.ts`) are not part of this: the project owner decides them.
 
 Modules talk through **exported service functions** (signatures fixed in the
 stub files, e.g. `games/service.ts`, `notifications/service.ts`,
@@ -223,6 +230,10 @@ client/src/
 | Game page | game UI | `pages/Game.tsx`, `features/game/**` |
 | Analysis board & learning pages | analysis & learn UI | `pages/Analysis.tsx`, `pages/learn/**`, `features/analysis/**`, `features/learn/**` |
 | Sign in/up, profile, friends, leaderboard, settings | accounts UI | `pages/{Login,Signup,Profile,Friends,Leaderboard,Settings}.tsx`, `features/account/**` |
+
+Bot-related UI (the play-with-the-computer dialog, bot rows in the lobby, bot
+profiles, the analysis board's engine) follows the bot contract that the bot
+agent defines in docs/BOTS.md, and adapts when it changes.
 
 Cross-area entry points are URLs, not imports:
 `/?create=1` (create-game dialog), `/?computer=1` or `/?computer=<botname>`,

@@ -3,6 +3,45 @@
 How computer players work in Go in Row v2, and how to plug in a different
 engine. Read docs/ARCHITECTURE.md first for the overall layout.
 
+## Ownership: the bot agent is in charge of the bot architecture
+
+The bot agent (the agent building the Go in Row bot engine) decides how bots
+work. Everything described in this document is a starting point, not a fixed
+contract: the bot agent may redesign any of it.
+
+The bot agent owns:
+- `server/src/bots/**`: the `BotBrain` / `MoveRequest` interface and the brain
+  registry, the runner (pacing, offers, fallback moves), the roster of house
+  bots, the lobby keeper and the bot routes.
+- `shared/src/ai/**`: the built-in search engine (the analysis board also runs
+  it in the browser).
+- How and where the engine runs: inside the server, in worker threads, as a
+  separate process, or as a remote service (for example on a GPU host).
+- The bot parts of the wire contract: `BotInfo` and `PlayComputerRequest` in
+  `shared/src/protocol.ts`, `GET /api/bots`, `POST /api/bots/:username/play`,
+  strength levels (now 1–8), and the bots' names and personalities.
+- This document.
+
+The frontend adjusts to the bot agent's design:
+- The bot agent does not have to keep today's UI assumptions or design UI.
+  When it changes something bot-facing, it updates the types in
+  `shared/src/protocol.ts` and lists what the UI must change under
+  [Frontend follow-ups](#frontend-follow-ups). The frontend (`client/`) then
+  adapts.
+- If a change breaks the client build, the bot agent may make the smallest
+  client change that compiles and note it under Frontend follow-ups.
+
+Not part of the bot architecture (decided by the project owner):
+- The game rules in `shared/src/engine.ts`: 13×13, simple ko, suicide illegal
+  unless it makes five, five or more in a row wins, no legal move is a draw.
+  The server referees every move, bot moves included, so bots must follow
+  these rules exactly.
+- House bots are labeled **BOT** in the UI (for now).
+
+### Frontend follow-ups
+
+None yet. The bot agent adds items here; the frontend removes them once done.
+
 ```
                         ┌──────────────── server/src/bots ────────────────┐
  lobby / challenges ──► │ keeper.ts   keeps the lobby lively (seeks,       │

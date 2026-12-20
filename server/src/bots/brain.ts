@@ -8,6 +8,9 @@
  * external process), implement BotBrain and call registerBrain() at startup;
  * then point a house bot's `brain` at its id (bots/roster.ts). See
  * docs/BOTS.md.
+ *
+ * Owned by the bot agent, which is in charge of the bot architecture: it may
+ * change this interface, and the rest of the app (frontend included) adapts.
  */
 import type { Color, Position, TimeControl } from '@gir/shared';
 

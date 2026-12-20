@@ -24,7 +24,8 @@ lessons — with a Lichess-style look.
 - **Friends & challenges** — add friends, see who's online, challenge them
   directly or share an open challenge link.
 - **Play the computer** — eight bots from beginner to strong; the engine is
-  pluggable (see [docs/BOTS.md](docs/BOTS.md)).
+  pluggable (see [docs/BOTS.md](docs/BOTS.md)). The bot agent is in charge of
+  the bot architecture; the rest of the app, frontend included, adjusts to it.
 - **In-game** — move list with history browsing, draw offers, takebacks,
   abort, resign, rematch, claim victory if the opponent leaves, chat, move
   confirmation for correspondence, keyboard move entry, game record export.
