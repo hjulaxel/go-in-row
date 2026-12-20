@@ -457,7 +457,7 @@
 .menuItem:hover:not(:disabled),
 .menuItem:focus-visible {
   background: var(--accent);
-  color: var(--text-bright);
+  color: var(--on-accent);
   outline: none;
 }
 .menuItem:disabled {

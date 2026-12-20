@@ -32,10 +32,10 @@
 }
 .active {
   background: var(--accent);
-  color: var(--text-bright);
+  color: var(--on-accent);
 }
 .active .optionRating {
-  color: var(--text-bright);
+  color: var(--on-accent);
 }
 .optionName {
   flex: 0 1 auto;

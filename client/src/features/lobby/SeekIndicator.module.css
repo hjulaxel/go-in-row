@@ -5,7 +5,7 @@
   height: 28px;
   font-size: 12.5px;
   background: var(--surface-2);
-  border: 1px solid rgba(98, 153, 36, 0.55);
+  border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
   border-radius: 14px;
   animation: pillIn 0.2s ease-out;
 }
@@ -25,7 +25,7 @@
   white-space: nowrap;
 }
 .link:hover {
-  color: #fff;
+  color: var(--text-bright);
 }
 .pulse {
   width: 8px;

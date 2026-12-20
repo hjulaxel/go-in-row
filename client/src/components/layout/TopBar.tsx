@@ -4,6 +4,7 @@ import { SeekIndicator } from '../../features/lobby/SeekIndicator';
 import { NotificationBell } from '../../features/notifications/NotificationBell';
 import { useSession } from '../../state/session';
 import { Avatar } from '../ui/Avatar';
+import { ThemeToggle } from './ThemeToggle';
 import styles from './TopBar.module.css';
 
 const NAV = [
@@ -43,6 +44,7 @@ export function TopBar() {
         </nav>
         <div className={styles.right}>
           <SeekIndicator />
+          <ThemeToggle />
           <NotificationBell />
           <UserMenu />
         </div>

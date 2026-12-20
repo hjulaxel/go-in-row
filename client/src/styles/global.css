@@ -23,7 +23,7 @@ body {
   font-size: 14px;
   line-height: 1.5;
   color: var(--text);
-  background: var(--bg) linear-gradient(to bottom, #2e2a24, var(--bg) 116px) no-repeat;
+  background: var(--page-glow) no-repeat, var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -33,11 +33,16 @@ h3,
 h4 {
   color: var(--text-bright);
   line-height: 1.25;
-  font-weight: 500;
+  font-weight: var(--heading-weight);
   margin: 0 0 0.6em;
 }
-h1 { font-size: 1.75rem; font-weight: 400; }
-h2 { font-size: 1.35rem; font-weight: 400; }
+h1,
+h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.35rem; }
 h3 { font-size: 1.08rem; }
 h4 { font-size: 0.95rem; }
 p { margin: 0 0 1em; }
@@ -51,7 +56,7 @@ a:hover {
 }
 
 ::selection {
-  background: rgba(54, 146, 231, 0.35);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 :focus-visible {
@@ -88,7 +93,7 @@ kbd {
   padding: 20px 16px 60px;
 }
 
-/** Lichess-style content box: a surface with optional header row. */
+/** Content box: a surface with optional header row. */
 .box {
   background: var(--surface);
   border-radius: var(--radius);
@@ -156,8 +161,8 @@ kbd {
   transition: background-color 0.12s, color 0.12s, border-color 0.12s, filter 0.12s;
 }
 .btn:hover:not(:disabled) {
-  background: #4a4744;
-  color: #fff;
+  background: var(--surface-4);
+  color: var(--text-bright);
 }
 .btn:disabled {
   opacity: 0.5;
@@ -165,20 +170,24 @@ kbd {
 }
 .btn-primary {
   background: var(--primary);
-  color: #fff;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 13px;
+  color: var(--on-primary);
+  font-weight: 600;
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+}
+.btn-primary:hover:not(:disabled) {
+  color: var(--on-primary);
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
 }
 .btn-accent {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .btn-accent:hover:not(:disabled) {
   background: var(--accent-hover);
+  color: var(--on-accent);
 }
 .btn-ghost {
   background: transparent;
@@ -195,9 +204,9 @@ kbd {
   border-color: var(--border);
 }
 .btn-danger:hover:not(:disabled) {
-  background: rgba(204, 51, 51, 0.18);
-  border-color: rgba(204, 51, 51, 0.5);
-  color: #f0a0a0;
+  background: color-mix(in srgb, var(--bad) 18%, transparent);
+  border-color: color-mix(in srgb, var(--bad) 50%, transparent);
+  color: var(--bad-text);
 }
 .btn-sm {
   min-height: 28px;
@@ -255,7 +264,7 @@ textarea.form-control {
 select.form-control {
   appearance: none;
   padding-right: 32px;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%238a8884' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%23888580' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 11px center;
 }
@@ -295,7 +304,7 @@ select.form-control {
 }
 .segmented > button[aria-pressed='true'] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /** Toggle switch: <label class="switch"><input type="checkbox"/><span/></label> */
@@ -326,7 +335,8 @@ select.form-control {
   height: 15px;
   left: 3px;
   top: 3px;
-  background: #ddd;
+  background: var(--knob);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   border-radius: 50%;
   transition: transform 0.15s;
 }
@@ -351,19 +361,19 @@ select.form-control {
   margin-bottom: 14px;
 }
 .alert-error {
-  background: rgba(204, 51, 51, 0.12);
-  border-color: rgba(204, 51, 51, 0.4);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+  border-color: color-mix(in srgb, var(--bad) 40%, transparent);
   color: var(--bad-text);
 }
 .alert-success {
-  background: rgba(98, 153, 36, 0.12);
-  border-color: rgba(98, 153, 36, 0.4);
+  background: color-mix(in srgb, var(--good) 12%, transparent);
+  border-color: color-mix(in srgb, var(--good) 40%, transparent);
   color: var(--good-text);
 }
 .alert-info {
   background: var(--accent-soft);
-  border-color: rgba(54, 146, 231, 0.4);
-  color: #9cc8f2;
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent-text);
 }
 
 /* ---------------- tables (lobby, games, leaderboard) ---------------- */
@@ -400,7 +410,7 @@ select.form-control {
   outline: none;
 }
 .table-striped tbody tr:nth-child(even) {
-  background: rgba(255, 255, 255, 0.015);
+  background: color-mix(in srgb, var(--text-bright) 2%, transparent);
 }
 
 /* ---------------- tabs ---------------- */
@@ -456,17 +466,17 @@ select.form-control {
 }
 .badge-bot {
   color: var(--bot);
-  border: 1px solid rgba(163, 123, 214, 0.5);
+  border: 1px solid color-mix(in srgb, var(--bot) 50%, transparent);
 }
 .badge-founder {
   color: var(--founder);
-  border: 1px solid rgba(226, 185, 71, 0.55);
-  background: rgba(226, 185, 71, 0.1);
+  border: 1px solid color-mix(in srgb, var(--founder) 55%, transparent);
+  background: color-mix(in srgb, var(--founder) 10%, transparent);
   cursor: default;
 }
 .badge-rated {
   color: var(--good-text);
-  border: 1px solid rgba(98, 153, 36, 0.45);
+  border: 1px solid color-mix(in srgb, var(--good) 45%, transparent);
 }
 .badge-casual {
   color: var(--text-muted);
@@ -484,7 +494,7 @@ select.form-control {
 }
 .dot-online {
   background: var(--good);
-  box-shadow: 0 0 0 2px rgba(98, 153, 36, 0.2);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--good) 20%, transparent);
 }
 
 /** Stone icon for color indicators: <span class="stone-icon black"/> */
@@ -498,7 +508,7 @@ select.form-control {
 }
 .stone-icon.black {
   background: radial-gradient(circle at 35% 30%, #6a6a6a, #222 50%, #0a0a0a);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid color-mix(in srgb, var(--text-bright) 25%, transparent);
 }
 .stone-icon.white {
   background: radial-gradient(circle at 35% 30%, #fff, #e8e5da 55%, #bdb8a6);
@@ -506,7 +516,7 @@ select.form-control {
 }
 .stone-icon.random {
   background: linear-gradient(90deg, #1c1c1c 50%, #f2f0e8 50%);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid color-mix(in srgb, var(--text-bright) 30%, transparent);
 }
 
 /* With the Paper board, Black plays crosses and White circles: the icons follow. */

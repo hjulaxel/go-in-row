@@ -16,15 +16,16 @@
   display: flex;
   align-items: center;
   gap: 9px;
+  font-family: var(--font-display);
   font-size: 21px;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-weight: var(--wordmark-weight);
+  letter-spacing: -0.02em;
   color: var(--text-bright);
   white-space: nowrap;
   flex-shrink: 0;
 }
 .wordmark:hover {
-  color: #fff;
+  color: var(--text-bright);
 }
 .logoStones {
   position: relative;
@@ -47,6 +48,7 @@
 .w {
   left: 10px;
   background: radial-gradient(circle at 35% 30%, #fff, #e9e6dc 55%, #b9b3a1);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
 }
 .nav {
   display: flex;
@@ -60,9 +62,10 @@
   height: 100%;
   padding: 0 12px;
   color: var(--text-muted);
-  text-transform: uppercase;
-  font-size: 13px;
-  letter-spacing: 0.06em;
+  text-transform: var(--label-transform);
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: var(--label-tracking);
   border-bottom: 2px solid transparent;
 }
 .nav a:hover {
@@ -85,6 +88,24 @@
 }
 .right > .user {
   flex-shrink: 1;
+}
+.iconBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.12s, background-color 0.12s;
+}
+.iconBtn:hover {
+  color: var(--text-bright);
+  background: var(--surface-2);
 }
 .auth {
   display: flex;
@@ -117,7 +138,7 @@
   cursor: pointer;
 }
 .userBtn:hover {
-  color: #fff;
+  color: var(--text-bright);
 }
 .userName {
   min-width: 0;
@@ -158,7 +179,7 @@
 .dropdown a:hover,
 .dropdown button:hover {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .burger {
   display: none;

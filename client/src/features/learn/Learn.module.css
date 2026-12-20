@@ -340,7 +340,7 @@
 }
 .lessonNumDone {
   background: var(--primary);
-  color: var(--text-bright);
+  color: var(--on-primary);
 }
 .lessonText {
   flex: 1;
