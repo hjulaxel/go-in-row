@@ -4,7 +4,7 @@
  * floating "Saved" indicator.
  */
 import type { ReactNode } from 'react';
-import type { BoardTheme, Preferences } from '@gir/shared';
+import { BOARD_THEMES, type BoardTheme, type Preferences } from '@gir/shared';
 import { Board } from '../../components/board/Board';
 import { previewPosition, PREVIEW_SIZE, SWATCH_BOARD, SWATCH_SIZE } from './previewPosition';
 import type { SaveStatus } from './usePreferenceSaver';
@@ -57,12 +57,15 @@ export function Switch(props: { id: string; checked: boolean; onChange: (on: boo
   );
 }
 
-const THEMES: { value: BoardTheme; label: string }[] = [
-  { value: 'wood', label: 'Wood' },
-  { value: 'kaya', label: 'Kaya' },
-  { value: 'slate', label: 'Slate' },
-  { value: 'green', label: 'Green' },
-];
+const THEME_LABELS: Record<BoardTheme, string> = {
+  wood: 'Wood',
+  kaya: 'Kaya',
+  walnut: 'Walnut',
+  sakura: 'Sakura',
+  paper: 'Paper',
+  midnight: 'Midnight',
+};
+const THEMES = BOARD_THEMES.map((value) => ({ value, label: THEME_LABELS[value] }));
 
 /** Radio group of board swatches (native radios: arrow keys work). */
 export function ThemePicker(props: { labelledBy: string; value: BoardTheme; onChange: (t: BoardTheme) => void }) {

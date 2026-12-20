@@ -26,7 +26,10 @@ export interface PublicUser {
   isGuest: boolean;
 }
 
-export type BoardTheme = 'wood' | 'kaya' | 'slate' | 'green';
+/** Board looks, in the order the Settings page shows them. */
+export const BOARD_THEMES = ['wood', 'kaya', 'walnut', 'sakura', 'paper', 'midnight'] as const;
+export type BoardTheme = (typeof BOARD_THEMES)[number];
+export const isBoardTheme = (v: unknown): v is BoardTheme => typeof v === 'string' && (BOARD_THEMES as readonly string[]).includes(v);
 export type ConfirmMoves = 'never' | 'correspondence' | 'always';
 
 export interface Preferences {

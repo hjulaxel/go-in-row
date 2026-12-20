@@ -2,10 +2,9 @@
  * Validation of untrusted social input: preference patches, bios, user-search
  * terms and user-id path parameters. Pure functions (unit tested).
  */
-import { BIO_MAX_LENGTH, type BoardTheme, type ConfirmMoves, type Preferences, type PreferencesPatch } from '@gir/shared';
+import { BIO_MAX_LENGTH, isBoardTheme, type ConfirmMoves, type Preferences, type PreferencesPatch } from '@gir/shared';
 import { badRequest, notFound } from '../lib/http';
 
-const BOARD_THEMES: readonly BoardTheme[] = ['wood', 'kaya', 'slate', 'green'];
 const CONFIRM_MOVES: readonly ConfirmMoves[] = ['never', 'correspondence', 'always'];
 
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
@@ -20,7 +19,7 @@ const oneOf =
  */
 const PREFERENCE_VALIDATORS: { [K in keyof Preferences]-?: (v: unknown) => v is Preferences[K] } = {
   sound: isBoolean,
-  boardTheme: oneOf(BOARD_THEMES),
+  boardTheme: isBoardTheme,
   coordinates: isBoolean,
   confirmMoves: oneOf(CONFIRM_MOVES),
   browserNotifications: isBoolean,

@@ -119,8 +119,10 @@ export const Board = memo(function Board(props: BoardProps) {
   const lines = useMemo(() => {
     const out: JSX.Element[] = [];
     for (let i = 0; i < size; i++) {
-      out.push(<line key={`h${i}`} x1={m} y1={m + i} x2={m + size - 1} y2={m + i} />);
-      out.push(<line key={`v${i}`} x1={m + i} y1={m} x2={m + i} y2={m + size - 1} />);
+      // Edge lines get a class: some themes draw the board's frame heavier.
+      const edge = i === 0 || i === size - 1 ? styles.edge : undefined;
+      out.push(<line key={`h${i}`} x1={m} y1={m + i} x2={m + size - 1} y2={m + i} className={edge} />);
+      out.push(<line key={`v${i}`} x1={m + i} y1={m} x2={m + i} y2={m + size - 1} className={edge} />);
     }
     return out;
   }, [size, m]);
@@ -147,8 +149,8 @@ export const Board = memo(function Board(props: BoardProps) {
     const [cx, cy] = pos(i);
     return (
       <g key={extra?.key ?? `s${i}`} className={extra?.className} opacity={extra?.opacity}>
-        <circle cx={cx + 0.05} cy={cy + 0.07} r={STONE_R} fill="rgba(0,0,0,0.32)" />
-        <circle cx={cx} cy={cy} r={STONE_R} fill={`url(#${uid}${s === 1 ? 'b' : 'w'})`} />
+        <circle cx={cx + 0.05} cy={cy + 0.07} r={STONE_R} fill="rgba(0,0,0,0.32)" className={styles.stoneShadow} />
+        <circle cx={cx} cy={cy} r={STONE_R} fill={`url(#${uid}${s === 1 ? 'b' : 'w'})`} className={s === 1 ? styles.stoneBlack : styles.stoneWhite} />
       </g>
     );
   };
@@ -228,7 +230,7 @@ export const Board = memo(function Board(props: BoardProps) {
         </radialGradient>
       </defs>
 
-      <rect x={0} y={0} width={W} height={W} rx={0.18} className={styles.wood} />
+      <rect x={0} y={0} width={W} height={W} rx={0.18} className={styles.surface} />
       <g className={styles.lines}>{lines}</g>
       {hoshi(size).map((i) => {
         const [cx, cy] = pos(i);

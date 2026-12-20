@@ -1,5 +1,5 @@
 /** User persistence + mapping to wire types. Shared by every module. */
-import { DEFAULT_PREFERENCES, PROVISIONAL_RD, type Me, type Preferences, type PublicUser } from '@gir/shared';
+import { DEFAULT_PREFERENCES, isBoardTheme, PROVISIONAL_RD, type Me, type Preferences, type PublicUser } from '@gir/shared';
 import { db, type Queryable } from '../db';
 import { newId } from '../lib/ids';
 
@@ -39,9 +39,12 @@ export function toPublicUser(u: Pick<UserRow, 'id' | 'username' | 'rating' | 'ra
 }
 
 export function toMe(u: UserRow): Me {
+  const preferences = { ...DEFAULT_PREFERENCES, ...(u.preferences ?? {}) };
+  // A board theme that was retired (slate, green) falls back to the default.
+  if (!isBoardTheme(preferences.boardTheme)) preferences.boardTheme = DEFAULT_PREFERENCES.boardTheme;
   return {
     ...toPublicUser(u),
-    preferences: { ...DEFAULT_PREFERENCES, ...(u.preferences ?? {}) },
+    preferences,
     createdAt: u.created_at.toISOString(),
   };
 }
