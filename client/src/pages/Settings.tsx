@@ -114,6 +114,13 @@ export default function Settings() {
               ))}
             </div>
           </SettingRow>
+          <SettingRow
+            id="pref-premoves"
+            label="Premoves"
+            help="In real-time games, pick your next move while your opponent is thinking. It’s played as soon as they move, if it’s still legal."
+          >
+            <Switch id="pref-premoves" checked={prefs.premoves} describedBy="pref-premoves-help" onChange={(premoves) => save({ premoves })} />
+          </SettingRow>
         </div>
       </section>
 

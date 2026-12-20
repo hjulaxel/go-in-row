@@ -22,6 +22,7 @@ describe('parsePreferencesPatch', () => {
       confirmMoves: 'always',
       browserNotifications: false,
       highlightLastMove: false,
+      premoves: false,
     };
     expect(parsePreferencesPatch(patch)).toEqual(patch);
     expect(parsePreferencesPatch({})).toEqual({});
@@ -33,6 +34,8 @@ describe('parsePreferencesPatch', () => {
     expect(statusOf(() => parsePreferencesPatch({ boardTheme: 'pink' }))).toBe(400);
     expect(statusOf(() => parsePreferencesPatch({ confirmMoves: true }))).toBe(400);
     expect(statusOf(() => parsePreferencesPatch({ coordinates: null }))).toBe(400);
+    expect(statusOf(() => parsePreferencesPatch({ premoves: 'off' }))).toBe(400);
+    expect(statusOf(() => parsePreferencesPatch({ premoves: 0 }))).toBe(400);
     expect(statusOf(() => parsePreferencesPatch({ __proto__: { sound: true } }))).toBe(null);
     expect(statusOf(() => parsePreferencesPatch(JSON.parse('{"__proto__": {"sound": true}}')))).toBe(400);
     expect(statusOf(() => parsePreferencesPatch({ toString: 'x' }))).toBe(400);
