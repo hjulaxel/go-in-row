@@ -1,44 +1,61 @@
 /*
- * Design tokens — the Lichess-inspired dark theme. Use these variables in
- * every stylesheet; never hard-code colors.
+ * Design tokens — the "Petrol" theme: deep blue-green surfaces tinted with the
+ * button colour, teal buttons, light-teal links, Figtree. Use these variables
+ * in every stylesheet; never hard-code colors.
+ *
+ * Dark is the default; <html data-scheme="light"> switches to light
+ * (lib/colorScheme.ts, set before first paint by public/theme-init.js).
+ * The page background is repeated there as the browser's theme colour.
  */
+@import '@fontsource-variable/figtree';
+
 :root {
   color-scheme: dark;
 
-  /* Surfaces: warm dark neutrals */
-  --bg: #161512;
-  --bg-deep: #100f0d;
-  --surface: #262421;
-  --surface-2: #302e2c;
-  --surface-3: #3d3a37;
-  --surface-hover: #34322f;
-  --border: #3d3a37;
-  --border-soft: #2e2c29;
-  --input-bg: #1d1b18;
+  /* Surfaces: deep petrol, one hue throughout */
+  --bg: #0b1416;
+  --bg-deep: #070e10;
+  --surface: #132125;
+  --surface-2: #19292e;
+  --surface-3: #24373d;
+  --surface-4: #2f444b;
+  --surface-hover: #1d2f34;
+  --border: #24373d;
+  --border-soft: #18272b;
+  --input-bg: #0e1a1d;
+  /* A soft glow at the top of the page */
+  --page-glow: radial-gradient(ellipse 70% 200px at 50% 0, rgba(31, 143, 168, 0.16), transparent);
 
   /* Text */
-  --text: #bababa;
-  --text-bright: #ececec;
-  --text-muted: #8a8884;
+  --text: #b3c7cb;
+  --text-bright: #eaf4f5;
+  --text-muted: #7f979c;
   /* Decorative text only (separators, placeholders, disabled); information uses --text-muted. */
-  --text-faint: #7c7974;
+  --text-faint: #6d858a;
 
-  /* Accents: one green call-to-action, one blue link/focus color */
-  --primary: #629924;
-  --primary-hover: #74ac2b;
-  --accent: #3692e7;
-  --accent-hover: #5aa5ec;
-  --accent-soft: rgba(54, 146, 231, 0.14);
+  /* Accents: teal call-to-action, lighter teal for links and focus */
+  --primary: #1f8fa8;
+  --primary-hover: #26a2bd;
+  --on-primary: #ffffff;
+  --accent: #5cc3d6;
+  --accent-hover: #7dd2e2;
+  --accent-text: #9fe0eb;
+  --on-accent: #062026;
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
 
   /* Status */
-  --good: #629924;
-  --good-text: #9cc96a;
+  --good: #3a9d6f;
+  --good-text: #7fcfa5;
   --warn: #c9a227;
   --warn-text: #e0c060;
   --bad: #cc3333;
   --bad-text: #e08080;
   --bot: #a37bd6;
   --founder: #e2b947;
+
+  /* Small UI parts */
+  --knob: #e4ecee;
+  --backdrop: rgba(0, 0, 0, 0.6);
 
   /* Sign-in buttons: colors fixed by Google's and Apple's brand guidelines */
   --google-bg: #131314;
@@ -52,14 +69,71 @@
   --stone-white: #f2f0e8;
 
   /* Shape & rhythm */
-  --radius: 4px;
-  --radius-sm: 3px;
-  --radius-lg: 8px;
+  --radius: 6px;
+  --radius-sm: 5px;
+  --radius-lg: 10px;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.6);
   --gap: 16px;
-  --topbar-h: 50px;
+  --topbar-h: 52px;
 
-  --font: 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Type */
+  --font: 'Figtree Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font);
   --font-mono: 'Roboto Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  --heading-weight: 600;
+  --wordmark-weight: 650;
+  /* Nav links and big buttons: sentence case, not shouted */
+  --label-transform: none;
+  --label-tracking: 0.01em;
+}
+
+:root[data-scheme='light'] {
+  color-scheme: light;
+
+  --bg: #edf4f5;
+  --bg-deep: #dfeaec;
+  --surface: #ffffff;
+  --surface-2: #f5f9fa;
+  --surface-3: #e0ebed;
+  --surface-4: #cddcdf;
+  --surface-hover: #eef5f6;
+  --border: #d3e1e4;
+  --border-soft: #e5eef0;
+  --input-bg: #f9fcfc;
+  --page-glow: radial-gradient(ellipse 70% 200px at 50% 0, rgba(23, 128, 154, 0.1), transparent);
+
+  --text: #2f4044;
+  --text-bright: #0f1d20;
+  --text-muted: #57696d;
+  --text-faint: #7a8c90;
+
+  --primary: #17809a;
+  --primary-hover: #136c82;
+  --accent: #136f87;
+  --accent-hover: #0f5b6f;
+  --accent-text: #0f5b6f;
+  --on-accent: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+
+  --good: #1f8a5e;
+  --good-text: #1b7a52;
+  --warn: #b07f0c;
+  --warn-text: #8a6208;
+  --bad: #c93434;
+  --bad-text: #b42a2a;
+  --bot: #7a4cc2;
+  --founder: #a8780f;
+
+  --knob: #ffffff;
+  --backdrop: rgba(10, 30, 35, 0.4);
+
+  --google-bg: #ffffff;
+  --google-border: #747775;
+  --google-text: #1f1f1f;
+  --apple-bg: #000000;
+  --apple-text: #ffffff;
+
+  --shadow: 0 1px 2px rgba(15, 40, 45, 0.06), 0 2px 10px rgba(15, 40, 45, 0.07);
+  --shadow-lg: 0 10px 34px rgba(15, 40, 45, 0.18);
 }

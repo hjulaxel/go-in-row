@@ -176,7 +176,7 @@
 }
 .saved {
   background: var(--primary);
-  color: var(--text-bright);
+  color: var(--on-primary);
 }
 .saveError {
   background: var(--bad);

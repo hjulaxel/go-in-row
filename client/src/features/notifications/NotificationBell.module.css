@@ -136,7 +136,7 @@
   background: var(--surface-hover);
 }
 .unread .item {
-  background: rgba(54, 146, 231, 0.06);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 .unread .item:hover {
   background: var(--accent-soft);

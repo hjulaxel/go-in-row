@@ -159,7 +159,7 @@
 
 /* Your own seek */
 .mine td {
-  background: rgba(98, 153, 36, 0.1);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
 }
 .mine td:first-child {
   box-shadow: inset 3px 0 0 var(--primary);
@@ -178,8 +178,8 @@
 }
 .cancel:hover {
   color: var(--bad-text);
-  border-color: rgba(204, 51, 51, 0.5);
-  background: rgba(204, 51, 51, 0.15);
+  border-color: color-mix(in srgb, var(--bad) 50%, transparent);
+  background: color-mix(in srgb, var(--bad) 15%, transparent);
 }
 
 /* Rows the viewer cannot take (guest + rated/correspondence) */

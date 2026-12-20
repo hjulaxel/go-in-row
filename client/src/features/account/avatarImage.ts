@@ -29,7 +29,7 @@ export async function prepareAvatar(file: File): Promise<Blob> {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new AvatarImageError('Your browser couldn’t process the picture.');
   // Transparent parts sit on the site's dark surface (JPEG has no transparency).
-  ctx.fillStyle = '#302e2c';
+  ctx.fillStyle = '#19292e';
   ctx.fillRect(0, 0, AVATAR_UPLOAD_SIZE, AVATAR_UPLOAD_SIZE);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, AVATAR_UPLOAD_SIZE, AVATAR_UPLOAD_SIZE);
