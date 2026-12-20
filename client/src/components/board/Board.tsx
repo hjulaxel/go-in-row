@@ -10,7 +10,9 @@
  */
 import { memo, useId, useMemo, useState, type PointerEvent } from 'react';
 import { BOARD_SIZE, columnLabels, type BoardTheme, type Stone } from '@gir/shared';
+import '@fontsource/caveat/latin-600.css';
 import styles from './Board.module.css';
+import { circlePath, crossPath, sketchRect } from './sketch';
 
 export type MarkKind = 'circle' | 'square' | 'triangle' | 'cross' | 'dot' | 'label';
 
@@ -69,6 +71,8 @@ export interface BoardProps {
 const STONE_R = 0.47;
 /** Distance of the coordinate labels' centres from the board's frame (board units). */
 const LABEL_AT = 0.38;
+/** Ink of the Paper theme's marks and labels (marks drawn on paper need no contrast colour). */
+const SHEET_INK = '#1f2a44';
 
 function hoshi(size: number): number[] {
   if (size < 7) return [];
@@ -105,9 +109,13 @@ export const Board = memo(function Board(props: BoardProps) {
 
   const uid = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
+  // Paper is squared paper: points are the squares' centres, so the margin is
+  // a whole number of squares plus a half, and labels sit in the outer squares.
+  const sheet = theme === 'paper';
   // With coordinates the margin is wide enough that edge stones (r 0.47 + shadow)
   // stay clear of the labels, which sit LABEL_AT from the frame.
-  const m = coordinates ? 1.2 : 0.6;
+  const m = sheet ? (coordinates ? 1.5 : 1) : coordinates ? 1.2 : 0.6;
+  const labelAt = sheet ? 0.5 : LABEL_AT;
   const W = size - 1 + 2 * m;
   const pos = (i: number) => {
     const x = i % size;
@@ -118,6 +126,16 @@ export const Board = memo(function Board(props: BoardProps) {
 
   const lines = useMemo(() => {
     const out: JSX.Element[] = [];
+    if (sheet) {
+      // The sheet's squares run edge to edge; the playing area gets a pencilled frame.
+      for (let v = (m - 0.5) % 1; v < W - 0.001; v += 1) {
+        if (v < 0.001) continue;
+        out.push(<line key={`sh${v}`} x1={v} y1={0} x2={v} y2={W} className={styles.sheetLine} />);
+        out.push(<line key={`sv${v}`} x1={0} y1={v} x2={W} y2={v} className={styles.sheetLine} />);
+      }
+      out.push(<path key="frame" d={sketchRect(m - 0.5, m - 0.5, m + size - 0.5, m + size - 0.5, size)} className={styles.sheetFrame} />);
+      return out;
+    }
     for (let i = 0; i < size; i++) {
       // Edge lines get a class: some themes draw the board's frame heavier.
       const edge = i === 0 || i === size - 1 ? styles.edge : undefined;
@@ -125,7 +143,7 @@ export const Board = memo(function Board(props: BoardProps) {
       out.push(<line key={`v${i}`} x1={m + i} y1={m} x2={m + i} y2={m + size - 1} className={edge} />);
     }
     return out;
-  }, [size, m]);
+  }, [size, m, W, sheet]);
 
   const onPointer = (e: PointerEvent<SVGSVGElement>) => {
     if (!interactive) return;
@@ -143,10 +161,18 @@ export const Board = memo(function Board(props: BoardProps) {
   };
 
   const ghostAllowed = (i: number) => board[i] === 0 && (!canPlay || canPlay(i));
-  const contrast = (i: number) => (board[i] === 1 ? '#f4f4f4' : board[i] === 2 ? '#1a1a1a' : 'var(--board-ink)');
+  const contrast = (i: number) => (sheet ? SHEET_INK : board[i] === 1 ? '#f4f4f4' : board[i] === 2 ? '#1a1a1a' : 'var(--board-ink)');
 
   const stone = (i: number, s: 1 | 2, extra?: { opacity?: number; className?: string; key?: string }) => {
     const [cx, cy] = pos(i);
+    if (sheet) {
+      // Black plays crosses, White circles, in pen.
+      return (
+        <g key={extra?.key ?? `s${i}`} className={extra?.className} opacity={extra?.opacity}>
+          <path d={s === 1 ? crossPath(cx, cy, i) : circlePath(cx, cy, i)} className={s === 1 ? styles.cross : styles.circle} />
+        </g>
+      );
+    }
     return (
       <g key={extra?.key ?? `s${i}`} className={extra?.className} opacity={extra?.opacity}>
         <circle cx={cx + 0.05} cy={cy + 0.07} r={STONE_R} fill="rgba(0,0,0,0.32)" className={styles.stoneShadow} />
@@ -232,7 +258,7 @@ export const Board = memo(function Board(props: BoardProps) {
 
       <rect x={0} y={0} width={W} height={W} rx={0.18} className={styles.surface} />
       <g className={styles.lines}>{lines}</g>
-      {hoshi(size).map((i) => {
+      {!sheet && hoshi(size).map((i) => {
         const [cx, cy] = pos(i);
         return <circle key={`h${i}`} cx={cx} cy={cy} r={0.1} className={styles.hoshi} />;
       })}
@@ -241,14 +267,14 @@ export const Board = memo(function Board(props: BoardProps) {
         <g className={styles.coords}>
           {letters.map((l, x) => (
             <g key={l}>
-              <text x={m + x} y={LABEL_AT}>{l}</text>
-              <text x={m + x} y={W - LABEL_AT}>{l}</text>
+              <text x={m + x} y={labelAt}>{l}</text>
+              <text x={m + x} y={W - labelAt}>{l}</text>
             </g>
           ))}
           {Array.from({ length: size }, (_, y) => (
             <g key={y}>
-              <text x={LABEL_AT} y={m + y}>{size - y}</text>
-              <text x={W - LABEL_AT} y={m + y}>{size - y}</text>
+              <text x={labelAt} y={m + y}>{size - y}</text>
+              <text x={W - labelAt} y={m + y}>{size - y}</text>
             </g>
           ))}
         </g>
@@ -264,13 +290,24 @@ export const Board = memo(function Board(props: BoardProps) {
       {board.map((s, i) => (s ? stone(i, s as 1 | 2) : null))}
 
       {winLine && winLine.length > 1 && (() => {
-        const [x1, y1] = pos(winLine[0]);
-        const [x2, y2] = pos(winLine[winLine.length - 1]);
+        let [x1, y1] = pos(winLine[0]);
+        let [x2, y2] = pos(winLine[winLine.length - 1]);
+        if (sheet) {
+          // A highlighter swipe that runs a little past both ends.
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          const ux = ((x2 - x1) / len) * 0.4;
+          const uy = ((y2 - y1) / len) * 0.4;
+          [x1, y1, x2, y2] = [x1 - ux, y1 - uy, x2 + ux, y2 + uy];
+        }
         return <line x1={x1} y1={y1} x2={x2} y2={y2} className={styles.winLine} />;
       })()}
 
       {highlightLastMove && lastMove !== null && board[lastMove] !== 0 && (() => {
         const [cx, cy] = pos(lastMove);
+        if (sheet) {
+          // A dab of highlighter on the latest mark.
+          return <rect x={cx - 0.4} y={cy - 0.4} width={0.8} height={0.8} rx={0.12} className={styles.lastMark} transform={`rotate(-4 ${cx} ${cy})`} />;
+        }
         return <circle cx={cx} cy={cy} r={0.2} fill="none" stroke={contrast(lastMove)} strokeWidth={0.075} />;
       })()}
 

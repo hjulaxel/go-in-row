@@ -63,6 +63,7 @@ const THEME_LABELS: Record<BoardTheme, string> = {
   walnut: 'Walnut',
   sakura: 'Sakura',
   paper: 'Paper',
+  diagram: 'Diagram',
   midnight: 'Midnight',
 };
 const THEMES = BOARD_THEMES.map((value) => ({ value, label: THEME_LABELS[value] }));
