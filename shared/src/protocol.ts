@@ -24,6 +24,8 @@ export interface PublicUser {
   isBot: boolean;
   /** Anonymous visitor (auto-created). Can play casual games only. */
   isGuest: boolean;
+  /** One of the first players. Shown with a gold OG badge after the name. */
+  isFounder: boolean;
   /**
    * The player's uploaded profile picture (a same-origin URL), or null: then
    * the client draws the avatar generated from the username (avatar.ts).

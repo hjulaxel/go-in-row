@@ -10,6 +10,8 @@ export interface UserRow {
   password_hash: string | null;
   is_guest: boolean;
   is_bot: boolean;
+  /** One of the first players: shown with an OG badge after the name. */
+  is_founder: boolean;
   rating: number;
   rating_rd: number;
   rating_vol: number;
@@ -27,12 +29,14 @@ export interface UserRow {
 }
 
 /** Column list for SELECTs that feed toPublicUser (avoid leaking password_hash by accident). */
-export const PUBLIC_USER_COLUMNS = 'id, username, rating, rating_rd, is_guest, is_bot, avatar_id';
+export const PUBLIC_USER_COLUMNS = 'id, username, rating, rating_rd, is_guest, is_bot, is_founder, avatar_id';
 
 /** Where a profile picture is served (GET /api/avatars/:id, social/avatars.ts). */
 export const avatarUrl = (avatarId: string | null): string | null => (avatarId ? `/api/avatars/${avatarId}` : null);
 
-export function toPublicUser(u: Pick<UserRow, 'id' | 'username' | 'rating' | 'rating_rd' | 'is_guest' | 'is_bot' | 'avatar_id'>): PublicUser {
+export function toPublicUser(
+  u: Pick<UserRow, 'id' | 'username' | 'rating' | 'rating_rd' | 'is_guest' | 'is_bot' | 'is_founder' | 'avatar_id'>,
+): PublicUser {
   return {
     id: u.id,
     username: u.username,
@@ -40,6 +44,7 @@ export function toPublicUser(u: Pick<UserRow, 'id' | 'username' | 'rating' | 'ra
     provisional: u.rating_rd > PROVISIONAL_RD,
     isBot: u.is_bot,
     isGuest: u.is_guest,
+    isFounder: u.is_founder,
     avatarUrl: avatarUrl(u.avatar_id),
   };
 }

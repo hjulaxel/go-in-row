@@ -66,6 +66,7 @@ interface NotificationWithActorRow extends NotificationRow {
   actor_rating_rd: number | null;
   actor_is_guest: boolean | null;
   actor_is_bot: boolean | null;
+  actor_is_founder: boolean | null;
   actor_avatar_id: string | null;
 }
 
@@ -91,6 +92,7 @@ function actorFromRow(row: NotificationWithActorRow): PublicUser | null {
     rating_rd: row.actor_rating_rd ?? 350,
     is_guest: row.actor_is_guest ?? false,
     is_bot: row.actor_is_bot ?? false,
+    is_founder: row.actor_is_founder ?? false,
     avatar_id: row.actor_avatar_id ?? null,
   });
 }
@@ -143,7 +145,8 @@ async function deliver(userId: string, input: NotifyInput): Promise<void> {
   if (row.actor_id) {
     const found = await db.one<NotificationWithActorRow>(
       `SELECT id AS actor_id, username AS actor_username, rating AS actor_rating, rating_rd AS actor_rating_rd,
-              is_guest AS actor_is_guest, is_bot AS actor_is_bot, avatar_id AS actor_avatar_id
+              is_guest AS actor_is_guest, is_bot AS actor_is_bot, is_founder AS actor_is_founder,
+              avatar_id AS actor_avatar_id
        FROM users WHERE id = $1`,
       [row.actor_id],
     );
@@ -168,7 +171,8 @@ export async function notify(userId: string, input: NotifyInput): Promise<void> 
 export async function listNotifications(userId: string, limit = NOTIFICATIONS_PAGE_SIZE): Promise<NotificationsResponse> {
   const rows = await db.query<NotificationWithActorRow>(
     `SELECT n.*, a.username AS actor_username, a.rating AS actor_rating, a.rating_rd AS actor_rating_rd,
-            a.is_guest AS actor_is_guest, a.is_bot AS actor_is_bot, a.avatar_id AS actor_avatar_id
+            a.is_guest AS actor_is_guest, a.is_bot AS actor_is_bot, a.is_founder AS actor_is_founder,
+            a.avatar_id AS actor_avatar_id
      FROM notifications n
      LEFT JOIN users a ON a.id = n.actor_id
      WHERE n.user_id = $1

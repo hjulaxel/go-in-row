@@ -28,6 +28,7 @@ const user = (id: string, username = id, extra: Partial<PublicUser> = {}): Publi
   provisional: false,
   isBot: false,
   isGuest: false,
+  isFounder: false,
   avatarUrl: null,
   ...extra,
 });

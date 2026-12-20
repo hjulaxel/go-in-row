@@ -47,7 +47,7 @@ describe('GET /api/users?search=', () => {
     const results = await viewer.get<PublicUser[]>('/api/users?search=SAM');
     expect(results.map((u) => u.username)).toEqual(['Sam', 'Samuel', 'samantha', 'SamBot']);
     expect(results.find((u) => u.username === 'SamBot')?.isBot).toBe(true);
-    expect(results[0]).toEqual({ id: sam.me.id, username: 'Sam', rating: 1500, provisional: true, isBot: false, isGuest: false, avatarUrl: null });
+    expect(results[0]).toEqual({ id: sam.me.id, username: 'Sam', rating: 1500, provisional: true, isBot: false, isGuest: false, isFounder: false, avatarUrl: null });
 
     expect((await viewer.get<PublicUser[]>('/api/users?search=@samu')).map((u) => u.username)).toEqual(['Samuel']);
   });
@@ -120,6 +120,21 @@ describe('GET /api/users/:username', () => {
     expect(profile.ratingHistory.at(-1)!.rating).toBe(1500 + total - 1);
     const times = profile.ratingHistory.map((p) => Date.parse(p.at));
     expect([...times].sort((a, b) => a - b)).toEqual(times);
+  });
+
+  it('marks founders, and only founders, wherever the player is shown', async () => {
+    const founder = await account('Foundling');
+    const other = await account('Follower');
+    expect(founder.me.isFounder).toBe(false);
+    await db.query('UPDATE users SET is_founder = TRUE WHERE id = $1', [founder.me.id]);
+
+    const viewer = await srv.client();
+    expect((await viewer.get<UserProfile>('/api/users/foundling')).user.isFounder).toBe(true);
+    expect((await viewer.get<UserProfile>('/api/users/follower')).user.isFounder).toBe(false);
+    const found = await viewer.get<PublicUser[]>('/api/users?search=fo');
+    expect(Object.fromEntries(found.map((u) => [u.username, u.isFounder]))).toMatchObject({ Foundling: true, Follower: false });
+    expect((await founder.get<{ user: PublicUser }>('/api/session')).user.isFounder).toBe(true);
+    expect((await other.get<{ user: PublicUser }>('/api/session')).user.isFounder).toBe(false);
   });
 
   it('shows house bots as always online', async () => {

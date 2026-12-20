@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { FriendshipState, Me, UserProfile } from '@gir/shared';
 import { Avatar } from '../../components/ui/Avatar';
+import { FounderBadge } from '../../components/ui/FounderBadge';
 import { ratingLabel, timeAgo } from '../../lib/format';
 import { BioEditor } from './BioEditor';
 import { ConfirmModal } from './ConfirmModal';
@@ -43,7 +44,7 @@ export function ProfileHeader(props: {
           <Avatar user={user} size={84} className={styles.avatar} />
         )}
         <div className={styles.identity}>
-          {/* The heading is the name alone; presence and the BOT tag sit beside it. */}
+          {/* The heading is the name alone; presence and the BOT and OG tags sit beside it. */}
           <div className={styles.name}>
             <span
               className={`dot ${profile.online ? 'dot-online' : ''} ${styles.presenceDot}`}
@@ -55,6 +56,7 @@ export function ProfileHeader(props: {
             <h1 id="profile-name" className={styles.nameText}>
               {name}
             </h1>
+            {user.isFounder && <FounderBadge />}
           </div>
           <div className={styles.metaLine}>
             {profile.playingGameId ? (

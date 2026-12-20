@@ -52,8 +52,8 @@ vi.mock('../../lib/api', () => ({
 
 const store = await import('./lobbyStore');
 
-const me: PublicUser = { id: 'me', username: 'me', rating: 1500, provisional: true, isBot: false, isGuest: false, avatarUrl: null };
-const bot: PublicUser = { id: 'bot', username: 'Kestrel', rating: 1760, provisional: false, isBot: true, isGuest: false, avatarUrl: null };
+const me: PublicUser = { id: 'me', username: 'me', rating: 1500, provisional: true, isBot: false, isGuest: false, isFounder: false, avatarUrl: null };
+const bot: PublicUser = { id: 'bot', username: 'Kestrel', rating: 1760, provisional: false, isBot: true, isGuest: false, isFounder: false, avatarUrl: null };
 
 const mkSeek = (id: string, user: PublicUser, corr = false): Seek => ({
   id,

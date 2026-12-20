@@ -65,7 +65,7 @@ export async function initSeeks(onChange: () => void): Promise<void> {
   changed = onChange;
   const rows = await db.query<CorrespondenceSeekRow & UserRow & { allow_bots: boolean }>(
     `SELECT s.id, s.user_id, s.tc_days, s.rated, s.color, s.allow_bots, s.created_at,
-            u.username, u.rating, u.rating_rd, u.is_guest, u.is_bot, u.avatar_id
+            u.username, u.rating, u.rating_rd, u.is_guest, u.is_bot, u.is_founder, u.avatar_id
        FROM correspondence_seeks s JOIN users u ON u.id = s.user_id
       ORDER BY s.created_at`,
   );
