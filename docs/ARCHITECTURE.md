@@ -90,7 +90,7 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
 - **Board themes** (`BOARD_THEMES` in protocol.ts, styles in
   `components/board/Board.module.css`): Wood, Kaya, Walnut, Sakura, Paper
   (a squared notebook page: crosses and circles in ballpoint ink, a won
-  row struck through; the colour icons become ✕/○), Diagram (a printed Go diagram) and
+  row struck through, never coordinates; the colour icons become ✕/○), Diagram (a printed Go diagram) and
   Midnight. A stored theme that no longer exists reads as the default.
 
 ## Gameplay timing (server/src/games)

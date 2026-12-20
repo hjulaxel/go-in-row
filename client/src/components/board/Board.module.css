@@ -73,7 +73,7 @@
 /*
  * Paper: five in a row on a squared notebook page. Black draws crosses, White
  * circles, in the same ballpoint ink. Hairline grid, a ruled frame round the
- * playing area, plain grey labels; a won row is struck through with the pen
+ * playing area and no coordinates; a won row is struck through with the pen
  * and the last move's square is lightly shaded in pencil. The points are the
  * squares' centres (see Board.tsx). Strokes keep their on-screen width at any
  * board size (non-scaling), like a real pen on paper.
@@ -124,11 +124,6 @@
 .board[data-theme='paper'] .lastMark {
   fill: #5d6472;
   opacity: 0.12;
-}
-.board[data-theme='paper'] .coords text {
-  font-size: 0.34px;
-  font-weight: 500;
-  opacity: 0.85;
 }
 .board[data-theme='paper'] .number {
   font-size: 0.4px;

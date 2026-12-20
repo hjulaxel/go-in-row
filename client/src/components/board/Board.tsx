@@ -99,7 +99,7 @@ export const Board = memo(function Board(props: BoardProps) {
     canPlay,
     pending = null,
     numbers,
-    coordinates = true,
+    coordinates: showCoordinates = true,
     theme = 'wood',
     highlightLastMove = true,
     className,
@@ -108,13 +108,13 @@ export const Board = memo(function Board(props: BoardProps) {
 
   const uid = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
-  // Paper is squared paper: points are the squares' centres, so the margin is
-  // a whole number of squares plus a half, and labels sit in the outer squares.
+  // Paper is squared paper: points are the squares' centres, so the margin is a
+  // whole square plus a half. It is a plain sheet, so it never has coordinates.
   const sheet = theme === 'paper';
+  const coordinates = showCoordinates && !sheet;
   // With coordinates the margin is wide enough that edge stones (r 0.47 + shadow)
   // stay clear of the labels, which sit LABEL_AT from the frame.
-  const m = sheet ? (coordinates ? 1.5 : 1) : coordinates ? 1.2 : 0.6;
-  const labelAt = sheet ? 0.5 : LABEL_AT;
+  const m = sheet ? 1 : coordinates ? 1.2 : 0.6;
   const W = size - 1 + 2 * m;
   const pos = (i: number) => {
     const x = i % size;
@@ -266,14 +266,14 @@ export const Board = memo(function Board(props: BoardProps) {
         <g className={styles.coords}>
           {letters.map((l, x) => (
             <g key={l}>
-              <text x={m + x} y={labelAt}>{l}</text>
-              <text x={m + x} y={W - labelAt}>{l}</text>
+              <text x={m + x} y={LABEL_AT}>{l}</text>
+              <text x={m + x} y={W - LABEL_AT}>{l}</text>
             </g>
           ))}
           {Array.from({ length: size }, (_, y) => (
             <g key={y}>
-              <text x={labelAt} y={m + y}>{size - y}</text>
-              <text x={W - labelAt} y={m + y}>{size - y}</text>
+              <text x={LABEL_AT} y={m + y}>{size - y}</text>
+              <text x={W - LABEL_AT} y={m + y}>{size - y}</text>
             </g>
           ))}
         </g>
