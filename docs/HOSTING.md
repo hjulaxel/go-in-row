@@ -13,11 +13,35 @@ security settings that go with it. Code-side hardening lives in
 | Database | `Postgres` service (Postgres 18, 5 GB volume), reachable only on Railway's private network |
 | Region | US East (Virginia), both services |
 | Address | https://go-i-rad.up.railway.app (`PUBLIC_URL` is set to it) |
+| Domain | **goinrow.com**, attached to the web service with `www.goinrow.com` (see below) |
 | Sleeping | on: the app sleeps when idle and wakes on the next visit |
 
 Railway already redirects plain HTTP to HTTPS and issues the TLS certificate.
 The old `go-i-rad-test` project (branch `main`, no database, no public
 domain) is not in use.
+
+## goinrow.com as set up (2026-12-20)
+
+- Registered at **Cloudflare Registrar** (bought 2026-12-20, paid to
+  2027-12-20, auto-renew on, transfer lock on). DNS is Cloudflare's
+  (`dave.ns.cloudflare.com`, `opal.ns.cloudflare.com`); DNSSEC is on.
+- Attached on Railway to the `go-i-rad` service as `goinrow.com` and
+  `www.goinrow.com` (port 8080).
+- DNS records in the Cloudflare zone, all **DNS only** (not proxied):
+
+| Type | Name | Content | Why |
+| --- | --- | --- | --- |
+| CNAME | `goinrow.com` | `tb9cyle2.up.railway.app` | the site (Cloudflare flattens the root CNAME) |
+| CNAME | `www` | `jnlmt73r.up.railway.app` | redirects to goinrow.com |
+| TXT | `_railway-verify` | `railway-verify=0ccc…e666f` | Railway ownership check |
+| TXT | `_railway-verify.www` | `railway-verify=eb18…3768` | Railway ownership check |
+| TXT | `goinrow.com` | `v=spf1 -all` | no mail is sent from the domain |
+| TXT | `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` | reject mail spoofing it |
+| MX | `goinrow.com` | `.` (priority 0) | null MX: the domain receives no mail |
+
+What is left is step 3 below (set `PUBLIC_URL`) once both names show an
+issued certificate on Railway, after this branch's server changes are on
+`deployment`. The sections below are the general guide.
 
 ## 1. Pick and buy a domain
 
