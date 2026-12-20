@@ -951,7 +951,7 @@ describe('a stolen or copied session cookie', () => {
        ('google', 'g-mig-b', 'u-mig-b', now() - interval '2 hours')`,
     );
     const backfill = migrations
-      .find((m) => m.id === '005_session_verified')!
+      .find((m) => m.id === '006_session_verified')!
       .sql.split(/;\s*\n/)
       .find((stmt) => stmt.includes('UPDATE user_identities'))!;
     await db.query(backfill);

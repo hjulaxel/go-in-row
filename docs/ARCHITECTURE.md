@@ -124,6 +124,10 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   "?" while RD > 110. Rated games require two registered players (house bots
   count as registered). Bot-vs-bot showcase games are always casual.
 - House bots are users with `is_bot = true`; the UI always shows a **BOT** tag.
+- **Founders** (`users.is_founder`, `PublicUser.isFounder`): the first two human
+  players, superlemma and Kiiree, set by migration `005_founders`. The UI shows
+  a gold **OG** tag after their name (`components/ui/FounderBadge.tsx`). There is
+  no way to grant it in the app; add ids in a new migration.
 - **Avatars.** Every player shows a picture next to their name. Without an
   upload it is generated on the client from the username (`lib/avatar.ts`:
   a mirrored 5×5 pattern of stones on a coloured tile; all guests share a

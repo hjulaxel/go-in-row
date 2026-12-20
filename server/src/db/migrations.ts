@@ -198,12 +198,21 @@ CREATE INDEX avatars_user_idx ON avatars (user_id);
 `,
   },
   {
+    // Founder badge ("OG" after the name) for the first two human players,
+    // superlemma and Kiiree, picked by id so a rename keeps it.
+    id: '005_founders',
+    sql: `
+ALTER TABLE users ADD COLUMN is_founder BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE users SET is_founder = TRUE WHERE id IN ('zFjNX7m0bq', 'ewWXcytqyA') AND NOT is_guest AND NOT is_bot;
+`,
+  },
+  {
     // "Confirm it's you" (auth/session.ts: rotateSession confirmedWith): when and how a session
     // last proved it's the account's owner; changing sign-in methods needs that
     // to be recent. A provider connected to an existing account can confirm only
     // after a day; the one an account was made with at once (from_signup).
     // A first sign-in waiting for its username belongs to the session that ran it.
-    id: '005_session_verified',
+    id: '006_session_verified',
     sql: `
 ALTER TABLE sessions ADD COLUMN verified_at TIMESTAMPTZ;
 -- password | google | apple

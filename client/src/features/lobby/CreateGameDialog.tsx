@@ -63,7 +63,7 @@ export function CreateGameDialog(props: { open: boolean; onClose: () => void; on
     saveStored(STORAGE_KEY, { tc, rated: ratedRaw, allowBots } satisfies Stored);
     const seek: Seek = {
       id: r.seekId,
-      user: { id: me.id, username: me.username, rating: me.rating, provisional: me.provisional, isBot: me.isBot, isGuest: me.isGuest, avatarUrl: me.avatarUrl },
+      user: { id: me.id, username: me.username, rating: me.rating, provisional: me.provisional, isBot: me.isBot, isGuest: me.isGuest, isFounder: me.isFounder, avatarUrl: me.avatarUrl },
       timeControl: req.timeControl,
       rated,
       color,
