@@ -34,6 +34,7 @@ export function Layout() {
         <Link to="/learn/rules">Rules</Link>
         <Link to="/learn/faq">FAQ</Link>
         <Link to="/about">About</Link>
+        <Link to="/privacy">Privacy</Link>
         <a href="https://github.com/hjulaxel/go-in-row" target="_blank" rel="noreferrer">
           Source
         </a>

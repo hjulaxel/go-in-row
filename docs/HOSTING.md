@@ -199,9 +199,15 @@ It must match what you register below exactly. With `PUBLIC_URL` at
 1. https://console.cloud.google.com → create a project (e.g. "Go in Row").
 2. **Google Auth Platform** (APIs & Services → OAuth consent screen):
    - Branding: app name "Go in Row", your support e-mail, home page
-     `https://goinrow.com`, authorized domain `goinrow.com`.
+     `https://goinrow.com`, privacy policy `https://goinrow.com/privacy`,
+     authorized domain `goinrow.com`. "Publish app" stays greyed out until
+     the privacy policy link is set.
    - Audience: **External**, then **Publish app** (in production). The site
      asks only for the `openid` scope, which needs no review by Google.
+
+   Set up on 2026-12-21 in the Google Cloud project `go-in-row` (account
+   axel.hagerud@gmail.com). The privacy page is `client/src/pages/Privacy.tsx`:
+   keep it in step with what the site stores.
 3. **Clients → Create client** → type **Web application**:
    - Authorized redirect URIs: `https://goinrow.com/api/auth/oauth/google/callback`
      (and, for local development, `http://localhost:5173/api/auth/oauth/google/callback`).
