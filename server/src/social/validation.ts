@@ -24,6 +24,7 @@ const PREFERENCE_VALIDATORS: { [K in keyof Preferences]-?: (v: unknown) => v is 
   confirmMoves: oneOf(CONFIRM_MOVES),
   browserNotifications: isBoolean,
   highlightLastMove: isBoolean,
+  premoves: isBoolean,
 };
 
 /** Validate a PATCH /api/me/preferences body. Unknown keys and wrong types are rejected. */

@@ -28,7 +28,8 @@ lessons — with a Lichess-style look.
   the bot architecture; the rest of the app, frontend included, adjusts to it.
 - **In-game** — move list with history browsing, draw offers, takebacks,
   abort, resign, rematch, claim victory if the opponent leaves, chat, move
-  confirmation for correspondence, keyboard move entry, game record export.
+  confirmation for correspondence, premoves in real-time games, keyboard move
+  entry, game record export.
 - **Analysis board** — variations, threat overlay (winning points, stones in
   atari), local engine evaluation in a Web Worker, import/export, shareable
   links.

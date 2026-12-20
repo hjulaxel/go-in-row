@@ -77,6 +77,16 @@ describe('PATCH /api/me/preferences', () => {
     expect((await c.session()).preferences).toEqual({ ...DEFAULT_PREFERENCES, sound: false });
   });
 
+  it('reads premoves as on for rows stored before the setting existed, and saves it', async () => {
+    const c = await srv.client();
+    // A row written by an older server: some preferences, no premoves key.
+    await db.query(`UPDATE users SET preferences = '{"sound":false,"confirmMoves":"always"}'::jsonb WHERE id = $1`, [c.me.id]);
+    expect((await c.session()).preferences).toEqual({ ...DEFAULT_PREFERENCES, sound: false, confirmMoves: 'always', premoves: true });
+    const res = await c.patch<SessionResponse>('/api/me/preferences', { premoves: false });
+    expect(res.user.preferences.premoves).toBe(false);
+    expect((await c.session()).preferences).toMatchObject({ sound: false, confirmMoves: 'always', premoves: false });
+  });
+
   it('requires a session', async () => {
     const anon = new TestClient(srv.url);
     expect((await anon.request('PATCH', '/api/me/preferences', { sound: false })).status).toBe(401);

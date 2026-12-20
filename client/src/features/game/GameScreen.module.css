@@ -116,6 +116,19 @@
 .moveInput {
   margin-left: auto;
 }
+/* "Premove G7 [Cancel]" under the board while a premove waits. */
+.premove {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.premove strong {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-bright);
+}
 .watching {
   display: none;
   align-items: center;

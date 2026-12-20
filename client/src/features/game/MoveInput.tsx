@@ -1,17 +1,18 @@
 /**
  * Keyboard move entry ("K10" + Enter) — an accessible alternative to clicking
  * the board. With move confirmation on, the first Enter places the pending
- * stone and a second Enter confirms it.
+ * stone and a second Enter confirms it. During the opponent's turn in a
+ * real-time game (`premove`), a typed move becomes the premove.
  */
 import { useId, useState, type FormEvent } from 'react';
 import { fromCoord } from '@gir/shared';
 import styles from './MoveInput.module.css';
 
 /** What the page did with a submitted point. */
-export type MoveAttempt = 'played' | 'pending' | 'rejected';
+export type MoveAttempt = 'played' | 'pending' | 'premoved' | 'rejected';
 
-export function MoveInput(props: { enabled: boolean; onMove(idx: number): MoveAttempt; className?: string }) {
-  const { enabled, onMove, className } = props;
+export function MoveInput(props: { enabled: boolean; premove?: boolean; onMove(idx: number): MoveAttempt; className?: string }) {
+  const { enabled, premove = false, onMove, className } = props;
   const id = useId();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +27,8 @@ export function MoveInput(props: { enabled: boolean; onMove(idx: number): MoveAt
       return;
     }
     setError(null);
-    if (onMove(idx) === 'played') setText('');
+    const r = onMove(idx);
+    if (r === 'played' || r === 'premoved') setText('');
   };
 
   return (
@@ -42,7 +44,7 @@ export function MoveInput(props: { enabled: boolean; onMove(idx: number): MoveAt
           setText(e.target.value);
           if (error) setError(null);
         }}
-        placeholder={enabled ? 'Type a move (e.g. K10)' : 'Waiting for your turn'}
+        placeholder={!enabled ? 'Waiting for your turn' : premove ? 'Premove (e.g. K10)' : 'Type a move (e.g. K10)'}
         disabled={!enabled}
         autoComplete="off"
         autoCapitalize="characters"

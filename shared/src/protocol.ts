@@ -55,6 +55,8 @@ export interface Preferences {
   browserNotifications: boolean;
   /** Highlight the last-played stone with a ring. */
   highlightLastMove: boolean;
+  /** Real-time games: pick your next move while the opponent is to move; it is played as soon as they move. */
+  premoves: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -64,6 +66,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   confirmMoves: 'correspondence',
   browserNotifications: true,
   highlightLastMove: true,
+  premoves: true,
 };
 
 /** The signed-in (or guest) user, as seen by themselves. */
