@@ -72,7 +72,7 @@
 
 /*
  * Paper: five in a row on squared paper. Black draws crosses, White circles,
- * in pen; the labels are handwritten (Caveat); the last move and the winning
+ * both in the same pen; the labels are handwritten (Caveat); the last move and the winning
  * row get highlighter. The points are the squares' centres (see Board.tsx).
  */
 .board[data-theme='paper'] {
@@ -102,8 +102,8 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.board[data-theme='paper'] .cross { stroke: #1f2a44; }
-.board[data-theme='paper'] .circle { stroke: #c8342c; }
+.board[data-theme='paper'] .cross,
+.board[data-theme='paper'] .circle { stroke: #1f2a44; }
 .board[data-theme='paper'] .winLine,
 .board[data-theme='paper'] .lastMark {
   mix-blend-mode: multiply;
