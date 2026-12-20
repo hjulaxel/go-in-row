@@ -1,10 +1,28 @@
 /**
- * Synthesised sound effects (Web Audio, no asset files). Respect the user's
+ * Sound effects, played through Web Audio. Respect the user's
  * `preferences.sound` by calling setSoundEnabled() — SessionProvider does.
  *
  *   playSound('move');  'capture' | 'start' | 'end' | 'notify' | 'lowTime' | 'error' | 'challenge'
+ *
+ * A placed stone is a recording of real stones (assets/stones.wav, loaded in
+ * the background from page load), and a capture is that stone with the
+ * captured stones dropping into the lid. Everything else is synthesised in
+ * lib/soundSynth.ts, and so are the stones until the recording has loaded,
+ * or if it can't.
+ *
+ * Each sound that actually plays is announced as a `gir:sound` window event
+ * whose detail is its name.
  */
-export type SoundName = 'move' | 'capture' | 'start' | 'end' | 'notify' | 'lowTime' | 'error' | 'challenge';
+import stonesUrl from '../assets/stones.wav';
+import { renderLid, renderSound, type SoundName } from './soundSynth';
+
+export type { SoundName } from './soundSynth';
+
+/**
+ * assets/stones.wav holds this many takes of a stone, of equal length, back
+ * to back: each starts 2 ms before the stone lands and fades out to silence.
+ */
+export const RECORDED_TAKES = 8;
 
 let enabled = true;
 let ctx: AudioContext | null = null;
@@ -34,8 +52,9 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-// Unlock on the first interaction.
 if (typeof window !== 'undefined') {
+  loadStones();
+  // Unlock on the first interaction.
   const unlock = () => {
     gestureSeen = true;
     audio();
@@ -46,85 +65,97 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', unlock);
 }
 
-/** Wooden "clack": filtered noise burst + short low thump. */
-function clack(a: AudioContext, at: number, gain = 0.5): void {
-  const len = Math.floor(a.sampleRate * 0.05);
-  const buf = a.createBuffer(1, len, a.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
-  const src = a.createBufferSource();
-  src.buffer = buf;
-  const bp = a.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = 2200;
-  bp.Q.value = 1.4;
-  const g = a.createGain();
-  g.gain.value = gain;
-  src.connect(bp).connect(g).connect(a.destination);
-  src.start(at);
+/** The recorded stones, once fetched and decoded. */
+let recorded: AudioBuffer[] | null = null;
 
-  const osc = a.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(240, at);
-  osc.frequency.exponentialRampToValueAtTime(120, at + 0.06);
-  const og = a.createGain();
-  og.gain.setValueAtTime(gain * 0.6, at);
-  og.gain.exponentialRampToValueAtTime(0.001, at + 0.08);
-  osc.connect(og).connect(a.destination);
-  osc.start(at);
-  osc.stop(at + 0.09);
+/**
+ * Fetches and decodes the recorded stones in the background. An offline
+ * context decodes without waiting for a user gesture, so even the first
+ * stone is a recorded one; at the recording's own rate, so it isn't
+ * resampled until it plays.
+ */
+function loadStones(): void {
+  if (!('OfflineAudioContext' in window)) return;
+  const a = new OfflineAudioContext(1, 1, 48000);
+  fetch(stonesUrl)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.arrayBuffer();
+    })
+    .then((bytes) => a.decodeAudioData(bytes))
+    .then((sprite) => {
+      const len = Math.floor(sprite.length / RECORDED_TAKES);
+      const data = sprite.getChannelData(0);
+      recorded = Array.from({ length: RECORDED_TAKES }, (_, i) => {
+        const buf = a.createBuffer(1, len, sprite.sampleRate);
+        buf.copyToChannel(data.subarray(i * len, (i + 1) * len), 0);
+        return buf;
+      });
+    })
+    .catch((err) => console.warn('Recorded stones unavailable, synthesising them instead:', err));
 }
 
-function tone(a: AudioContext, freq: number, at: number, dur: number, gain = 0.18, type: OscillatorType = 'sine'): void {
-  const osc = a.createOscillator();
-  osc.type = type;
-  osc.frequency.value = freq;
+/** A synthesised sound, or the lid of a capture played after a recorded stone. */
+type Synth = SoundName | 'lid';
+
+/**
+ * How many takes of a synthesised sound to keep. Stones get several, each a
+ * little different, so a game doesn't click the same click over and over;
+ * the signals stay the same every time.
+ */
+const TAKES: Partial<Record<Synth, number>> = { move: 8, capture: 4, lid: 4 };
+
+const takes = new Map<Synth, AudioBuffer[]>();
+
+/** What each pool of takes played last. */
+const lastOf = new WeakMap<AudioBuffer[], AudioBuffer>();
+
+/** A random take from `pool`, never the one it gave last time. */
+function pick(pool: AudioBuffer[]): AudioBuffer {
+  let i = Math.floor(Math.random() * pool.length);
+  if (pool.length > 1 && pool[i] === lastOf.get(pool)) i = (i + 1) % pool.length;
+  lastOf.set(pool, pool[i]);
+  return pool[i];
+}
+
+/** A take of `name`: rendered on first use, one per play until the pool is full, then a random one. */
+function take(a: AudioContext, name: Synth): AudioBuffer {
+  let pool = takes.get(name);
+  if (!pool) takes.set(name, (pool = []));
+  if (pool.length < (TAKES[name] ?? 1)) {
+    const data = name === 'lid' ? renderLid(a.sampleRate) : renderSound(name, a.sampleRate);
+    const buf = a.createBuffer(1, data.length, a.sampleRate);
+    buf.copyToChannel(data, 0);
+    pool.push(buf);
+    lastOf.set(pool, buf);
+    return buf;
+  }
+  return pick(pool);
+}
+
+/** Plays `buf` now, a stone a little differently each time: pitch ±2 %, level 0 to −1.5 dB. */
+function start(a: AudioContext, buf: AudioBuffer, vary: boolean): void {
+  const src = a.createBufferSource();
+  src.buffer = buf;
   const g = a.createGain();
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(gain, at + 0.015);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  osc.connect(g).connect(a.destination);
-  osc.start(at);
-  osc.stop(at + dur + 0.02);
+  if (vary) {
+    src.playbackRate.value = 0.98 + Math.random() * 0.04;
+    g.gain.value = 0.84 + Math.random() * 0.16;
+  }
+  src.connect(g).connect(a.destination);
+  src.start();
 }
 
 export function playSound(name: SoundName): void {
   if (!enabled) return;
   const a = audio();
   if (!a) return;
-  const t = a.currentTime + 0.01;
-  switch (name) {
-    case 'move':
-      clack(a, t);
-      break;
-    case 'capture':
-      clack(a, t, 0.55);
-      clack(a, t + 0.07, 0.3);
-      clack(a, t + 0.12, 0.22);
-      break;
-    case 'start':
-      tone(a, 523, t, 0.18);
-      tone(a, 784, t + 0.12, 0.3);
-      break;
-    case 'end':
-      tone(a, 659, t, 0.2);
-      tone(a, 523, t + 0.15, 0.2);
-      tone(a, 392, t + 0.3, 0.45);
-      break;
-    case 'notify':
-      tone(a, 880, t, 0.12, 0.12);
-      tone(a, 1175, t + 0.09, 0.22, 0.1);
-      break;
-    case 'challenge':
-      tone(a, 587, t, 0.14, 0.14, 'triangle');
-      tone(a, 880, t + 0.12, 0.14, 0.14, 'triangle');
-      tone(a, 1175, t + 0.24, 0.3, 0.12, 'triangle');
-      break;
-    case 'lowTime':
-      tone(a, 1000, t, 0.06, 0.08, 'square');
-      break;
-    case 'error':
-      tone(a, 180, t, 0.15, 0.12, 'sawtooth');
-      break;
+  if (recorded && (name === 'move' || name === 'capture')) {
+    start(a, pick(recorded), true);
+    if (name === 'capture') start(a, take(a, 'lid'), true);
+  } else {
+    start(a, take(a, name), !!TAKES[name]);
   }
+  // Say what played, for anyone listening: the e2e suite checks sounds this way.
+  window.dispatchEvent(new CustomEvent('gir:sound', { detail: name }));
 }
