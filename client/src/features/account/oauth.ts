@@ -9,9 +9,17 @@
  *       /signup/finish?next=…             first time: choose a username
  *       /login?oauth=<outcome>&provider=… (login) or /settings?oauth=…&provider=… (link)
  */
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { OAUTH_PROVIDERS, type AuthProvidersResponse, type OAuthOutcome, type OAuthProvider, type OAuthStartRequest, type OAuthStartResponse } from '@gir/shared';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  OAUTH_PROVIDERS,
+  type AuthProvidersResponse,
+  type OAuthOutcome,
+  type OAuthProvider,
+  type OAuthStartRequest,
+  type OAuthStartResponse,
+  type SignInMethods,
+} from '@gir/shared';
 import { api } from '../../lib/api';
 
 export const PROVIDER_LABEL: Record<OAuthProvider, string> = { google: 'Google', apple: 'Apple' };
@@ -54,14 +62,16 @@ export interface OAuthResult {
   provider: OAuthProvider | null;
 }
 
-const OUTCOMES: readonly OAuthOutcome[] = ['connected', 'cancelled', 'expired', 'failed', 'in-use'];
+const OUTCOMES: readonly OAuthOutcome[] = ['connected', 'confirmed', 'wrong-account', 'not-connected', 'cancelled', 'expired', 'failed', 'in-use'];
 
 /**
  * The `?oauth=` result the server put on this page, read once; the
  * parameters are then taken out of the address so a reload doesn't repeat it.
  */
 export function useOAuthResult(): OAuthResult | null {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
   const raw = params.get('oauth');
   const providerParam = params.get('provider');
   const [result] = useState<OAuthResult | null>(() =>
@@ -74,8 +84,9 @@ export function useOAuthResult(): OAuthResult | null {
     const rest = new URLSearchParams(params);
     rest.delete('oauth');
     rest.delete('provider');
-    setParams(rest, { replace: true });
-  }, [params, setParams]);
+    // Keeps the #part (/settings?oauth=…#password).
+    navigate({ search: rest.size ? `?${rest}` : '', hash }, { replace: true });
+  }, [params, hash, navigate]);
   return result;
 }
 
@@ -85,6 +96,15 @@ export function oauthResultMessage({ outcome, provider }: OAuthResult): { kind: 
   switch (outcome) {
     case 'connected':
       return { kind: 'success', text: `You can now sign in with ${name}.` };
+    case 'confirmed':
+      return { kind: 'success', text: `Confirmed with ${name}. For the next few minutes you can change how you sign in.` };
+    case 'wrong-account':
+      return { kind: 'error', text: `That’s not the ${name} account connected to your Go in Row account.` };
+    case 'not-connected':
+      return {
+        kind: 'error',
+        text: `That ${name} account isn’t connected to any Go in Row account, so it can’t reset a password. Try another account, or sign in with your password.`,
+      };
     case 'cancelled':
       return { kind: 'info', text: `Signing in with ${name} was cancelled.` };
     case 'expired':
@@ -95,4 +115,25 @@ export function oauthResultMessage({ outcome, provider }: OAuthResult): { kind: 
     default:
       return { kind: 'error', text: `Signing in with ${name} didn’t work. Please try again.` };
   }
+}
+
+/**
+ * Whether this browser proved recently enough that it's the owner to change
+ * sign-in methods (SignInMethods.verifiedSecondsLeft, counted from when
+ * `methods` arrived, so this device's clock doesn't matter). Turns false by
+ * itself when the time is up. Only a guess for the page: the server decides.
+ */
+export function useRecentlyVerified(methods: Pick<SignInMethods, 'verifiedSecondsLeft'>): boolean {
+  const { verifiedSecondsLeft } = methods;
+  // A few seconds of margin, so a click right at the end doesn't fail on the server.
+  // Keyed on `methods`: each fresh answer from the server restarts the count.
+  const deadline = useMemo(() => (verifiedSecondsLeft ? Date.now() + (verifiedSecondsLeft - 5) * 1000 : 0), [methods]);
+  const [, expire] = useState(0);
+  useEffect(() => {
+    const left = deadline - Date.now();
+    if (left <= 0) return;
+    const timer = setTimeout(() => expire((n) => n + 1), Math.min(left + 50, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [deadline]);
+  return deadline > Date.now();
 }

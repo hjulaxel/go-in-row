@@ -4,18 +4,19 @@
  * reports "Saved" or the error.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import type { ConfirmMoves, Me, SignInMethods, UserProfile } from '@gir/shared';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import type { ConfirmMoves, Me, SignInMethods, SignOutOthersResponse, UserProfile } from '@gir/shared';
 import { useToast } from '../components/ui/Toast';
-import { errorMessage } from '../lib/api';
+import { api, ApiError, errorMessage } from '../lib/api';
 import { playSound } from '../lib/sound';
 import { useSession } from '../state/session';
 import { BioEditor } from '../features/account/BioEditor';
-import { ChangePasswordForm } from '../features/account/ChangePasswordForm';
 import { GuestPrompt } from '../features/account/GuestPrompt';
 import { useApiResource, useDocumentTitle } from '../features/account/hooks';
 import { NotificationSettings } from '../features/account/NotificationSettings';
-import { oauthResultMessage, useOAuthResult } from '../features/account/oauth';
+import { ConfirmIdentityModal } from '../features/account/ConfirmIdentityModal';
+import { oauthResultMessage, useOAuthResult, useRecentlyVerified } from '../features/account/oauth';
+import { PasswordSettings } from '../features/account/PasswordSettings';
 import { SignInMethodsSettings } from '../features/account/SignInMethodsSettings';
 import { BoardPreview, SaveIndicator, SettingRow, Switch, ThemePicker } from '../features/account/SettingsControls';
 import { usePreferenceSaver } from '../features/account/usePreferenceSaver';
@@ -152,16 +153,52 @@ function AccountSettings({ me }: { me: Me }) {
   const profile = useApiResource<UserProfile>(`/api/users/${encodeURIComponent(me.username)}`);
   const methods = useApiResource<SignInMethods>('/api/auth/identities');
   const [signingOut, setSigningOut] = useState(false);
+  const [signingOutOthers, setSigningOutOthers] = useState(false);
+  /** "Sign out other devices" waits for "Confirm it's you" (a copied cookie could otherwise keep signing the owner out). */
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const verified = useRecentlyVerified(methods.data ?? NOT_VERIFIED);
 
-  // Back from connecting Google or Apple (/settings?oauth=…).
+  // Back from connecting or confirming with Google or Apple (/settings?oauth=…).
+  // Good news only when the account says so too: anyone can link to /settings?oauth=connected.
   const oauthResult = useOAuthResult();
   const shownResult = useRef(false);
   useEffect(() => {
-    if (!oauthResult || shownResult.current) return;
+    if (!oauthResult || shownResult.current || !methods.data) return;
     shownResult.current = true;
+    const { outcome, provider } = oauthResult;
+    if (outcome === 'connected' && !methods.data.identities.some((i) => i.provider === provider)) return;
+    if (outcome === 'confirmed' && methods.data.verifiedWith !== provider) return;
     const { kind, text } = oauthResultMessage(oauthResult);
-    toast({ title: kind === 'success' ? 'Connected' : 'Not connected', body: text, kind });
-  }, [oauthResult, toast]);
+    const confirming = outcome === 'confirmed' || outcome === 'wrong-account';
+    const title = kind === 'success' ? (confirming ? 'Confirmed' : 'Connected') : confirming ? 'Not confirmed' : 'Not connected';
+    toast({ title, body: text, kind });
+  }, [oauthResult, methods.data, toast]);
+
+  const signOutOthers = async () => {
+    setSigningOutOthers(true);
+    try {
+      const { signedOut } = await api.post<SignOutOthersResponse>('/api/auth/sign-out-others');
+      toast({
+        title: signedOut ? `Signed out ${signedOut === 1 ? '1 other device' : `${signedOut} other devices`}` : 'No other devices were signed in',
+        kind: 'success',
+      });
+    } catch (err) {
+      // The server's clock decides: the confirmation ran out first.
+      if (err instanceof ApiError && err.status === 403 && methods.data) return setConfirmSignOut(true);
+      toast({ title: 'Couldn’t sign out other devices', body: errorMessage(err), kind: 'error' });
+    } finally {
+      setSigningOutOthers(false);
+    }
+  };
+
+  // /settings#password (after "Forgot password?"): show that part once it's there.
+  const { hash } = useLocation();
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (hash !== '#password' || !methods.data || scrolled.current) return;
+    scrolled.current = true;
+    document.getElementById('password')?.scrollIntoView({ block: 'start' });
+  }, [hash, methods.data]);
 
   return (
     <div className={styles.account}>
@@ -189,7 +226,7 @@ function AccountSettings({ me }: { me: Me }) {
       <div className={styles.subsection}>
         <h3 className={styles.subTitle}>Sign-in methods</h3>
         {methods.data ? (
-          <SignInMethodsSettings methods={methods.data} onChange={(m) => methods.setData(m)} />
+          <SignInMethodsSettings username={me.username} methods={methods.data} onChange={(m) => methods.setData(m)} />
         ) : methods.loading ? (
           <div className="spinner" role="status" aria-label="Loading sign-in methods" />
         ) : (
@@ -202,14 +239,22 @@ function AccountSettings({ me }: { me: Me }) {
         )}
       </div>
 
-      {methods.data?.hasPassword && (
-        <div className={styles.subsection}>
-          <h3 className={styles.subTitle}>Change password</h3>
-          <ChangePasswordForm username={me.username} />
+      {methods.data && (
+        <div className={styles.subsection} id="password">
+          <PasswordSettings username={me.username} methods={methods.data} onChanged={() => void methods.reload({ silent: true })} />
         </div>
       )}
 
-      <div className={styles.subsection}>
+      <div className={`${styles.subsection} ${styles.signOutRow}`}>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={signingOutOthers}
+          title="Ends every other browser’s sign-in to your account. This one stays signed in."
+          onClick={() => (verified || !methods.data ? void signOutOthers() : setConfirmSignOut(true))}
+        >
+          {signingOutOthers ? 'Signing out…' : 'Sign out other devices'}
+        </button>
         <button
           type="button"
           className="btn btn-danger btn-sm"
@@ -228,6 +273,21 @@ function AccountSettings({ me }: { me: Me }) {
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
       </div>
+      {methods.data && (
+        <ConfirmIdentityModal
+          open={confirmSignOut}
+          methods={methods.data}
+          username={me.username}
+          onConfirmed={(confirmed) => {
+            methods.setData(confirmed);
+            setConfirmSignOut(false);
+            void signOutOthers();
+          }}
+          onClose={() => setConfirmSignOut(false)}
+        />
+      )}
     </div>
   );
 }
+
+const NOT_VERIFIED: Pick<SignInMethods, 'verifiedSecondsLeft'> = { verifiedSecondsLeft: null };

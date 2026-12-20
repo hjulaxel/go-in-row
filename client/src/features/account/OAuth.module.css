@@ -120,3 +120,57 @@
 .methodOn {
   color: var(--good-text);
 }
+
+/* "Confirm it's you" */
+.confirmIntro {
+  margin-top: 0;
+}
+.confirmSubmit {
+  margin-top: 14px;
+}
+
+/* Settings: password, and "Forgot password?" on the sign-in page */
+.passwordNote {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0 0 12px;
+}
+.forgotNote {
+  margin-top: 14px;
+  margin-bottom: 0;
+}
+.inlineButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.forgot {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 13.5px;
+}
+.forgot p {
+  margin: 0 0 10px;
+}
+.forgot p:last-child {
+  margin-bottom: 0;
+}
+.forgot .inlineButtons {
+  margin: 0 0 10px;
+}
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+}

@@ -41,11 +41,13 @@ interface Jwk {
 /**
  * A provider's signing keys, fetched on first use and cached for an hour.
  * An unknown key id (the provider rotated its keys) refetches, at most once
- * a minute.
+ * a minute. When the provider's key endpoint fails, the keys already known
+ * stay in use and it is not asked again for 30 seconds.
  */
 export class JwksCache {
   private keys = new Map<string, KeyObject>();
   private fetchedAt = 0;
+  private failedAt = 0;
   private loading: Promise<void> | null = null;
 
   constructor(
@@ -54,8 +56,18 @@ export class JwksCache {
   ) {}
 
   async key(kid: string): Promise<KeyObject | null> {
-    const age = Date.now() - this.fetchedAt;
-    if (!this.fetchedAt || age > 3600_000 || (!this.keys.has(kid) && age > 60_000)) await this.refresh();
+    const now = Date.now();
+    const age = now - this.fetchedAt;
+    const due = !this.fetchedAt || age > 3600_000 || (!this.keys.has(kid) && age > 60_000);
+    if (due && now - this.failedAt > 30_000) {
+      try {
+        await this.refresh();
+      } catch (err) {
+        this.failedAt = Date.now();
+        if (!this.keys.has(kid)) throw err;
+        console.warn(`[auth] ${(err as Error).message}; using the keys fetched before`);
+      }
+    }
     return this.keys.get(kid) ?? null;
   }
 
@@ -67,12 +79,12 @@ export class JwksCache {
   }
 
   private async load(): Promise<void> {
-    const res = await this.fetchImpl(this.url, { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json' } });
+    const res = await this.fetchImpl(this.url, { signal: AbortSignal.timeout(10_000), redirect: 'error', headers: { accept: 'application/json' } });
     if (!res.ok) throw new TokenError(`JWKS ${this.url} answered ${res.status}`);
     const body = (await res.json()) as { keys?: Jwk[] };
     const keys = new Map<string, KeyObject>();
     for (const jwk of body.keys ?? []) {
-      if (jwk.kty !== 'RSA' || !jwk.kid || !jwk.n || !jwk.e || (jwk.use && jwk.use !== 'sig')) continue;
+      if (jwk.kty !== 'RSA' || !jwk.kid || !jwk.n || !jwk.e || (jwk.use && jwk.use !== 'sig') || (jwk.alg && jwk.alg !== 'RS256')) continue;
       try {
         keys.set(jwk.kid, createPublicKey({ key: { kty: 'RSA', n: jwk.n, e: jwk.e }, format: 'jwk' }));
       } catch {
@@ -100,7 +112,7 @@ export async function verifyIdToken(token: string, opts: VerifyOptions): Promise
   const parts = token.split('.');
   if (parts.length !== 3 || parts.some((p) => !/^[A-Za-z0-9_-]*$/.test(p))) throw new TokenError('not a JWS compact token');
   const [headerB64, payloadB64, signatureB64] = parts;
-  let header: { alg?: unknown; kid?: unknown };
+  let header: { alg?: unknown; kid?: unknown; crit?: unknown };
   let claims: IdTokenClaims;
   try {
     header = b64urlJson(headerB64) as typeof header;
@@ -111,6 +123,8 @@ export async function verifyIdToken(token: string, opts: VerifyOptions): Promise
   if (!header || typeof header !== 'object' || !claims || typeof claims !== 'object') throw new TokenError('unreadable header or payload');
   // Fixed algorithm: never let the token choose (no "none", no HS256 with a public key).
   if (header.alg !== 'RS256') throw new TokenError(`unexpected alg ${String(header.alg)}`);
+  // Extensions we'd have to understand (RFC 7515 4.1.11): we understand none.
+  if (header.crit !== undefined) throw new TokenError('unsupported crit header');
   if (typeof header.kid !== 'string' || !header.kid) throw new TokenError('no kid');
   const key = await opts.jwks.key(header.kid);
   if (!key) throw new TokenError(`unknown kid ${header.kid}`);

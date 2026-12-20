@@ -181,4 +181,26 @@ CREATE TABLE oauth_flows (
 CREATE INDEX oauth_flows_expires_idx ON oauth_flows (expires_at);
 `,
   },
+  {
+    // "Confirm it's you" (auth/session.ts: rotateSession confirmedWith): when and how a session
+    // last proved it's the account's owner; changing sign-in methods needs that
+    // to be recent. A provider connected to an existing account can confirm only
+    // after a day; the one an account was made with at once (from_signup).
+    // A first sign-in waiting for its username belongs to the session that ran it.
+    id: '004_session_verified',
+    sql: `
+ALTER TABLE sessions ADD COLUMN verified_at TIMESTAMPTZ;
+-- password | google | apple
+ALTER TABLE sessions ADD COLUMN verified_by TEXT;
+ALTER TABLE user_identities ADD COLUMN from_signup BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE oauth_flows ADD COLUMN session_id TEXT;
+CREATE INDEX oauth_flows_session_idx ON oauth_flows (session_id);
+-- Accounts made with Google/Apple before this have no password: their oldest identity is the one they were made with.
+UPDATE user_identities i SET from_signup = TRUE
+WHERE (SELECT u.password_hash FROM users u WHERE u.id = i.user_id) IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM user_identities j
+    WHERE j.user_id = i.user_id AND (j.created_at, j.provider) < (i.created_at, i.provider));
+`,
+  },
 ];

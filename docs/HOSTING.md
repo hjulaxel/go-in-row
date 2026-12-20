@@ -180,6 +180,15 @@ Players who already have an account connect Google or Apple under
 **Settings → Account → Sign-in methods**. The site keeps only the
 provider's user id: no e-mail address, no name.
 
+This is also how a forgotten password is reset: "Forgot password?" on the
+Sign in page leads to signing in with a connected Google or Apple account,
+after which Settings lets the player choose a new password without the old
+one, for 10 minutes. A provider connected to an existing account can do this
+only once it has been connected for 24 hours (one the account was made with
+can at once), which gives the owner a day to notice a provider they didn't
+connect and disconnect it. Players without a connected provider can't reset a password
+(there is no e-mail address to send a link to).
+
 The address the provider sends people back to is
 `PUBLIC_URL` + `/api/auth/oauth/google/callback` (or `/apple/callback`).
 It must match what you register below exactly. With `PUBLIC_URL` at
@@ -254,6 +263,9 @@ replace them in the consoles if they leak.
 | Socket hijacking | In production, Socket.IO refuses handshakes from another site's pages; client messages are capped at 64 KB. |
 | Proxies | `TRUST_PROXY` (default `1`: Railway's edge) decides whose `X-Forwarded-*` headers count, for client addresses and HTTPS detection. |
 | Google / Apple sign-in | `server/src/auth/oauth/`: the server runs the authorization code flow itself. A random `state` tied to the browser by an HttpOnly cookie (stops sign-in CSRF), single-use flows that expire in 10 minutes, PKCE (Google), a `nonce`, and the ID token checked (RS256 signature against the provider's published keys, issuer, audience, expiry). Return paths are checked to stay on this site. |
+| Changing how an account signs in | Connecting or disconnecting Google/Apple, and a new password without the old one, need "Confirm it's you" in that browser in the last 10 minutes: the password, or Google/Apple already connected (only a provider for a new password). Just being signed in doesn't count, so a stolen session cookie alone can't change how the account signs in. A provider connected to an existing account can't confirm for its first 24 hours: someone who briefly has a signed-in, confirmed browser and connects their own Google can't use it at once, and the owner has a day to notice it under Sign-in methods and disconnect it. Password checks (confirming and changing the password together) are limited to 5 wrong per browser session, and 30 wrong per address and account, per 10 minutes; failed logins to 10 per address per 10 minutes (an IPv6 address counts by its /64 network). All are counted before the check, so parallel guesses get no more. |
+| Sessions | The browser gets a new session token, and the old one stops working, when a guest becomes an account, when it confirms it's you, and on a password change, disconnecting a provider or "Sign out other devices" (these three also sign out every other device; "Sign out other devices" needs "Confirm it's you", so a copied cookie can't keep signing the owner out). A copy of the cookie taken before a confirmation never shares it, and those steps end it. A request that started before its session ended can't bring it back. A Google/Apple sign-in in progress belongs to the session that started it and is dropped on logout. A login racing a password change, or a Google/Apple sign-in racing that provider's disconnection, doesn't outlive it. |
+| Known limit | Anyone who can use a browser signed in to the owner's Google or Apple account can confirm with it in one click, and so reset the password: Google and Apple offer no reliable way to make the person sign in again. This is the same for any site that signs in with Google or Apple; players should lock their devices. |
 
 Already in place before: session tokens stored only as SHA-256 hashes,
 `HttpOnly; Secure; SameSite=Lax` cookies, salted password hashing, per-address

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sleep, startTestServer, type TestServer } from '../testing/harness';
-import { AUTH_IP_LIMITS } from './routes';
+import { AUTH_IP_LIMITS, resetLoginLimits } from './routes';
 
 let srv: TestServer;
 beforeAll(async () => {
@@ -74,14 +74,22 @@ describe('auth & sessions', () => {
     const here = await srv.client();
     await here.register('Changer');
     const hereSocket = await here.socket();
+    const hereClosed = new Promise<string>((resolve) => hereSocket.once('disconnect', (reason) => resolve(reason)));
     const elsewhere = await srv.client();
     await elsewhere.login('Changer');
     const elsewhereSocket = await elsewhere.socket();
     const closed = new Promise<string>((resolve) => elsewhereSocket.once('disconnect', (reason) => resolve(reason)));
+    const before = here.cookie;
     await here.post('/api/me/password', { currentPassword: 'secret123', newPassword: 'secret456' });
     expect(await closed).toBe('io server disconnect');
+    // This browser stays signed in with a new token (copies of the old one end); its tab reconnects.
+    expect(await hereClosed).toBe('io server disconnect');
+    expect(here.cookie).not.toBe(before);
+    expect((await here.session()).username).toBe('Changer');
+    const again = await here.socket();
     await sleep(50);
-    expect(hereSocket.connected).toBe(true);
+    expect(again.connected).toBe(true);
+    expect((await elsewhere.session()).isGuest).toBe(true);
   });
 
   it('limits new guest sessions and sign-ups per IP (local requests are exempt)', async () => {
@@ -102,4 +110,18 @@ describe('auth & sessions', () => {
     }
     expect(last).toBe(429);
   }, 60_000);
+  it('wrong logins are limited per address, bursts included; right ones don\u2019t count', async () => {
+    resetLoginLimits();
+    const c = await srv.client();
+    await c.register('BurstTarget');
+    const other = await srv.client();
+    // Right passwords give their attempt back.
+    for (let i = 0; i < 12; i++) await other.login('BurstTarget');
+    const burst = await Promise.all(
+      Array.from({ length: 25 }, (_, i) => other.request('POST', '/api/auth/login', { username: 'BurstTarget', password: `guess-${i}` })),
+    );
+    expect(burst.filter((r) => r.status === 401)).toHaveLength(10);
+    expect(burst.filter((r) => r.status === 429)).toHaveLength(15);
+    resetLoginLimits();
+  });
 });

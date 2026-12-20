@@ -45,10 +45,11 @@ describe('verifyIdToken', () => {
     await expect(verifyIdToken(signRs256(claims({ iat: NOW + 600 }), privateKey, 'k1'), opts())).rejects.toThrow(/future/);
   });
 
-  it('refuses tokens that choose their own algorithm', async () => {
+  it('refuses tokens that choose their own algorithm, or need extensions', async () => {
     const payload = enc(claims());
     await expect(verifyIdToken(`${enc({ alg: 'none', kid: 'k1' })}.${payload}.`, opts())).rejects.toThrow(/alg/);
     await expect(verifyIdToken(`${enc({ alg: 'HS256', kid: 'k1' })}.${payload}.c2ln`, opts())).rejects.toThrow(/alg/);
+    await expect(verifyIdToken(`${enc({ alg: 'RS256', kid: 'k1', crit: ['exp'] })}.${payload}.c2ln`, opts())).rejects.toThrow(/crit/);
   });
 
   it('refuses tampered, unsigned and malformed tokens', async () => {
@@ -81,6 +82,44 @@ describe('verifyIdToken', () => {
     expect(fetches).toBe(1);
     await expect(verifyIdToken(signRs256(claims(), privateKey, 'rotated'), opts(cache))).rejects.toThrow(/unknown kid/);
     expect(fetches).toBe(1); // fetched less than a minute ago
+  });
+
+  it('skips keys published for another algorithm', async () => {
+    const cache = new JwksCache('https://issuer.example/jwks', (async () =>
+      new Response(JSON.stringify({ keys: [{ ...jwk, kid: 'ps', alg: 'PS256' }, { ...jwk, kid: 'rs', alg: 'RS256' }] }))) as typeof fetch);
+    expect(await cache.key('ps')).toBeNull();
+    expect(await cache.key('rs')).not.toBeNull();
+  });
+
+  it('never follows redirects, and keeps the known keys when the provider is down', async () => {
+    const inits: RequestInit[] = [];
+    let down = false;
+    const cache = new JwksCache('https://issuer.example/jwks', (async (_url: string, init: RequestInit) => {
+      inits.push(init);
+      if (down) return new Response('oops', { status: 503 });
+      return new Response(JSON.stringify({ keys: [jwk] }));
+    }) as unknown as typeof fetch);
+    expect(await cache.key('k1')).not.toBeNull();
+    expect(inits[0].redirect).toBe('error');
+    // An hour later the provider's key endpoint fails: the keys fetched before still work…
+    down = true;
+    const realNow = Date.now;
+    const warn = console.warn;
+    console.warn = () => undefined;
+    try {
+      Date.now = () => realNow() + 3700_000;
+      expect(await cache.key('k1')).not.toBeNull();
+      expect(inits).toHaveLength(2);
+      // …and it isn't asked again at once.
+      expect(await cache.key('k1')).not.toBeNull();
+      expect(inits).toHaveLength(2);
+      // An unknown key still fails.
+      Date.now = () => realNow() + 3800_000;
+      await expect(cache.key('unknown')).rejects.toThrow(/503/);
+    } finally {
+      Date.now = realNow;
+      console.warn = warn;
+    }
   });
 
   it('works against a real HTTP key set', async () => {
@@ -130,6 +169,9 @@ describe('providers from the environment', () => {
       expect(appleProvider({ ...base, APPLE_PRIVATE_KEY: 'garbage' })).toBeNull();
       const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ format: 'pem', type: 'pkcs8' }).toString();
       expect(appleProvider({ ...base, APPLE_PRIVATE_KEY: rsa })).toBeNull();
+      // Apple's keys are P-256; another curve would only fail later, at Apple.
+      const p384 = generateKeyPairSync('ec', { namedCurve: 'P-384' }).privateKey.export({ format: 'pem', type: 'pkcs8' }).toString();
+      expect(appleProvider({ ...base, APPLE_PRIVATE_KEY: p384 })).toBeNull();
     } finally {
       console.error = error;
     }

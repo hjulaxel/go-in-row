@@ -222,3 +222,10 @@
     padding: 7px 6px;
   }
 }
+
+/* Account: "Sign out other devices" and "Sign out" */
+.signOutRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

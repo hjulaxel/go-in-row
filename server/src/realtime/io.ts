@@ -11,6 +11,7 @@ import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents } from '@gir/shared';
 import { config } from '../config';
+import { db } from '../db';
 import { bus } from '../lib/bus';
 import { userFromCookieHeader } from '../auth/session';
 import { HttpError, UserError } from '../lib/http';
@@ -63,6 +64,16 @@ export function emitToUser<E extends keyof ServerToClientEvents>(
 export function disconnectSessions(sessionIds: string[]): void {
   if (!io) return;
   for (const id of sessionIds) io.in(sessionRoom(id)).disconnectSockets(true);
+}
+
+/**
+ * disconnectSessions once the response has gone out: when this browser's own
+ * session was rotated (auth/session.ts rotateSession), its tab reloads the
+ * session after the disconnect and must already have the new cookie.
+ */
+export function disconnectSessionsAfter(res: { once(event: 'close', fn: () => void): unknown }, sessionIds: (string | null)[]): void {
+  const ids = sessionIds.filter((id): id is string => !!id);
+  if (ids.length) res.once('close', () => disconnectSessions(ids));
 }
 
 /* ---------------- presence ---------------- */
@@ -143,7 +154,17 @@ export function createIo(httpServer: HttpServer): GameServer {
 
   io.on('connection', (socket) => {
     const { userId, sessionId } = socket.data;
-    if (sessionId) socket.join(sessionRoom(sessionId));
+    if (sessionId) {
+      socket.join(sessionRoom(sessionId));
+      // Ended between the handshake's check and the join (a sign-out or a new
+      // token at that moment): disconnectSessions missed this socket.
+      void db
+        .one('SELECT 1 FROM sessions WHERE id = $1', [sessionId])
+        .then((row) => {
+          if (!row) socket.disconnect(true);
+        })
+        .catch(() => undefined);
+    }
     if (userId) {
       socket.join(userRoom(userId));
       markConnected(userId);

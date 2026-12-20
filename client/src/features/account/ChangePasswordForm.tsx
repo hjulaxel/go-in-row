@@ -1,6 +1,8 @@
 /**
  * Change password (POST /api/me/password): current / new / confirm, checked
- * on the client first, server errors shown on the right field.
+ * on the client first, server errors shown on the right field. With
+ * `withoutCurrent` (just signed in with Google or Apple: a forgotten
+ * password, or a first one) only new / confirm.
  */
 import { useRef, useState, type FormEvent } from 'react';
 import type { ChangePasswordRequest } from '@gir/shared';
@@ -11,7 +13,7 @@ import styles from './Settings.module.css';
 
 type Field = 'current' | 'next' | 'confirm';
 
-export function ChangePasswordForm({ username }: { username: string }) {
+export function ChangePasswordForm({ username, withoutCurrent, onDone }: { username: string; withoutCurrent?: boolean; onDone?: () => void }) {
   const [values, setValues] = useState<Record<Field, string>>({ current: '', next: '', confirm: '' });
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -29,10 +31,10 @@ export function ChangePasswordForm({ username }: { username: string }) {
     e.preventDefault();
     if (saving) return;
     const found: Partial<Record<Field, string>> = {};
-    if (!values.current) found.current = 'Enter your current password.';
+    if (!withoutCurrent && !values.current) found.current = 'Enter your current password.';
     const nextError = newPasswordError(values.next, username);
     if (nextError) found.next = nextError;
-    else if (values.next === values.current) found.next = 'Choose a password different from the current one.';
+    else if (!withoutCurrent && values.next === values.current) found.next = 'Choose a password different from the current one.';
     const confirmError = confirmPasswordError(values.next, values.confirm);
     if (confirmError) found.confirm = confirmError;
     setErrors(found);
@@ -44,13 +46,14 @@ export function ChangePasswordForm({ username }: { username: string }) {
     }
     setSaving(true);
     try {
-      const body: ChangePasswordRequest = { currentPassword: values.current, newPassword: values.next };
+      const body: ChangePasswordRequest = withoutCurrent ? { newPassword: values.next } : { currentPassword: values.current, newPassword: values.next };
       await api.post('/api/me/password', body);
       setValues({ current: '', next: '', confirm: '' });
       setDone(true);
+      onDone?.();
     } catch (err) {
       const message = errorMessage(err);
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403 || /current/i.test(message))) {
+      if (!withoutCurrent && err instanceof ApiError && (err.status === 401 || err.status === 403 || /current/i.test(message))) {
         setErrors({ current: message });
         refs.current.current?.focus();
       } else if (err instanceof ApiError && err.status === 400 && /password/i.test(message)) {
@@ -98,14 +101,14 @@ export function ChangePasswordForm({ username }: { username: string }) {
       )}
       {done && (
         <div className="alert alert-success" role="status">
-          Password changed. Use the new one next time you sign in.
+          Password saved. Use it next time you sign in; your other devices were signed out.
         </div>
       )}
-      {field('current', 'Current password', 'current-password')}
+      {!withoutCurrent && field('current', 'Current password', 'current-password')}
       {field('next', 'New password', 'new-password')}
       {field('confirm', 'Confirm new password', 'new-password')}
       <button type="submit" className="btn btn-primary" disabled={saving}>
-        {saving ? 'Saving…' : 'Change password'}
+        {saving ? 'Saving…' : withoutCurrent ? 'Save password' : 'Change password'}
       </button>
     </form>
   );

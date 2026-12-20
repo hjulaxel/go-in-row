@@ -61,6 +61,9 @@ export function safeNextPath(next: string | null | undefined, fallback = '/'): s
   if (!next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return fallback;
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f\\]/.test(next)) return fallback;
+  // No empty or dot segments in the path ("/.//evil.example" would resolve to "//evil.example").
+  const path = next.split(/[?#]/, 1)[0].replace(/%2e/gi, '.');
+  if (path.includes('//') || /(^|\/)\.\.?(\/|$)/.test(path)) return fallback;
   if (/^\/(login|signup)(?:[/?#]|$)/i.test(next)) return fallback;
   return next;
 }

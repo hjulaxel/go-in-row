@@ -2,26 +2,26 @@ import { Router } from 'express';
 import type { SessionResponse } from '@gir/shared';
 import { db } from '../db';
 import { conflict, HttpError, route, str, unauthorized } from '../lib/http';
-import { disconnectSessions } from '../realtime/io';
+import { disconnectSessions, disconnectSessionsAfter } from '../realtime/io';
 import { RateLimiter } from '../social/rateLimit';
 import { createGuestUser, findUserByUsername, isUniqueViolation, toMe, type UserRow } from '../users/repo';
 import { openAccount } from './accounts';
-import { spendIpAllowance } from './limits';
-import { oauthRoutes } from './oauth/routes';
+import { ipKey, spendIpAllowance } from './limits';
+import { forgetOAuthFlows, oauthRoutes } from './oauth/routes';
 import { hashPassword, verifyPassword } from './password';
-import { createSession, destroySession } from './session';
+import { createSession, destroySession, justRotated, rotateSession } from './session';
 import { validateNewPassword, validateNewUsername } from './validation';
 
-// Tiny in-memory brute-force guard: 10 failed logins per IP per 10 minutes.
-const failures = new Map<string, { count: number; resetAt: number }>();
-function checkThrottle(ip: string): void {
-  const f = failures.get(ip);
-  if (f && f.resetAt > Date.now() && f.count >= 10) throw new HttpError(429, 'Too many attempts. Try again in a few minutes.');
-}
-function recordFailure(ip: string): void {
-  const f = failures.get(ip);
-  if (!f || f.resetAt < Date.now()) failures.set(ip, { count: 1, resetAt: Date.now() + 600_000 });
-  else f.count++;
+/**
+ * Brute-force guard: 10 wrong logins per IP per 10 minutes. Each attempt is
+ * counted before the (slow) password check and given back when it was
+ * right, so parallel guesses can't all slip past the limit.
+ */
+const loginAttempts = new RateLimiter(10, 10 * 60_000);
+
+/** Tests. */
+export function resetLoginLimits(): void {
+  loginAttempts.clear();
 }
 
 /**
@@ -47,9 +47,11 @@ export function authRouter(): Router {
     '/session',
     route(async (req, res): Promise<SessionResponse> => {
       if (req.user) return { user: toMe(req.user) };
+      // A tab whose request crossed this browser's new token: it retries with the new cookie.
+      if (justRotated(req)) throw conflict('Your session was just renewed. Try again.');
       spendIpAllowance(newGuests, req.ip, 'Too many new visitors from your network. Try again later.');
       const guest = await createGuestUser();
-      await createSession(res, guest.id);
+      await createSession(req, res, guest.id);
       return { user: toMe(guest) };
     }),
   );
@@ -74,9 +76,12 @@ export function authRouter(): Router {
         if (isUniqueViolation(err)) throw conflict('That username is taken.');
         throw err;
       }
-      if (!opened.upgraded) {
-        if (req.user) await destroySession(req, res);
-        await createSession(res, opened.user.id);
+      if (opened.upgraded) {
+        // The guest's session (perhaps copied) doesn't carry over: a new one.
+        disconnectSessionsAfter(res, await rotateSession(req, res, opened.user.id, { endOthers: true, currentMayBeGone: true }));
+      } else {
+        if (req.user) disconnectSessionsAfter(res, [await destroySession(req, res)]);
+        await createSession(req, res, opened.user.id);
       }
       return { user: toMe(opened.user) };
     }),
@@ -85,17 +90,19 @@ export function authRouter(): Router {
   r.post(
     '/auth/login',
     route(async (req, res): Promise<SessionResponse> => {
-      const ip = req.ip ?? 'unknown';
-      checkThrottle(ip);
+      const ip = ipKey(req.ip ?? 'unknown');
       const username = str(req.body, 'username', { max: 40 }).trim();
       const password = str(req.body, 'password', { max: 300 });
+      if (!loginAttempts.take(ip)) throw new HttpError(429, 'Too many attempts. Try again in a few minutes.');
       const user = await findUserByUsername(username);
-      if (!user || user.is_guest || user.is_bot || !(await verifyPassword(password, user.password_hash))) {
-        recordFailure(ip);
+      if (!user || user.is_guest || user.is_bot || !user.password_hash || !(await verifyPassword(password, user.password_hash))) {
         throw unauthorized('Wrong username or password.');
       }
-      if (req.user) await destroySession(req, res);
-      await createSession(res, user.id);
+      loginAttempts.refund(ip);
+      // The session here (another account's) ends, sockets included.
+      if (req.user) disconnectSessionsAfter(res, [await destroySession(req, res)]);
+      // Not if the password changed while it was being checked (that signs everyone out).
+      if (!(await createSession(req, res, user.id, { whilePasswordIs: user.password_hash }))) throw unauthorized('Wrong username or password.');
       return { user: toMe(user) };
     }),
   );
@@ -108,6 +115,8 @@ export function authRouter(): Router {
     '/auth/logout',
     route(async (req, res) => {
       const sessionId = req.sessionId;
+      // A Google/Apple sign-up left unfinished in this browser goes too.
+      await forgetOAuthFlows(req, res);
       await destroySession(req, res);
       if (sessionId) disconnectSessions([sessionId]);
       return { ok: true };

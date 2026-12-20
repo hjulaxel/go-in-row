@@ -92,10 +92,17 @@ export interface AuthProvidersResponse {
  * server's callback; the callback redirects to the page it lands on:
  *  - `login`: signed in → `next`; first time with this provider →
  *    `/signup/finish?next=…` to choose a username; failure → `/login?oauth=<OAuthOutcome>`.
- *  - `link` (account only): `/settings?oauth=<OAuthOutcome>&provider=<provider>`.
+ *  - `recover` ("Forgot password?"): like `login`, and the sign-in counts as
+ *    "Confirm it's you" (SignInMethods.verifiedWith); never makes an account
+ *    (`/login?oauth=not-connected` instead).
+ *  - `link`, `confirm` (account only): `/settings?oauth=<OAuthOutcome>&provider=<provider>`.
  */
 export interface OAuthStartRequest {
-  intent: 'login' | 'link';
+  /**
+   * `link`: connect the provider (needs a recent "Confirm it's you").
+   * `confirm`: "Confirm it's you" with a provider already connected (SignInMethods.verifiedWith).
+   */
+  intent: 'login' | 'recover' | 'link' | 'confirm';
   /** In-app path to return to after signing in. */
   next?: string;
 }
@@ -106,6 +113,9 @@ export interface OAuthStartResponse {
 /** The `?oauth=` value the callback puts on the page it redirects to. */
 export type OAuthOutcome =
   | 'connected' // link: the provider account is now a way to sign in
+  | 'confirmed' // confirm: this browser may change sign-in methods and set a new password for a while
+  | 'wrong-account' // confirm: that provider account is not the one connected to this account
+  | 'not-connected' // recover: that provider account signs in to no account
   | 'cancelled' // the person cancelled at the provider
   | 'expired' // too slow, started in another tab, or the session changed
   | 'failed' // the provider's answer could not be checked
@@ -121,10 +131,41 @@ export interface OAuthCompleteRequest {
   username: string;
 }
 
-/** GET /api/auth/identities, DELETE /api/auth/identities/:provider (account only). */
+/**
+ * Changing how an account signs in (connecting or disconnecting a provider,
+ * setting a password without the current one) needs "Confirm it's you" in
+ * this browser in the last RECENT_SIGN_IN_MINUTES: the password
+ * (POST /api/auth/confirm), or a provider connected to the account
+ * (OAuthStartRequest intent `confirm` or `recover`). Signing in alone doesn't count.
+ */
+export const RECENT_SIGN_IN_MINUTES = 10;
+
+/**
+ * A provider connected to an existing account can confirm it's you only
+ * after this long (the one an account was made with can at once), so a
+ * thief who manages to connect their own can't use it straight away.
+ */
+export const NEW_PROVIDER_HOURS = 24;
+
+/** GET /api/auth/identities, DELETE /api/auth/identities/:provider, POST /api/auth/confirm (account only). */
 export interface SignInMethods {
   hasPassword: boolean;
-  identities: { provider: OAuthProvider; linkedAt: string }[];
+  /** `canConfirm`: it can "Confirm it's you" (and reset the password); false for NEW_PROVIDER_HOURS after connecting it. */
+  identities: { provider: OAuthProvider; linkedAt: string; canConfirm: boolean }[];
+  /** How this browser last confirmed it's the account's owner, while that is recent; else null. */
+  verifiedWith: 'password' | OAuthProvider | null;
+  /** For how many more seconds `verifiedWith` counts (by the server's clock, when it answered). */
+  verifiedSecondsLeft: number | null;
+}
+
+/** POST /api/auth/confirm → SignInMethods: confirm with the password (verifiedWith = 'password'). */
+export interface ConfirmPasswordRequest {
+  password: string;
+}
+
+/** POST /api/auth/sign-out-others (account only): every other browser of the account is signed out. */
+export interface SignOutOthersResponse {
+  signedOut: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -183,9 +224,15 @@ export interface ProfilePatch {
   bio?: string;
 }
 
-/** POST /api/me/password */
+/**
+ * POST /api/me/password. Without `currentPassword` it sets a new password
+ * (a forgotten one, or a first one for an account made with Google/Apple):
+ * allowed only within RECENT_SIGN_IN_MINUTES of confirming it's you in this
+ * browser with a provider connected to the account (SignInMethods.verifiedWith).
+ * Either way every other session of the account is signed out.
+ */
 export interface ChangePasswordRequest {
-  currentPassword: string;
+  currentPassword?: string;
   newPassword: string;
 }
 

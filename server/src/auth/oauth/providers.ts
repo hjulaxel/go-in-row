@@ -70,7 +70,7 @@ export function appleProvider(env: Env): ProviderConfig | null {
     console.error('[auth] APPLE_PRIVATE_KEY is not a readable private key; Sign in with Apple is off:', (err as Error).message);
     return null;
   }
-  if (key.asymmetricKeyType !== 'ec') {
+  if (key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
     console.error('[auth] APPLE_PRIVATE_KEY must be the .p8 (EC P-256) key from Apple; Sign in with Apple is off');
     return null;
   }

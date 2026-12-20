@@ -3,38 +3,58 @@
  * Apple accounts that sign in to this account. Connect sends the browser to
  * the provider (it comes back to /settings?oauth=…); Disconnect asks first,
  * and the last way to sign in can't be removed (the server refuses too).
+ * Both need "Confirm it's you" in this browser in the last few minutes;
+ * without it, ConfirmIdentityModal comes first. Disconnecting signs out the
+ * account's other devices.
  */
 import { useState } from 'react';
 import { OAUTH_PROVIDERS, type OAuthProvider, type SignInMethods } from '@gir/shared';
 import { useToast } from '../../components/ui/Toast';
-import { api, errorMessage } from '../../lib/api';
+import { api, ApiError, errorMessage } from '../../lib/api';
+import { ConfirmIdentityModal } from './ConfirmIdentityModal';
 import { ConfirmModal } from './ConfirmModal';
 import { ProviderButton } from './OAuthButtons';
-import { PROVIDER_LABEL, startOAuth, useAuthProviders } from './oauth';
+import { PROVIDER_LABEL, startOAuth, useAuthProviders, useRecentlyVerified } from './oauth';
 import { ProviderLogo } from './ProviderLogo';
 import styles from './OAuth.module.css';
 
 const since = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
-export function SignInMethodsSettings({ methods, onChange }: { methods: SignInMethods; onChange(methods: SignInMethods): void }) {
+type Action = { kind: 'connect' | 'disconnect'; provider: OAuthProvider };
+
+export function SignInMethodsSettings(props: { username: string; methods: SignInMethods; onChange(methods: SignInMethods): void }) {
+  const { username, methods, onChange } = props;
   const configured = useAuthProviders();
   const toast = useToast();
   const [connecting, setConnecting] = useState<OAuthProvider | null>(null);
   const [confirm, setConfirm] = useState<OAuthProvider | null>(null);
   const [removing, setRemoving] = useState(false);
+  /** Waiting for "Confirm it's you". */
+  const [needsConfirm, setNeedsConfirm] = useState<Action | null>(null);
 
+  const verified = useRecentlyVerified(methods);
   const linked = new Map(methods.identities.map((i) => [i.provider, i]));
   // Providers on offer, plus any still linked from before.
   const shown = OAUTH_PROVIDERS.filter((p) => configured?.includes(p) || linked.has(p));
   const ways = methods.identities.length + (methods.hasPassword ? 1 : 0);
+
+  const run = (action: Action) => (action.kind === 'connect' ? void connect(action.provider) : setConfirm(action.provider));
+  /**
+   * Run `action`, after "Confirm it's you" when this browser hasn't signed in
+   * recently. (A guess from the clock here; a 403 from the server also leads
+   * to "Confirm it's you".)
+   */
+  const guarded = (action: Action) => (verified ? run(action) : setNeedsConfirm(action));
 
   const connect = async (provider: OAuthProvider) => {
     setConnecting(provider);
     try {
       await startOAuth(provider, 'link', '/settings');
     } catch (err) {
-      toast({ title: `Couldn’t connect ${PROVIDER_LABEL[provider]}`, body: errorMessage(err), kind: 'error' });
       setConnecting(null);
+      // The server's clock decides: its confirmation ran out first.
+      if (err instanceof ApiError && err.status === 403) return setNeedsConfirm({ kind: 'connect', provider });
+      toast({ title: `Couldn’t connect ${PROVIDER_LABEL[provider]}`, body: errorMessage(err), kind: 'error' });
     }
   };
 
@@ -45,7 +65,12 @@ export function SignInMethodsSettings({ methods, onChange }: { methods: SignInMe
       toast({ title: `${PROVIDER_LABEL[provider]} disconnected`, kind: 'success' });
       setConfirm(null);
     } catch (err) {
-      toast({ title: `Couldn’t disconnect ${PROVIDER_LABEL[provider]}`, body: errorMessage(err), kind: 'error' });
+      if (err instanceof ApiError && err.status === 403) {
+        setConfirm(null);
+        setNeedsConfirm({ kind: 'disconnect', provider });
+      } else {
+        toast({ title: `Couldn’t disconnect ${PROVIDER_LABEL[provider]}`, body: errorMessage(err), kind: 'error' });
+      }
     } finally {
       setRemoving(false);
     }
@@ -86,7 +111,7 @@ export function SignInMethodsSettings({ methods, onChange }: { methods: SignInMe
                   disabled={onlyWay}
                   title={onlyWay ? `${PROVIDER_LABEL[p]} is the only way to sign in to your account` : undefined}
                   aria-label={`Disconnect ${PROVIDER_LABEL[p]}`}
-                  onClick={() => setConfirm(p)}
+                  onClick={() => guarded({ kind: 'disconnect', provider: p })}
                 >
                   Disconnect
                 </button>
@@ -97,7 +122,7 @@ export function SignInMethodsSettings({ methods, onChange }: { methods: SignInMe
                   label={`Connect ${PROVIDER_LABEL[p]}`}
                   busy={connecting === p}
                   disabled={connecting !== null}
-                  onClick={() => void connect(p)}
+                  onClick={() => guarded({ kind: 'connect', provider: p })}
                 >
                   {connecting === p ? 'Opening…' : 'Connect'}
                 </ProviderButton>
@@ -107,6 +132,18 @@ export function SignInMethodsSettings({ methods, onChange }: { methods: SignInMe
         })}
       </ul>
       {configured !== null && shown.length === 0 && <p className="small muted">Signing in with Google or Apple isn’t available on this server.</p>}
+      <ConfirmIdentityModal
+        open={needsConfirm !== null}
+        methods={methods}
+        username={username}
+        onConfirmed={(confirmed) => {
+          onChange(confirmed);
+          const action = needsConfirm;
+          setNeedsConfirm(null);
+          if (action) run(action);
+        }}
+        onClose={() => setNeedsConfirm(null)}
+      />
       <ConfirmModal
         open={confirm !== null}
         title={confirm ? `Disconnect ${PROVIDER_LABEL[confirm]}?` : ''}
@@ -116,7 +153,12 @@ export function SignInMethodsSettings({ methods, onChange }: { methods: SignInMe
         onConfirm={() => confirm && void disconnect(confirm)}
         onClose={() => setConfirm(null)}
       >
-        {confirm && <p>You won’t be able to sign in with {PROVIDER_LABEL[confirm]} any more. You can connect it again later.</p>}
+        {confirm && (
+          <p>
+            You won’t be able to sign in with {PROVIDER_LABEL[confirm]} any more, and your other devices will be signed out. You can connect it
+            again later.
+          </p>
+        )}
       </ConfirmModal>
     </>
   );

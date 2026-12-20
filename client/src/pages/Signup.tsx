@@ -11,6 +11,7 @@ import { ApiError, errorMessage } from '../lib/api';
 import { useSession } from '../state/session';
 import { useDocumentTitle } from '../features/account/hooks';
 import { OAuthButtons } from '../features/account/OAuthButtons';
+import { PROVIDER_LABEL, useAuthProviders } from '../features/account/oauth';
 import { PasswordInput } from '../features/account/PasswordInput';
 import { SignedInNotice } from '../features/account/SignedInNotice';
 import { FieldMessage, useUsernameAvailability } from '../features/account/UsernameField';
@@ -26,6 +27,7 @@ export default function Signup() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNextPath(params.get('next'));
+  const providers = useAuthProviders();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -183,7 +185,9 @@ export default function Signup() {
             </div>
 
             <p className={styles.note}>
-              We don’t ask for an email address, so there is no password reset. Pick a password you’ll remember.
+              {providers?.length
+                ? `We don’t ask for an e-mail address. To be able to reset a forgotten password, connect ${providers.map((p) => PROVIDER_LABEL[p]).join(' or ')} in Settings later.`
+                : 'We don’t ask for an e-mail address, so there is no password reset. Pick a password you’ll remember.'}
             </p>
 
             <button type="submit" className={`btn btn-primary btn-lg btn-block ${styles.submit}`} disabled={submitting}>

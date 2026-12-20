@@ -70,6 +70,8 @@ async function deleteGuestBatch(online: string[]): Promise<[number, number]> {
 /** One cleanup pass. Exported for tests. */
 export async function runHousekeeping(): Promise<HousekeepingResult> {
   const sessions = (await db.query('DELETE FROM sessions WHERE expires_at < now() RETURNING id')).length;
+  // Google/Apple sign-ins never finished (auth/oauth/routes.ts).
+  await db.query('DELETE FROM oauth_flows WHERE expires_at < now()');
   const online = onlineUserIds();
   let guests = 0;
   for (let batch = 0; batch < MAX_BATCHES_PER_RUN; batch++) {

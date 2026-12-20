@@ -66,11 +66,57 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   (`/signup/finish`) and upgrades the guest in place, like a password
   sign-up; later ones sign straight in. Signed-in players connect or
   disconnect providers in Settings; the last way to sign in can't be
-  removed. Accounts made this way have no password (password sign-in and
-  password change don't apply to them). A flow in progress lives in
+  removed. Accounts made this way have no password until they add one. A
+  flow in progress lives in
   `oauth_flows`, tied to the browser by the `gir_oauth` cookie
   (HttpOnly, SameSite=Lax, path `/api/auth/oauth`). Tests use a fake
   provider (`src/testing/fakeOAuthProvider.ts`, `configureOAuth`).
+- **Confirm it's you** (`sessions.verified_at/verified_by`, `auth/session.ts`):
+  only an explicit confirmation marks the session, for
+  `RECENT_SIGN_IN_MINUTES` (10): `POST /api/auth/confirm` (password), a
+  `confirm` flow with a connected provider, or a `recover` flow ("Forgot
+  password?" on the login page, which signs in with a connected provider and
+  confirms in one go). Signing in, registering and finishing a sign-up don't,
+  so a stolen session cookie alone can't change how the account signs in.
+  Connecting or disconnecting a provider needs a confirmation (any kind);
+  setting a password without the current one needs one made with a provider
+  (the way to reset a forgotten password: no e-mail is kept). A provider
+  connected to an existing account can confirm only after `NEW_PROVIDER_HOURS`
+  (24), counted at the moment it confirms; the one the account was made with
+  (`user_identities.from_signup`) can at once. Password checks on
+  `/api/auth/confirm` and `/api/me/password` share `ACCOUNT_PASSWORD_LIMITS`
+  (`auth/limits.ts`): 5 wrong per session per 10 min (per session, so a copied
+  cookie guessing can't lock the owner out elsewhere) and 30 wrong per address
+  and account per 10 min (so a neighbour on the same network can't block
+  others); both counted before the slow hash, so a burst can't get more.
+- **Sessions** (`rotateSession`): the browser gets a new token, and the old
+  one stops working, when a guest becomes an account, on every confirmation,
+  and on a password change, disconnecting a provider and
+  `POST /api/auth/sign-out-others` (these three also end every other session
+  of the user; signing out others needs a confirmation, or a copied cookie
+  could keep signing the owner out). A cookie copied before a confirmation
+  is the same session, so it never shares that confirmation, and the usual
+  "secure my account" steps end it. Rotations run with the account row
+  locked and only while the session still exists (a request that started
+  before its session ended can't bring it back), with the password change or
+  provider removal in the same transaction, and only if the password or
+  provider just checked is still the account's. Sockets of ended sessions
+  close after the response; the tab reloads its session with the new cookie
+  and reconnects (`GET /api/session` with a token replaced in the last 20
+  seconds answers 409 instead of making a guest, so another tab's crossing
+  request can't sign the browser out; a second rotation from such a tab gets
+  409 "try again"). Signing in to another account in a browser also closes
+  the old session's sockets. Sign-ins in progress (`oauth_flows`) belong to
+  the session that started them, move with its new token, and are dropped on
+  sign-in and logout. A login racing a password change, or a Google/Apple
+  sign-in racing that provider's disconnection, fails rather than outliving
+  it.
+- **Known limit:** whoever can use a browser that is signed in to the
+  owner's Google or Apple account can confirm with it in one click (the
+  providers offer no reliable way to force signing in again), and so reset
+  the password, as with any site that signs in with Google or Apple. The
+  24-hour rule only delays a provider someone else connected; the owner can
+  see it under Sign-in methods and disconnect it.
 - Guests may play casual real-time/unlimited games (lobby, open challenge
   links, the computer). Rated games, correspondence, friends, direct challenges
   and notifications history require an account.
@@ -190,20 +236,22 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 
 | Method & path | Body → Response | Owner |
 | --- | --- | --- |
-| `GET /api/session` | → `SessionResponse` (creates guest + cookie if needed; 429 after 300 new guests per IP per hour) | foundation |
+| `GET /api/session` | → `SessionResponse` (creates guest + cookie if needed; 409 for a token replaced in the last 20 seconds: retry; 429 after 300 new guests per IP per hour) | foundation |
 | `POST /api/auth/register` | `RegisterRequest` → `SessionResponse` (409 name taken, also when two register it at once; 429 after 30 sign-ups per IP per hour) | foundation |
-| `POST /api/auth/login` | `LoginRequest` → `SessionResponse` | foundation |
-| `POST /api/auth/logout` | → `{ok}` (also closes the session's sockets) | foundation |
+| `POST /api/auth/login` | `LoginRequest` → `SessionResponse` (401 wrong; 429 after 10 wrong per IP per 10 min; doesn't count as confirming it's you) | foundation |
+| `POST /api/auth/logout` | → `{ok}` (also closes the session's sockets and drops its sign-ins in progress, a sign-up waiting for its username included) | foundation |
+| `POST /api/auth/sign-out-others` | → `SignOutOthersResponse` (account; 403 without a recent confirmation; 429 after 10 per account per 10 min; ends every other session of the user and closes their sockets; a new token here) | foundation |
 | `GET /api/auth/providers` | → `AuthProvidersResponse` (the providers set up on this server) | foundation |
-| `POST /api/auth/oauth/:provider/start` | `OAuthStartRequest` → `OAuthStartResponse` (`{url}` of the provider's sign-in page; `link` needs an account; 409 already linked; 429 after 60 starts per IP per 10 min) | foundation |
-| `GET /api/auth/oauth/:provider/callback` | the provider's redirect → `303` to `next`, `/signup/finish?next=…`, or `/login?oauth=<OAuthOutcome>&provider=…` (`/settings?…` for `link`) | foundation |
-| `GET /api/auth/oauth/pending` | → `OAuthPendingResponse` (a first sign-in waiting for its username; 404 none) | foundation |
-| `POST /api/auth/oauth/complete` | `OAuthCompleteRequest` → `SessionResponse` (creates the account, upgrading the guest; 409 name taken or provider account already has one; 410 expired; counts as a sign-up for the IP limit) | foundation |
+| `POST /api/auth/oauth/:provider/start` | `OAuthStartRequest` → `OAuthStartResponse` (`{url}` of the provider's sign-in page; `link` and `confirm` need an account; `link`: 409 already linked, 403 without a recent confirmation; `confirm`: 409 provider not connected or connected less than 24 hours ago; `recover` lands on `/login?oauth=not-connected` when the provider account belongs to no account; 429 after 60 starts per IP per 10 min) | foundation |
+| `GET /api/auth/oauth/:provider/callback` | the provider's redirect → `303` to `next`, `/signup/finish?next=…`, or `/login?oauth=<OAuthOutcome>&provider=…` (`/settings?…` for `link` and `confirm`; a wrong `state` changes nothing) | foundation |
+| `GET /api/auth/oauth/pending` | → `OAuthPendingResponse` (a first sign-in waiting for its username, for the session that started it; 404 none) | foundation |
+| `POST /api/auth/oauth/complete` | `OAuthCompleteRequest` → `SessionResponse` (creates the account, upgrading the guest and rotating its session; 409 name taken or provider account already has one; 410 expired; counts as a sign-up for the IP limit) | foundation |
 | `GET /api/auth/identities` | → `SignInMethods` (account) | foundation |
-| `DELETE /api/auth/identities/:provider` | → `SignInMethods` (account; 409 when it is the last way to sign in) | foundation |
+| `DELETE /api/auth/identities/:provider` | → `SignInMethods` (account; 403 without a recent confirmation; 409 when it is the last way to sign in; a new session token here, every other session signed out and disconnected) | foundation |
+| `POST /api/auth/confirm` | `ConfirmPasswordRequest` → `SignInMethods` (account; confirms it's you and gives the browser a new session token; 400 wrong or no password; 409 the password changed meanwhile; 429 past `ACCOUNT_PASSWORD_LIMITS`, shared with `/api/me/password`) | foundation |
 | `PATCH /api/me/preferences` | `PreferencesPatch` → `SessionResponse` (guests too) | social |
 | `PATCH /api/me/profile` | `ProfilePatch` → `UserProfile` (account) | social |
-| `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account; signs out and disconnects every other session) | social |
+| `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account; without `currentPassword` only after a recent confirmation with a connected provider, else 403; 429 shares the wrong-password limit with `/api/auth/confirm`; a new session token here, every other session signed out and disconnected) | social |
 | `GET /api/users?search=al` | → `PublicUser[]` (≤10, registered users + bots, prefix match) | social |
 | `GET /api/users/:username` | → `UserProfile` | social |
 | `GET /api/leaderboard` | → `LeaderboardEntry[]` (top 100; humans with ≥1 rated game, plus house bots) | social |

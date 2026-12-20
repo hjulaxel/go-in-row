@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, errorMessage } from '../lib/api';
 import { useSession } from '../state/session';
+import { ForgotPassword } from '../features/account/ForgotPassword';
 import { useDocumentTitle } from '../features/account/hooks';
 import { OAuthButtons } from '../features/account/OAuthButtons';
 import { oauthResultMessage, useAuthProviders, useOAuthResult } from '../features/account/oauth';
@@ -13,6 +14,7 @@ import { PasswordInput } from '../features/account/PasswordInput';
 import { SignedInNotice } from '../features/account/SignedInNotice';
 import { safeNextPath } from '../features/account/validation';
 import styles from '../features/account/Auth.module.css';
+import oauthStyles from '../features/account/OAuth.module.css';
 
 export default function Login() {
   useDocumentTitle('Sign in');
@@ -26,6 +28,7 @@ export default function Login() {
   const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   /** Set while our own sign-in completes, so we navigate on instead of flashing "already signed in". */
@@ -112,9 +115,20 @@ export default function Login() {
             )}
           </div>
           <div className={styles.field}>
-            <label htmlFor="login-password" className="form-label">
-              Password
-            </label>
+            <div className={styles.labelRow}>
+              <label htmlFor="login-password" className="form-label">
+                Password
+              </label>
+              <button
+                type="button"
+                className={oauthStyles.linkButton}
+                aria-expanded={forgotOpen}
+                aria-controls={forgotOpen ? 'login-forgot' : undefined}
+                onClick={() => setForgotOpen((o) => !o)}
+              >
+                Forgot password?
+              </button>
+            </div>
             <PasswordInput
               ref={passwordRef}
               id="login-password"
@@ -135,6 +149,7 @@ export default function Login() {
               </div>
             )}
           </div>
+          {forgotOpen && <ForgotPassword id="login-forgot" providers={providers} />}
           <button type="submit" className={`btn btn-primary btn-lg btn-block ${styles.submit}`} disabled={submitting}>
             {submitting ? 'Signing in…' : 'Sign in'}
           </button>

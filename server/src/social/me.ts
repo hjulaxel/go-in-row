@@ -6,23 +6,22 @@
  *   POST  /api/me/password     ChangePasswordRequest → { ok }           (account)
  *
  * Changing the password signs out every other session of the account and
- * closes their sockets.
+ * closes their sockets. Without the current password (forgotten, or an
+ * account made with Google/Apple that has none yet) it takes "Confirm it's
+ * you" with a connected provider in the last few minutes (auth/session.ts).
  */
 import { Router } from 'express';
 import type { SessionResponse, UserProfile } from '@gir/shared';
-import { verifyPassword, hashPassword } from '../auth/password';
+import { checkAccountPassword, resetAccountPasswordLimits } from '../auth/limits';
+import { hashPassword } from '../auth/password';
 import { validateNewPassword } from '../auth/validation';
-import { requireAccount, requireUser } from '../auth/session';
+import { requireAccount, requireRecentVerification, requireUser, rotateSession } from '../auth/session';
 import { db } from '../db';
-import { badRequest, HttpError, route, str } from '../lib/http';
-import { disconnectSessions } from '../realtime/io';
+import { badRequest, route, str } from '../lib/http';
+import { disconnectSessionsAfter } from '../realtime/io';
 import { toMe, type UserRow } from '../users/repo';
 import { buildProfile } from './players';
-import { RateLimiter } from './rateLimit';
 import { normalizeBio, parsePreferencesPatch } from './validation';
-
-/** Wrong current-password attempts per account per window. */
-const passwordFailures = new RateLimiter(5, 10 * 60_000);
 
 export function meRouter(): Router {
   const r = Router();
@@ -62,26 +61,40 @@ export function meRouter(): Router {
 
   r.post(
     '/me/password',
-    route(async (req) => {
+    route(async (req, res) => {
       const user = requireAccount(req);
-      const currentPassword = str(req.body, 'currentPassword', { max: 300 });
+      const currentPassword = str(req.body, 'currentPassword', { optional: true, max: 300 });
       const newPassword = str(req.body, 'newPassword', { max: 300 });
-      if (passwordFailures.isLimited(user.id)) throw new HttpError(429, 'Too many attempts. Try again in a few minutes.');
-      if (!user.password_hash) throw badRequest('Your account has no password: you sign in with Google or Apple.');
-      if (!(await verifyPassword(currentPassword, user.password_hash))) {
-        passwordFailures.hit(user.id);
-        throw badRequest('Your current password is not correct.');
+      if (!currentPassword) {
+        // A new password without the old one: only right after confirming with Google or Apple.
+        await requireRecentVerification(req, {
+          providerOnly: true,
+          message: 'To set a password without the current one, continue with Google or Apple first.',
+        });
+        validateNewPassword(newPassword);
+      } else {
+        if (!user.password_hash) throw badRequest('Your account has no password: you sign in with Google or Apple.');
+        if (!(await checkAccountPassword(req, user.id, currentPassword, user.password_hash))) {
+          throw badRequest('Your current password is not correct.');
+        }
+        validateNewPassword(newPassword);
+        if (newPassword === currentPassword) throw badRequest('Choose a new password that differs from the current one.');
       }
-      passwordFailures.reset(user.id);
-      validateNewPassword(newPassword);
-      if (newPassword === currentPassword) throw badRequest('Choose a new password that differs from the current one.');
       const hash = await hashPassword(newPassword);
-      const signedOut = await db.tx(async (q) => {
-        await q.query('UPDATE users SET password_hash = $2 WHERE id = $1', [user.id, hash]);
-        // Sign out everywhere else; this browser stays signed in.
-        return q.query<{ id: string }>('DELETE FROM sessions WHERE user_id = $1 AND id <> $2 RETURNING id', [user.id, req.sessionId ?? '']);
+      // In one transaction with the account locked: the password is still the
+      // one checked (no lost update with a change racing this one), every other
+      // session ends, copies of this browser's cookie included, and a password
+      // sign-in racing it either waits and ends here or fails (createSession
+      // whilePasswordIs).
+      const ended = await rotateSession(req, res, user.id, {
+        endOthers: true,
+        keepConfirmation: true,
+        whilePasswordIs: user.password_hash,
+        alsoDo: async (q) => {
+          await q.query('UPDATE users SET password_hash = $2 WHERE id = $1', [user.id, hash]);
+        },
       });
-      disconnectSessions(signedOut.map((s) => s.id));
+      disconnectSessionsAfter(res, ended);
       return { ok: true };
     }),
   );
@@ -91,5 +104,5 @@ export function meRouter(): Router {
 
 /** Reset in-memory state (tests / shutdown). */
 export function resetPasswordLimits(): void {
-  passwordFailures.clear();
+  resetAccountPasswordLimits();
 }
