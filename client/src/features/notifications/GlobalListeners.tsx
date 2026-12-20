@@ -3,16 +3,18 @@
  *
  * - 'user:gameStart': sound; real-time/unlimited games (and games the user
  *   started here or was waiting for on a challenge page) open immediately,
- *   Lichess style; other correspondence games get a toast with an Open button. When the tab is
- *   hidden: desktop notification (if enabled) and a blinking title — people
- *   often wait in the lobby in another tab.
+ *   Lichess style, with a short "bob joined your game" toast when someone
+ *   else started it; other correspondence games get a toast with an Open
+ *   button. When the tab is hidden: desktop notification (if enabled) and a
+ *   blinking title — people often wait in the lobby in another tab.
  * - 'user:challenge': incoming challenges get a sticky toast with Accept /
- *   Decline / View, removed when the challenge stops being pending; the
- *   sender hears about declines.
+ *   Decline / View, removed when the challenge stops being pending or its
+ *   page is opened; the sender hears about declines.
  * - 'user:notification': toast + sound (except for things another listener or
- *   the current page already shows), desktop notification when hidden.
+ *   the current page already shows), desktop notification and (for turns) a
+ *   blinking title when hidden — also for the game open in a hidden tab.
  */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { AppNotification, Challenge, GameStartPayload } from '@gir/shared';
 import { useToast } from '../../components/ui/Toast';
@@ -22,7 +24,7 @@ import { flashTitle, showDesktopNotification } from '../../lib/notify';
 import { useSocketEvent } from '../../lib/socket';
 import { playSound } from '../../lib/sound';
 import { usePreferences, useSession } from '../../state/session';
-import { NOTIFICATION_TITLES, notificationTarget, plainName } from './describe';
+import { challengeIdOfPath, gameStartToastTitle, NOTIFICATION_TITLES, notificationAlerts, notificationTarget, plainName } from './describe';
 import { expectOwnGameStart, isOwnGameStart, openGame } from './ownGameStart';
 
 export function GlobalListeners() {
@@ -46,12 +48,16 @@ export function GlobalListeners() {
     const summary = `vs ${plainName(p.opponent)} · ${timeControlLabel(p.timeControl)}`;
     // Someone waiting on a challenge page is expecting exactly this game.
     const waitingOnChallenge = pathRef.current.startsWith('/challenge/');
-    const opensDirectly = p.timeControl.kind !== 'correspondence' || isOwnGameStart() || waitingOnChallenge;
+    const own = isOwnGameStart();
+    const opensDirectly = p.timeControl.kind !== 'correspondence' || own || waitingOnChallenge;
+    const toastTitle = gameStartToastTitle(p, { own, opensDirectly });
     if (opensDirectly) {
       openGame(navigate, p.gameId);
-    } else if (pathRef.current !== path) {
+      // Say who joined: the page change alone is easy to miss (and the sound may be blocked).
+      if (toastTitle) toast({ title: toastTitle, body: timeControlLabel(p.timeControl), kind: 'game', duration: 8000 });
+    } else if (toastTitle && pathRef.current !== path) {
       toast({
-        title: 'Your correspondence game has started',
+        title: toastTitle,
         body: summary,
         kind: 'game',
         duration: 15_000,
@@ -63,6 +69,17 @@ export function GlobalListeners() {
       flashTitle('Your game started');
     }
   });
+
+  // Opening a challenge's page (from the bell, a link…) replaces its sticky toast:
+  // the page has the same Accept / Decline buttons.
+  useEffect(() => {
+    const id = challengeIdOfPath(location.pathname);
+    const dismiss = id ? challengeToasts.current.get(id) : undefined;
+    if (id && dismiss) {
+      dismiss();
+      challengeToasts.current.delete(id);
+    }
+  }, [location.pathname]);
 
   const respond = async (c: Challenge, action: 'accept' | 'decline') => {
     challengeToasts.current.delete(c.id);
@@ -123,25 +140,20 @@ export function GlobalListeners() {
   });
 
   useSocketEvent('user:notification', (n: AppNotification) => {
-    // Shown by the dedicated listeners above (with richer actions).
-    if (n.kind === 'challenge' || n.kind === 'challengeDeclined' || n.kind === 'gameStarted') return;
-    // The game page already shows turns and results of the game being viewed.
-    const viewingGame = !!n.gameId && pathRef.current === `/game/${n.gameId}`;
-    if (viewingGame && (n.kind === 'yourTurn' || n.kind === 'gameOver')) return;
-
+    const alerts = notificationAlerts(n, { path: pathRef.current, hidden: document.hidden });
     const target = notificationTarget(n);
     const title = NOTIFICATION_TITLES[n.kind];
-    playSound('notify');
-    toast({
-      title,
-      body: n.text,
-      kind: n.kind === 'yourTurn' ? 'game' : 'info',
-      actions: target && target !== pathRef.current ? [{ label: 'Open', primary: true, onClick: () => navigate(target) }] : undefined,
-    });
-    if (document.hidden) {
-      desktop(title, n.text, `notification-${n.id}`, () => target && navigate(target));
-      if (n.kind === 'yourTurn') flashTitle('Your turn');
+    if (alerts.toast) {
+      playSound('notify');
+      toast({
+        title,
+        body: n.text,
+        kind: n.kind === 'yourTurn' ? 'game' : 'info',
+        actions: target && target !== pathRef.current ? [{ label: 'Open', primary: true, onClick: () => navigate(target) }] : undefined,
+      });
     }
+    if (alerts.desktop) desktop(title, n.text, `notification-${n.id}`, () => target && navigate(target));
+    if (alerts.flash) flashTitle(alerts.flash);
   });
 
   return null;

@@ -1,27 +1,18 @@
 /**
- * Challenges module (part of the lobby area): mounts the REST routes and runs
- * the periodic expiry sweep. Registered by lobby/index.ts.
+ * Challenges module (part of the lobby area): mounts the REST routes and
+ * expires pending challenges on time (one timer for the earliest expiry,
+ * see service.ts; reads also expire lazily). Registered by lobby/index.ts.
  */
 import type { Router } from 'express';
 import { challengesRouter } from './routes';
-import { expireDueChallenges, resetChallengeLimits } from './service';
+import { resetChallengeLimits, startChallengeExpiry, stopChallengeExpiry } from './service';
 
-/** How often overdue challenges are marked expired (reads also expire lazily). */
-const SWEEP_INTERVAL_MS = 60_000;
-
-let sweepTimer: NodeJS.Timeout | null = null;
-
-export function registerChallenges(api: Router): void {
+export async function registerChallenges(api: Router): Promise<void> {
   api.use(challengesRouter());
-  stopChallenges();
-  sweepTimer = setInterval(() => {
-    expireDueChallenges().catch((err) => console.error('[challenges] expiry sweep failed', err));
-  }, SWEEP_INTERVAL_MS);
-  sweepTimer.unref();
+  await startChallengeExpiry();
 }
 
 export function stopChallenges(): void {
-  if (sweepTimer) clearInterval(sweepTimer);
-  sweepTimer = null;
+  stopChallengeExpiry();
   resetChallengeLimits();
 }

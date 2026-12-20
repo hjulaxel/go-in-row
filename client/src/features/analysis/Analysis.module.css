@@ -1,27 +1,28 @@
 /* Analysis board — layout follows Lichess: board on the left, tools on the right. */
 
-.page {
-  max-width: 1360px;
-}
-
+/*
+ * Same width as every other page. The board column is exactly as wide as the
+ * board plus the eval-bar slot beside it (reserved even while the engine is
+ * off, so turning it on doesn't move the board); the tools take the rest.
+ */
 .layout {
+  --board-max: max(320px, calc(100vh - var(--topbar-h) - 160px));
+  --eval-slot: 22px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  grid-template-columns: minmax(0, calc(var(--board-max) + var(--eval-slot))) minmax(300px, 1fr);
   gap: var(--gap);
   align-items: start;
 }
 
 .main {
-  --board-max: max(320px, calc(100vh - var(--topbar-h) - 160px));
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 10px;
   min-width: 0;
 }
-.main > * {
-  width: 100%;
-  max-width: calc(var(--board-max) + 22px);
+/* Header, notices and the status line end at the board's edge, not the eval bar's. */
+.main > :not(.boardRow) {
+  margin-right: var(--eval-slot);
 }
 
 .side {
@@ -33,10 +34,8 @@
 
 @media (max-width: 920px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .main {
     --board-max: 100vw;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -124,6 +123,10 @@
   outline-offset: 3px;
 }
 
+.evalSlot {
+  width: 14px;
+  flex-shrink: 0;
+}
 .evalBar {
   position: relative;
   width: 14px;
@@ -214,8 +217,10 @@
 .engineInfo {
   min-width: 0;
   line-height: 1.3;
+  cursor: pointer;
 }
 .engineName {
+  display: block;
   color: var(--text-bright);
   font-size: 13px;
 }
@@ -600,8 +605,13 @@
   gap: 8px;
 }
 .linkRow :global(.form-control) {
+  min-width: 0;
   font-size: 13px;
   padding: 6px 9px;
+}
+.linkRow :global(.btn) {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* ---------------- page-level messages ---------------- */

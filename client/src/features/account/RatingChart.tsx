@@ -18,7 +18,14 @@ const DOTS_UP_TO = 40;
 
 const tooltipDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-export function RatingChart({ points }: { points: readonly RatingPoint[] }) {
+export function RatingChart({
+  points,
+  provisional = false,
+}: {
+  points: readonly RatingPoint[];
+  /** The rating is provisional: show "1500?" like the profile header. */
+  provisional?: boolean;
+}) {
   // Always the outermost element, so the width observer survives empty ⇄ chart changes.
   const wrapRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(wrapRef, 640);
@@ -61,7 +68,7 @@ export function RatingChart({ points }: { points: readonly RatingPoint[] }) {
         <div className={styles.empty}>
           {data.length === 1 ? (
             <span>
-              Rating <strong>{data[0].rating}</strong>. The chart appears after a few rated games.
+              Rating <strong>{`${data[0].rating}${provisional ? '?' : ''}`}</strong>. The chart appears after a few rated games.
             </span>
           ) : (
             'No rated games yet.'

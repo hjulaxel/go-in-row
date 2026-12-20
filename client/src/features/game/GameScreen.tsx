@@ -346,6 +346,7 @@ export function GameScreen({ gameId }: { gameId: string }) {
               latestPly={latestPly}
               optimisticPly={optimisticPly}
               onSelect={select}
+              over={!active}
               className={styles.moves}
             />
             <div className={styles.controls}>

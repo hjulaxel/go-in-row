@@ -136,6 +136,16 @@ export interface HouseBot {
 
 const byId = new Map<string, HouseBot>();
 const byName = new Map<string, HouseBot>();
+/** House bots fill the lobby (HOUSE_BOTS on). Off: bots only play when asked to. */
+let lobbyBots = false;
+
+export function setLobbyBotsEnabled(on: boolean): void {
+  lobbyBots = on;
+}
+
+export function lobbyBotsEnabled(): boolean {
+  return lobbyBots;
+}
 
 function clampLevel(level: number | null | undefined): number {
   const n = Number(level ?? 4);
@@ -236,7 +246,7 @@ export function listHouseBots(opts: { includeRetired?: boolean } = {}): HouseBot
   return [...byId.values()].filter((b) => opts.includeRetired || !b.retired).sort((a, b) => a.level - b.level || a.username.localeCompare(b.username));
 }
 
-/** Number of active house bots (counted as "online" in the lobby counters). */
+/** Number of active house bots (counted as "online" in the lobby counters while they fill the lobby). */
 export function activeBotCount(): number {
   let n = 0;
   for (const b of byId.values()) if (!b.retired) n++;

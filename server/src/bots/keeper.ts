@@ -6,10 +6,14 @@
  *    3–10 minutes and replaced by another bot;
  *  - keeps 1–2 rated correspondence bot seeks (1–3 days per move);
  *  - runs 2 bot-vs-bot showcase games to watch (casual 5+3 or 10+5),
- *    restarting one 20–60 s after it ends — but starts none while no human
- *    has been online for a while (no point burning CPU for nobody);
+ *    restarting one 20–60 s after it ends;
  *  - lets an idle bot of similar rating accept a human seek that allows bots
  *    once it has waited 30–60 s (correspondence: 2–10 minutes).
+ *
+ * Once no human has been online for `idleAfterMs` the keeper rests: no new
+ * showcase games and no seek churn (each new seek reads the database), so an
+ * empty server goes quiet and Railway can put it to sleep. The next human to
+ * connect nudges it awake. Waiting human seeks are still accepted.
  *
  * A bot that is playing a live game never holds a lobby seek (the lobby
  * withdraws seeks when a live game starts; the keeper only picks idle bots).
@@ -58,7 +62,7 @@ export interface KeeperTiming {
   showcaseRestartMs: Range;
   acceptLiveSeekAfterMs: Range;
   acceptCorrespondenceSeekAfterMs: Range;
-  /** No new showcase games once no human has been online for this long. */
+  /** No new showcase games and no seek churn once no human has been online for this long. */
   idleAfterMs: number;
 }
 
@@ -177,9 +181,12 @@ export class LobbyKeeper {
       const { live, correspondence } = this.deps.lobby.listSeekRecords();
       this.forgetExpiries([...live, ...correspondence]);
       await this.step('accept waiting seeks', () => this.acceptWaitingSeeks(now));
-      await this.step('live seeks', () => this.maintainLiveSeeks(now));
-      await this.step('correspondence seeks', () => this.maintainCorrespondenceSeeks(now));
-      await this.step('showcase games', () => this.maintainShowcases(now));
+      const resting = now - this.lastHumanAt > this.timing.idleAfterMs;
+      if (!resting) {
+        await this.step('live seeks', () => this.maintainLiveSeeks(now));
+        await this.step('correspondence seeks', () => this.maintainCorrespondenceSeeks(now));
+      }
+      await this.step('showcase games', () => this.maintainShowcases(now, resting));
     } finally {
       this.ticking = false;
     }
@@ -231,8 +238,8 @@ export class LobbyKeeper {
         await this.deps.lobby.acceptSeek(bot.id, seek.id);
         this.acceptAt.delete(seek.id);
       } catch (err) {
-        // Taken meanwhile, or the owner is busy: look again on a later tick.
-        this.acceptAt.set(seek.id, now + this.timing.tickMs);
+        // Taken meanwhile, or the owner is busy: look again later (correspondence: minutes later).
+        this.acceptAt.set(seek.id, now + (seek.correspondence ? this.roll(this.timing.acceptCorrespondenceSeekAfterMs) : this.timing.tickMs));
         if (!(err instanceof Error) || !/no longer available/i.test(err.message)) {
           console.warn(`[keeper] ${bot.username} could not accept seek ${seek.id}: ${(err as Error).message}`);
         }
@@ -329,7 +336,7 @@ export class LobbyKeeper {
 
   /* ---------------- showcase games ---------------- */
 
-  private async maintainShowcases(now: number): Promise<void> {
+  private async maintainShowcases(now: number, resting: boolean): Promise<void> {
     const liveGames = this.deps.games.listLiveGames(200);
     const active = new Set(liveGames.map((g) => g.id));
     if (!this.showcaseRecovered) {
@@ -339,7 +346,7 @@ export class LobbyKeeper {
     }
     for (const id of this.showcase) if (!active.has(id)) this.showcase.delete(id);
 
-    if (now < this.nextShowcaseAt || now - this.lastHumanAt > this.timing.idleAfterMs) return;
+    if (now < this.nextShowcaseAt || resting) return;
     const missing = this.timing.showcaseGames - this.showcase.size;
     for (let i = 0; i < missing && !this.stopped; i++) {
       const pair = this.pickShowcasePair();

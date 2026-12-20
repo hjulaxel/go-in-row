@@ -135,7 +135,7 @@ function RatingBox({ profile }: { profile: UserProfile }) {
           </dl>
         )}
       </div>
-      {profile.user.isGuest ? <p className="faint">Guests play casual games only, so they have no rating.</p> : <RatingChart points={profile.ratingHistory} />}
+      {profile.user.isGuest ? <p className="muted">Guests play casual games only, so they have no rating.</p> : <RatingChart points={profile.ratingHistory} provisional={profile.user.provisional} />}
     </section>
   );
 }

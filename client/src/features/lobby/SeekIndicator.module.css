@@ -1,0 +1,75 @@
+.pill {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 28px;
+  font-size: 12.5px;
+  background: var(--surface-2);
+  border: 1px solid rgba(98, 153, 36, 0.55);
+  border-radius: 14px;
+  animation: pillIn 0.2s ease-out;
+}
+@keyframes pillIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+.link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 4px 0 10px;
+  color: var(--text-bright);
+  white-space: nowrap;
+}
+.link:hover {
+  color: #fff;
+}
+.pulse {
+  width: 8px;
+  height: 8px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+.cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 100%;
+  padding: 0 4px 0 0;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: 0 14px 14px 0;
+  cursor: pointer;
+}
+.cancel:hover:not(:disabled) {
+  color: var(--bad-text);
+}
+.cancel:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 560px) {
+  .word {
+    display: none;
+  }
+}

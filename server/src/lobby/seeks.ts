@@ -13,8 +13,9 @@
  * gets "Seek no longer available".
  */
 import { normalizeTimeControl, type ColorChoice, type CreateSeekRequest, type PublicUser, type Seek, type TimeControl } from '@gir/shared';
+import { BOT_CORRESPONDENCE_LIMIT_MESSAGE, botCorrespondenceLimitReached } from '../bots/routes';
 import { db } from '../db';
-import { createGame, currentLiveGameId } from '../games/service';
+import { createGame, currentLiveGameId, reserveForLiveGame } from '../games/service';
 import { newId } from '../lib/ids';
 import { UserError } from '../lib/http';
 import { findUserById, toPublicUser, type UserRow } from '../users/repo';
@@ -254,11 +255,24 @@ export async function acceptSeek(userId: string, seekId: unknown): Promise<{ gam
   if (!first.correspondence) {
     if (!acceptor.is_bot && currentLiveGameId(acceptor.id)) throw new UserError('Finish your current game first.');
     if (currentLiveGameId(first.ownerId)) throw unavailable();
+  } else if (acceptor.is_bot !== first.owner.isBot) {
+    // A human against a house bot: bounded number of such correspondence games.
+    const humanId = acceptor.is_bot ? first.ownerId : acceptor.id;
+    if (await botCorrespondenceLimitReached(humanId)) {
+      throw new UserError(acceptor.is_bot ? 'That player has enough correspondence games against the computer.' : BOT_CORRESPONDENCE_LIMIT_MESSAGE);
+    }
   }
 
-  // Claim synchronously (no await since the lookup) so concurrent accepts can't both win.
+  // Claim synchronously (no await since the lookup) so concurrent accepts can't both win,
+  // and reserve both humans so neither can be seated in another live game meanwhile.
   const rec = getSeekRecord(seekId);
   if (!rec || claimed.has(seekId)) throw unavailable();
+  const release = rec.correspondence
+    ? () => undefined
+    : reserveForLiveGame([
+        ...(acceptor.is_bot ? [] : [{ userId: acceptor.id, busy: () => new UserError('Finish your current game first.') }]),
+        ...(rec.owner.isBot ? [] : [{ userId: rec.ownerId, busy: unavailable }]),
+      ]);
   claimed.add(seekId);
   try {
     if (rec.correspondence) {
@@ -289,6 +303,7 @@ export async function acceptSeek(userId: string, seekId: unknown): Promise<{ gam
     return { gameId };
   } finally {
     claimed.delete(seekId);
+    release();
   }
 }
 

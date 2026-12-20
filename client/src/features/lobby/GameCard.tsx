@@ -64,13 +64,24 @@ function moveCount(n: number): string {
   return n === 1 ? '1 move' : `${n} moves`;
 }
 
+/** Side-to-move marker: a small clock (a green dot means "online" elsewhere in the app). */
+function IconToMove() {
+  return (
+    <svg className={styles.turnIcon} width="12" height="12" viewBox="0 0 16 16" role="img" aria-label="To move">
+      <title>To move</title>
+      <circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 4.4V8l2.6 1.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function PlayerLine(props: { player: GamePlayer; color: Color; toMove: boolean }) {
   const { player, color, toMove } = props;
   return (
     <div className={`${styles.player} ${toMove ? styles.toMove : ''}`}>
       <span className={`stone-icon ${color}`} aria-hidden="true" />
       <UserLink user={player.user} rating={player.user.isGuest ? false : player.rating} plain className={styles.name} />
-      {toMove && <span className={styles.turnDot} title="To move" aria-hidden="true" />}
+      {toMove && <IconToMove />}
     </div>
   );
 }

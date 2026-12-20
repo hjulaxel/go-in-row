@@ -18,6 +18,8 @@ import { HttpError, UserError } from '../lib/http';
 export interface SocketData {
   /** null = no session (can only watch). */
   userId: string | null;
+  /** The session the socket authenticated with (see disconnectSessions). */
+  sessionId: string | null;
   isGuest: boolean;
   username: string | null;
 }
@@ -39,6 +41,8 @@ export function onConnection(handler: (socket: GameSocket) => void): void {
 }
 
 export const userRoom = (userId: string) => `user:${userId}`;
+/** Every socket opened with one session (one browser). */
+const sessionRoom = (sessionId: string) => `session:${sessionId}`;
 export const gameRoom = (gameId: string) => `game:${gameId}`;
 export const LOBBY_ROOM = 'lobby';
 
@@ -48,6 +52,16 @@ export function emitToUser<E extends keyof ServerToClientEvents>(
   ...args: Parameters<ServerToClientEvents[E]>
 ): void {
   io?.to(userRoom(userId)).emit(event, ...args);
+}
+
+/**
+ * Close the sockets opened with these sessions (sign-out, "signed out
+ * everywhere else" after a password change): a socket authenticates once,
+ * at connect, so it would otherwise keep acting for the user.
+ */
+export function disconnectSessions(sessionIds: string[]): void {
+  if (!io) return;
+  for (const id of sessionIds) io.in(sessionRoom(id)).disconnectSockets(true);
 }
 
 /* ---------------- presence ---------------- */
@@ -107,6 +121,7 @@ export function createIo(httpServer: HttpServer): GameServer {
     try {
       const found = await userFromCookieHeader(socket.handshake.headers.cookie);
       socket.data.userId = found?.user.id ?? null;
+      socket.data.sessionId = found?.sessionId ?? null;
       socket.data.isGuest = found?.user.is_guest ?? true;
       socket.data.username = found?.user.username ?? null;
       next();
@@ -116,7 +131,8 @@ export function createIo(httpServer: HttpServer): GameServer {
   });
 
   io.on('connection', (socket) => {
-    const { userId } = socket.data;
+    const { userId, sessionId } = socket.data;
+    if (sessionId) socket.join(sessionRoom(sessionId));
     if (userId) {
       socket.join(userRoom(userId));
       markConnected(userId);

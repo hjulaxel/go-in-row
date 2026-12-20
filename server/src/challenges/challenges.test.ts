@@ -8,7 +8,7 @@ import type { AppNotification, Challenge, ChallengesResponse, CreateChallengeReq
 import { db } from '../db';
 import { getGameView } from '../games/service';
 import { nextEvent, startTestServer, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
-import { expireDueChallenges } from './service';
+import { expireDueChallenges, nextChallengeExpiryAt, scheduleChallengeExpiry } from './service';
 
 let srv: TestServer;
 beforeAll(async () => {
@@ -222,5 +222,18 @@ describe('expiry', () => {
     expect(await expireDueChallenges()).toBe(1);
     expect((await sweepEvent).status).toBe('expired');
     expect((await alice.client.get<ChallengesResponse>('/api/challenges')).outgoing).toHaveLength(0);
+  });
+
+  it('expires a challenge on time with one timer, without polling the database', async () => {
+    const alice = await player();
+    const bob = await player();
+    const ch = (await challenge(alice, { to: bob.name })).data;
+    // The timer is armed for the earliest pending expiry (≤ this one's).
+    expect(nextChallengeExpiryAt()).toBeLessThanOrEqual(Date.parse(ch.expiresAt!));
+
+    await db.query(`UPDATE challenges SET expires_at = now() + interval '200 milliseconds' WHERE id = $1`, [ch.id]);
+    scheduleChallengeExpiry(Date.now() + 200);
+    const expired = await challengeEvent(alice, (c) => c.id === ch.id);
+    expect(expired.status).toBe('expired');
   });
 });

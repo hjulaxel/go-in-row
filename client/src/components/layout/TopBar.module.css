@@ -21,12 +21,14 @@
   letter-spacing: -0.01em;
   color: var(--text-bright);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .wordmark:hover {
   color: #fff;
 }
 .logoStones {
   position: relative;
+  flex-shrink: 0;
   width: 26px;
   height: 18px;
 }
@@ -75,6 +77,14 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  /* Long usernames shrink (with an ellipsis) instead of squeezing the menu button. */
+  min-width: 0;
+}
+.right > * {
+  flex-shrink: 0;
+}
+.right > .user {
+  flex-shrink: 1;
 }
 .auth {
   display: flex;
@@ -90,11 +100,14 @@
 }
 .user {
   position: relative;
+  min-width: 0;
 }
 .userBtn {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
   font: inherit;
   font-size: 14px;
   color: var(--text-bright);
@@ -106,7 +119,14 @@
 .userBtn:hover {
   color: #fff;
 }
+.userName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .caret {
+  flex-shrink: 0;
   border: 4px solid transparent;
   border-top-color: currentColor;
   margin-top: 4px;
@@ -142,6 +162,7 @@
 }
 .burger {
   display: none;
+  flex-shrink: 0;
   flex-direction: column;
   justify-content: center;
   gap: 4px;
@@ -195,6 +216,18 @@
     border-left-color: var(--primary);
   }
   .signIn {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  /* Small phones: the logo stones alone, so the menu, bell and account fit. */
+  .wordmarkText {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  /* Same on phones while the "Seeking" pill takes room. */
+  .inner:has([data-seek-pill]) .wordmarkText {
     display: none;
   }
 }

@@ -23,6 +23,15 @@ export interface Queryable {
 export interface Db extends Queryable {
   readonly kind: 'postgres' | 'pglite';
   tx<T>(fn: (q: Queryable) => Promise<T>): Promise<T>;
+  /**
+   * Become the only process that runs games on this database, and stay so
+   * until close(). Postgres: a session advisory lock on a dedicated
+   * connection; waits while a previous instance (the old deployment during
+   * a deploy) still holds it, and after `takeoverMs` ends that holder's
+   * connection (it is gone or about to be stopped). PGlite: at once (its
+   * files belong to one process anyway).
+   */
+  lockInstance(opts?: { takeoverMs?: number; pollMs?: number }): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -38,17 +47,159 @@ function wrapQuery(run: (sql: string, params: unknown[]) => Promise<{ rows: unkn
   };
 }
 
-function createPostgres(url: string): Db {
+type SslOption = false | { rejectUnauthorized: boolean } | undefined;
+
+/**
+ * Connection options for a DATABASE_URL. `sslmode` is taken out of the URL
+ * and turned into an explicit `ssl` option, because pg lets the URL's
+ * sslmode override the options it is given (and treats sslmode=require as
+ * full certificate verification, which fails against the self-signed
+ * certificates of many hosted databases):
+ *
+ *   sslmode=disable                          → no TLS
+ *   sslmode=require | prefer | allow | no-verify → TLS without certificate check (libpq's meaning)
+ *   sslmode=verify-ca | verify-full          → TLS with certificate check
+ *   no sslmode                               → pg's default (no TLS)
+ */
+export function postgresOptions(url: string): { connectionString: string; ssl: SslOption } {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { connectionString: url, ssl: undefined }; // not a URL (e.g. "host=… dbname=…"): leave it to pg
+  }
+  const mode = parsed.searchParams.get('sslmode');
+  if (mode === null) return { connectionString: url, ssl: undefined };
+  parsed.searchParams.delete('sslmode');
+  parsed.searchParams.delete('uselibpqcompat');
+  const ssl: SslOption =
+    mode === 'disable' ? false : mode === 'verify-ca' || mode === 'verify-full' ? { rejectUnauthorized: true } : { rejectUnauthorized: false };
+  return { connectionString: parsed.toString(), ssl };
+}
+
+/** Advisory lock key (two int4s) held by the process that runs the games. */
+const INSTANCE_LOCK: [number, number] = [0x67697221 /* "gir!" */, 1];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Longer than a waiting instance's poll interval, so it wins the lock after a takeover. */
+const REGAIN_DELAY_MS = 5000;
+
+/** The single-writer lock of createPostgres(). */
+function instanceLock(url: string) {
+  let client: pg.Client | null = null;
+  let held = false;
+  let closed = false;
+
+  async function connect(): Promise<pg.Client> {
+    const c = new pg.Client({ ...postgresOptions(url), connectionTimeoutMillis: 10_000 });
+    c.on('error', (err) => {
+      if (closed || c !== client) return;
+      console.error('[db] lost the instance lock connection:', err.message);
+      client = null;
+      void c.end().catch(() => undefined);
+      if (held) {
+        held = false;
+        void regain();
+      }
+    });
+    await c.connect();
+    return c;
+  }
+
+  async function tryLock(): Promise<boolean> {
+    client ??= await connect();
+    const r = await client.query<{ ok: boolean }>('SELECT pg_try_advisory_lock($1, $2) AS ok', INSTANCE_LOCK);
+    held = r.rows[0]?.ok === true;
+    return held;
+  }
+
+  function drop(): void {
+    const c = client;
+    client = null;
+    held = false;
+    if (c) void c.end().catch(() => undefined);
+  }
+
+  /**
+   * After a dropped connection (a database restart, or a newer instance that
+   * ended it to take over): wait so a taker gets the lock first, then take
+   * it back unless someone else holds it now.
+   */
+  async function regain(): Promise<void> {
+    await sleep(REGAIN_DELAY_MS);
+    while (!closed && !held) {
+      try {
+        if (await tryLock()) {
+          console.log('[db] instance lock re-acquired');
+          return;
+        }
+        console.error('[db] another instance now holds the instance lock (a deploy is replacing this one)');
+        drop();
+        return;
+      } catch {
+        drop();
+        await sleep(5000);
+      }
+    }
+  }
+
+  return {
+    async acquire({ takeoverMs = 20_000, pollMs = 500 }: { takeoverMs?: number; pollMs?: number } = {}): Promise<void> {
+      const started = Date.now();
+      let waiting = false;
+      while (!closed) {
+        try {
+          if (await tryLock()) {
+            if (waiting) console.log(`[db] instance lock acquired after ${Math.round((Date.now() - started) / 1000)} s`);
+            return;
+          }
+          if (!waiting) console.log('[db] another instance is running on this database; waiting for it to stop');
+          waiting = true;
+          if (Date.now() - started >= takeoverMs) {
+            // Still held: the old process is stuck, or its connection outlived it. End that connection.
+            await client!.query(
+              `SELECT pg_terminate_backend(pid) FROM pg_locks
+                WHERE locktype = 'advisory' AND granted AND classid = $1::int8::oid AND objid = $2::int8::oid
+                  AND objsubid = 2 AND pid <> pg_backend_pid()`,
+              INSTANCE_LOCK,
+            );
+            console.warn(`[db] the previous instance kept the lock for ${Math.round(takeoverMs / 1000)} s; ended its connection`);
+          }
+        } catch (err) {
+          drop();
+          if (Date.now() - started >= 3 * takeoverMs) {
+            console.error('[db] could not take the instance lock; continuing without it', err);
+            return;
+          }
+          console.warn('[db] instance lock attempt failed, retrying', (err as Error).message);
+        }
+        await sleep(pollMs);
+      }
+    },
+    async release(): Promise<void> {
+      closed = true;
+      const c = client;
+      client = null;
+      held = false;
+      if (c) await c.end().catch(() => undefined); // ending the session releases the lock
+    },
+  };
+}
+
+export function createPostgres(url: string): Db {
   const pool = new pg.Pool({
-    connectionString: url,
+    ...postgresOptions(url),
     max: 10,
-    ssl: /sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined,
+    // Fail fast at boot (and per query) when the database can't be reached.
+    connectionTimeoutMillis: 10_000,
   });
   pool.on('error', (err) => console.error('[db] idle client error', err));
   const base = wrapQuery((sql, params) => pool.query(sql, params));
+  const lock = instanceLock(url);
+  let closing: Promise<void> | null = null;
   return {
     kind: 'postgres',
     ...base,
+    lockInstance: (opts) => lock.acquire(opts),
     async tx(fn) {
       const client = await pool.connect();
       try {
@@ -63,7 +214,10 @@ function createPostgres(url: string): Db {
         client.release();
       }
     },
-    close: () => pool.end(),
+    close() {
+      closing ??= lock.release().then(() => pool.end());
+      return closing;
+    },
   };
 }
 
@@ -78,6 +232,7 @@ async function createPglite(dataDir: string): Promise<Db> {
     kind: 'pglite',
     ...base,
     tx: (fn) => lite.transaction(async (t) => fn(wrapQuery((sql, params) => t.query(sql, params)))),
+    lockInstance: async () => undefined,
     close: () => lite.close(),
   };
 }

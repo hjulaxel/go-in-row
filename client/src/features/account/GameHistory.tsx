@@ -204,7 +204,7 @@ function GameRow({ game, ownerId }: { game: GameSummary; ownerId: string }) {
           <span className={`${styles.result} ${OUTCOME_CLASS[p.outcome]}`}>{OUTCOME_LABELS[p.outcome]}</span>
           {detail && <span className="muted">{detail}</span>}
           {game.moves.length > 0 && (
-            <span className={`faint ${styles.moveCount}`}>{game.moves.length === 1 ? '1 move' : `${game.moves.length} moves`}</span>
+            <span className={`muted ${styles.moveCount}`}>{game.moves.length === 1 ? '1 move' : `${game.moves.length} moves`}</span>
           )}
         </div>
       </div>

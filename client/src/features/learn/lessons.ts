@@ -264,7 +264,7 @@ export const LESSONS: readonly Lesson[] = [
         goals: [{ kind: 'threat', count: 1 }],
         solutions: ['E8', 'F8'],
         wrong: { D5: 'Ko! You may not retake at once. Play a threat elsewhere first.' },
-        success: 'Now Black threatens five on the top row. White has to block it…',
+        success: 'Now Black threatens five along row 8. White has to block it…',
       },
       {
         id: 'retake',

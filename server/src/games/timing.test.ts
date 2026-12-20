@@ -4,7 +4,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { sleep, startTestServer, type TestServer } from '../testing/harness';
-import { getGameView, performAction, submitMove } from './service';
+import { countLiveGames, getGameView, listLiveGames, performAction, submitMove } from './service';
 import { gameSettings, resetGameSettings } from './settings';
 import { act, BLITZ, move, newGame, playOut, RAPID, registeredPlayer, stateWhere, watch } from './testkit';
 
@@ -142,6 +142,43 @@ describe('leaving the game', () => {
     await sleep(250);
     expect((await act(alice, game.id, 'claimVictory')).ok).toBe(true);
     expect((await getGameView(game.id))!).toMatchObject({ status: 'aborted', endReason: 'aborted' });
+  });
+
+  it('lets the remaining player claim an unlimited game too (abandoned computer games must not last for days)', async () => {
+    gameSettings.claimGraceUnlimitedMs = 250;
+    const alice = await registeredPlayer(srv);
+    const bob = await registeredPlayer(srv);
+    const game = await newGame(alice, bob, { timeControl: { kind: 'unlimited' } });
+    await watch(alice, game.id);
+    await watch(bob, game.id);
+    await playOut(alice, bob, game.id, ['G7', 'H8']);
+
+    const left = stateWhere(alice.socket, game.id, (g) => g.claimVictory !== null);
+    bob.socket.disconnect();
+    expect((await left).claimVictory).toMatchObject({ color: 'black' });
+    await sleep(300);
+    expect((await act(alice, game.id, 'claimVictory')).ok).toBe(true);
+    expect((await getGameView(game.id))!).toMatchObject({ status: 'finished', winner: 'black', endReason: 'abandoned' });
+  });
+
+  it('stops listing an unlimited game once every player has left it', async () => {
+    gameSettings.claimGraceUnlimitedMs = 150;
+    const alice = await registeredPlayer(srv);
+    const bob = await registeredPlayer(srv);
+    const game = await newGame(alice, bob, { timeControl: { kind: 'unlimited' } });
+    await watch(alice, game.id);
+    await watch(bob, game.id);
+    await playOut(alice, bob, game.id, ['G7', 'H8']);
+    const before = countLiveGames();
+    expect(listLiveGames(200).some((g) => g.id === game.id)).toBe(true);
+
+    alice.socket.disconnect();
+    bob.socket.disconnect();
+    await sleep(250);
+    expect(listLiveGames(200).some((g) => g.id === game.id)).toBe(false);
+    expect(countLiveGames()).toBe(before - 1);
+    // Still active: whoever comes back first can claim it.
+    expect((await getGameView(game.id))!.status).toBe('active');
   });
 
   it('never offers a claim in correspondence games', async () => {

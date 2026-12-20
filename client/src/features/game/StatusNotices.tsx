@@ -1,7 +1,8 @@
 /**
  * Live status lines above the game controls:
  *  - first-move countdown before both players have moved (real-time only),
- *  - "<name> left the game" with a countdown and then "Claim victory",
+ *  - "<name> left the game" with a countdown and then "Claim victory"
+ *    (real-time and unlimited),
  *  - whose turn it is in correspondence/unlimited games, with the deadline
  *    ("Your turn · Move within 2 days 4 hours") and a "Next game" shortcut
  *    once the viewer has moved.
@@ -33,7 +34,7 @@ export function StatusNotices(props: {
   const opp = me ? opposite(me) : null;
   // Real-time only: correspondence games carry their per-move deadline here too, shown in the turn line instead.
   const firstMove = active && tc.kind === 'realtime' && view.firstMoveDeadline !== null && view.moves.length < 2;
-  const claim = active && me !== null && opp !== null && tc.kind === 'realtime' && view.claimVictory?.color === me && !view.connected[opp] ? view.claimVictory : null;
+  const claim = active && me !== null && opp !== null && tc.kind !== 'correspondence' && view.claimVictory?.color === me && !view.connected[opp] ? view.claimVictory : null;
   const deadline = active && tc.kind === 'correspondence' && view.deadline ? Date.parse(view.deadline) : null;
   const fast = firstMove || claim !== null;
   const now = useServerNow(fast || deadline !== null, fast ? 250 : 1000);

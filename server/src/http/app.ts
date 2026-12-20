@@ -21,16 +21,29 @@ export function createApp(): { app: Express; api: Router } {
   return { app, api };
 }
 
-/** Mount the API, the built client (SPA fallback) and the error handler. */
-export function finishApp(app: Express, api: Router): void {
+/**
+ * Mount the API, the built client (SPA fallback) and the error handler.
+ *
+ *  - /assets/* are Vite's hashed files: cached forever, and a missing one is
+ *    a 404 (never index.html), so a tab left open across a deploy gets a
+ *    clean chunk-load error instead of HTML served as JavaScript.
+ *  - Other files in client/dist (favicon, sounds…) are cached for an hour.
+ *  - Any other GET that wants HTML gets index.html, revalidated on every
+ *    load so a deploy is picked up at once.
+ */
+export function finishApp(app: Express, api: Router, clientDist: string = config.clientDist): void {
   api.use((_req, _res, next) => next(notFound('Unknown API endpoint')));
   app.use('/api', api);
 
-  if (fs.existsSync(config.clientDist)) {
-    app.use(express.static(config.clientDist, { index: false, maxAge: '1h' }));
-    // Hashed assets can be cached forever.
-    app.use('/assets', express.static(path.join(config.clientDist, 'assets'), { immutable: true, maxAge: '365d' }));
-    app.get('*', (_req, res) => res.sendFile(path.join(config.clientDist, 'index.html')));
+  if (fs.existsSync(clientDist)) {
+    const indexHtml = path.join(clientDist, 'index.html');
+    app.use('/assets', express.static(path.join(clientDist, 'assets'), { immutable: true, maxAge: '365d', index: false, fallthrough: false }));
+    app.use(express.static(clientDist, { index: false, maxAge: '1h' }));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/socket.io/') || !req.accepts('html')) return next(notFound('Not found'));
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(indexHtml);
+    });
   }
   app.use(errorHandler);
 }

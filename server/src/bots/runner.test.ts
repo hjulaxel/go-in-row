@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fromCoord, legalMoves, positionAfter, type Ack, type GameAction, type GameSummary, type GameView, type PublicUser } from '@gir/shared';
 import type { BotBrain, MoveRequest } from './brain';
 import type { HouseBot } from './roster';
-import { BotRunner, DEFAULT_RUNNER_TIMING, fallbackMove, positionKey, remainingClockMs, type RunnerGames, type RunnerTiming } from './runner';
+import { BotRunner, DEFAULT_RUNNER_TIMING, fallbackMove, positionKey, remainingClockMs, retryDelayMs, type RunnerGames, type RunnerTiming } from './runner';
 
 const FAST: RunnerTiming = { ...DEFAULT_RUNNER_TIMING, paceScale: 0, sweepIntervalMs: 3_600_000, greetChance: 0, farewellChance: 0 };
 
@@ -144,7 +144,7 @@ afterEach(() => {
   current = null;
 });
 
-function setup(opts: { bots: HouseBot[]; brain?: BotBrain; timing?: Partial<RunnerTiming>; random?: () => number }) {
+function setup(opts: { bots: HouseBot[]; brain?: BotBrain; timing?: Partial<RunnerTiming>; random?: () => number; now?: () => number }) {
   const games = new FakeGames();
   const brain = opts.brain ?? simpleBrain();
   const byId = new Map(opts.bots.map((b) => [b.id, b]));
@@ -155,6 +155,7 @@ function setup(opts: { bots: HouseBot[]; brain?: BotBrain; timing?: Partial<Runn
       listBots: () => opts.bots,
       getBrain: (id) => (id === brain.id ? brain : undefined),
       random: opts.random,
+      now: opts.now,
     },
     { ...FAST, ...opts.timing },
   );
@@ -284,6 +285,38 @@ describe('playing moves', () => {
     await waitFor(() => games.actions.length === 1);
     expect(games.actions[0]).toMatchObject({ userId: 'obsidian', action: 'resign' });
     expect(games.submitted).toHaveLength(0);
+  });
+
+  it('keeps retrying a refused move with backoff and moves once the server recovers', async () => {
+    let now = 1_000_000;
+    const { games, runner, brain } = setup({ bots: [bot('pebble')], now: () => now });
+    let failing = true;
+    let attempts = 0;
+    const realSubmit = games.submitMove.bind(games);
+    games.submitMove = async (...args) => {
+      attempts++;
+      return failing ? { ok: false, error: 'Server error' } : realSubmit(...args);
+    };
+    runner.handleGame(games.put(makeView('human', 'pebble', new Set(['pebble']), { moves: ['G7'] })));
+    await waitFor(() => attempts === 3, 5000); // retries after 500 ms and 1 s
+    // While backing off, updates (bus events, the sweep) don't start another attempt.
+    const thinks = (brain as ReturnType<typeof simpleBrain>).calls.length;
+    runner.handleGame((await games.getGameView('g1'))!);
+    await runner.sweep();
+    await sleep(20);
+    expect(attempts).toBe(3);
+    expect((brain as ReturnType<typeof simpleBrain>).calls.length).toBe(thinks);
+
+    // The database is back: once the backoff has passed, the sweep plays the move.
+    failing = false;
+    now += retryDelayMs(3);
+    await runner.sweep();
+    await waitFor(() => games.submitted.length === 1);
+    expect(games.submitted[0]).toMatchObject({ userId: 'pebble', ply: 1 });
+  });
+
+  it('backs off exponentially up to 30 s between attempts', () => {
+    expect([1, 2, 3, 4, 6, 7, 50].map(retryDelayMs)).toEqual([500, 1000, 2000, 4000, 16_000, 30_000, 30_000]);
   });
 
   it('resumes games found by the sweep (e.g. after a restart)', async () => {

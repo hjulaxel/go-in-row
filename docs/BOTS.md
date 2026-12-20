@@ -76,8 +76,12 @@ when the clock or the first-move deadline is closer) or
 returns an illegal move, the runner plays its own safe fallback (win in one,
 block a five, else a nearby move). Any change to the game — a move, a
 takeback, the end — aborts the pending request through its `AbortSignal`.
+A move the server refuses (e.g. the database is restarting) is retried with
+backoff (0.5 s, 1 s, 2 s, … up to 30 s) for as long as the position stays
+the same, so a bot never freezes after an outage.
 The runner also answers draw/takeback/rematch offers, claims victory when a
-human abandons and says "good luck" / "good game".
+human abandons a real-time or unlimited game (so an abandoned computer game
+frees its bot within minutes) and says "good luck" / "good game".
 
 **The roster and the keeper** decide who plays. `roster.ts` defines the
 eight house bots (ordinary user rows with `is_bot = true`, always shown with
@@ -85,8 +89,14 @@ a BOT tag): each has a name, a level 1–8, a pacing and a `brain` id.
 `keeper.ts` keeps the lobby alive on a small server: a few bot seeks with
 varied time controls that churn every few minutes, one or two
 correspondence seeks, two bot-vs-bot showcase games to watch, and a bot of
-similar rating accepting a human seek that allows bots after 30–60 s.
-`routes.ts` serves "play with the computer".
+similar rating accepting a human seek that allows bots after 30–60 s. Once
+no human has been online for 15 minutes the keeper rests (no seek churn, no
+new showcase games), so an empty server stops touching the database and
+Railway can put it to sleep; the next visitor wakes it.
+`routes.ts` serves "play with the computer". A person may have at most 10
+correspondence games against house bots at once (every bot move costs a
+search on the shared worker) and start at most 20 computer games per 5
+minutes; like everyone, only one real-time/unlimited game at a time.
 
 | Level | House bot | Built-in strength |
 | --- | --- | --- |
@@ -229,7 +239,9 @@ page does) or pass `shouldStop`.
 
 Pick whichever fits the engine; all three end in the same two steps:
 
-1. Register the brain at startup in `registerBots()` (server/src/bots/index.ts):
+1. Register the brain at startup in `registerBots()` (server/src/bots/index.ts;
+   the runner and keeper start later, in `startBots()`, once the active games
+   are restored):
    `registerBrain(createMyBrain())`.
 2. Point house bots at it in `roster.ts`: `brain: 'my-engine'` on the
    profiles that should use it (keep `level` for strength if your engine

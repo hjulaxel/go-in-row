@@ -35,7 +35,8 @@ export function ProfileHeader(props: {
     <section className={`box ${styles.header}`} aria-labelledby="profile-name">
       <div className={styles.headTop}>
         <div className={styles.identity}>
-          <h1 id="profile-name" className={styles.name}>
+          {/* The heading is the name alone; presence and the BOT tag sit beside it. */}
+          <div className={styles.name}>
             <span
               className={`dot ${profile.online ? 'dot-online' : ''} ${styles.presenceDot}`}
               role="img"
@@ -43,8 +44,10 @@ export function ProfileHeader(props: {
               title={profile.online ? 'Online' : 'Offline'}
             />
             {user.isBot && <span className="badge badge-bot">Bot</span>}
-            <span className={styles.nameText}>{name}</span>
-          </h1>
+            <h1 id="profile-name" className={styles.nameText}>
+              {name}
+            </h1>
+          </div>
           <div className={styles.metaLine}>
             {profile.playingGameId ? (
               <Link to={`/game/${encodeURIComponent(profile.playingGameId)}`} className={styles.playing}>
@@ -97,7 +100,7 @@ export function ProfileHeader(props: {
       ) : profile.bio ? (
         <p className={styles.bio}>{profile.bio}</p>
       ) : (
-        isSelf && <p className={`${styles.bio} faint`}>Tell other players a little about yourself — click “Edit profile”.</p>
+        isSelf && <p className={`${styles.bio} muted`}>Tell other players a little about yourself — click “Edit profile”.</p>
       )}
     </section>
   );
@@ -209,7 +212,7 @@ function FriendshipControls(props: {
       return (
         <>
           <span className={styles.friendState}>{name} wants to be your friend</span>
-          <button type="button" className="btn btn-accent btn-sm" disabled={!!busy} onClick={() => onAct('accept')}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => onAct('accept')}>
             {label('accept', 'Accept')}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => onAct('decline')}>

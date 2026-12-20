@@ -10,11 +10,35 @@
 import { Router } from 'express';
 import { normalizeTimeControl, type BotInfo, type ColorChoice, type GameView, type TimeControl } from '@gir/shared';
 import { requireUser } from '../auth/session';
-import { createGame, currentLiveGameId } from '../games/service';
-import { badRequest, conflict, forbidden, notFound, route } from '../lib/http';
+import { createGame, currentLiveGameId, listActiveGamesForUser, reserveForLiveGame } from '../games/service';
+import { badRequest, conflict, forbidden, HttpError, notFound, route } from '../lib/http';
 import { isLiveTimeControl, parseColorChoice, seatPlayers } from '../lobby/pairing';
+import { RateLimiter } from '../social/rateLimit';
 import { publicUsersById, type UserRow } from '../users/repo';
 import { findHouseBotByUsername, listHouseBots, type HouseBot } from './roster';
+
+/**
+ * Active correspondence games one person may have against house bots. Every
+ * bot move runs a search on the shared worker, so an unbounded number would
+ * starve the bots' real-time games.
+ */
+export const MAX_CORRESPONDENCE_GAMES_VS_BOTS = 10;
+export const BOT_CORRESPONDENCE_LIMIT_MESSAGE = `You already have ${MAX_CORRESPONDENCE_GAMES_VS_BOTS} correspondence games against the computer. Finish one first.`;
+
+/** Has `humanId` reached MAX_CORRESPONDENCE_GAMES_VS_BOTS? */
+export async function botCorrespondenceLimitReached(humanId: string): Promise<boolean> {
+  const games = await listActiveGamesForUser(humanId);
+  const vsBots = games.filter((g) => g.timeControl.kind === 'correspondence' && (g.black.user.isBot || g.white.user.isBot));
+  return vsBots.length >= MAX_CORRESPONDENCE_GAMES_VS_BOTS;
+}
+
+/** Computer games one person may start per 5 minutes (directly or by challenging a bot). */
+const computerGames = new RateLimiter(20, 5 * 60_000);
+
+/** Forget rate-limit history (tests / restart). */
+export function resetComputerGameLimits(): void {
+  computerGames.clear();
+}
 
 export interface ComputerGameRequest {
   timeControl: TimeControl;
@@ -46,14 +70,21 @@ export async function startComputerGame(human: UserRow, bot: HouseBot, req: Comp
   if (human.is_bot) throw forbidden('Computer players cannot start games this way.');
   if (human.is_guest && req.rated) throw forbidden('Create an account to play rated games.');
   if (human.is_guest && req.timeControl.kind === 'correspondence') throw forbidden('Create an account to play correspondence games.');
-  if (isLiveTimeControl(req.timeControl) && currentLiveGameId(human.id)) throw conflict('Finish your current game first.');
   if (starting.has(human.id)) throw conflict('Your game is already being set up.');
+  if (computerGames.isLimited(human.id)) throw new HttpError(429, 'You are starting games too quickly. Wait a few minutes and try again.');
+  const live = isLiveTimeControl(req.timeControl);
+  if (!live && (await botCorrespondenceLimitReached(human.id))) throw conflict(BOT_CORRESPONDENCE_LIMIT_MESSAGE);
+  if (starting.has(human.id)) throw conflict('Your game is already being set up.');
+  const release = live ? reserveForLiveGame([{ userId: human.id, busy: () => conflict('Finish your current game first.') }]) : () => undefined;
   starting.add(human.id);
   try {
     const seating = seatPlayers(human.id, req.color, bot.id);
-    return await createGame({ ...seating, timeControl: req.timeControl, rated: req.rated && !human.is_guest, source: 'computer' });
+    const game = await createGame({ ...seating, timeControl: req.timeControl, rated: req.rated && !human.is_guest, source: 'computer' });
+    computerGames.hit(human.id);
+    return game;
   } finally {
     starting.delete(human.id);
+    release();
   }
 }
 

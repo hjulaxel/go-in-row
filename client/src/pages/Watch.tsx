@@ -5,9 +5,11 @@
 import { Link } from 'react-router-dom';
 import { GameCard } from '../features/lobby/GameCard';
 import { reloadLobby, useLobby } from '../features/lobby/lobbyStore';
+import { usePageTitle } from '../lib/title';
 import styles from '../features/lobby/Watch.module.css';
 
 export default function Watch() {
+  usePageTitle('Watch');
   const lobby = useLobby();
   const games = lobby.liveGames;
   const counts = lobby.counts;

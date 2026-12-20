@@ -26,7 +26,9 @@ npm start            # production: node server/dist/index.js serves API + socket
 ```
 
 Environment (all optional): `DATABASE_URL` (Postgres; otherwise PGlite stored
-in `./data/pglite`, or `DATA_DIR=memory`), `PORT` (8080), `NODE_ENV`,
+in `./data/pglite`, or `DATA_DIR=memory`; an `sslmode` in the URL is honoured
+the libpq way: `require` = TLS without certificate check, `verify-full` =
+checked, `disable` = none), `PORT` (8080), `NODE_ENV`,
 `PUBLIC_URL`, `HOUSE_BOTS=false` to disable house bots, `BOT_WORKERS`
 (search worker threads, default 1), `BOT_PACE_SCALE` (multiplies bot
 thinking pauses, e.g. `0.1` for fast end-to-end tests).
@@ -76,11 +78,23 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   aborted if fewer than 2 moves).
 - **Abort** is allowed until both players have moved. Resign is allowed after.
 - **Draw offers** stand until the opponent moves or declines; mutual → draw.
+  Each player may make a given offer (draw, takeback) at most twice per
+  position and offer a rematch at most three times per game, so
+  offer/withdraw loops can't flood the chat with system lines.
 - **Takebacks** (opponent must accept) undo the proposer's last move (two plies
   if the opponent already replied). Clocks are not restored.
-- **Leaving**: in real-time games, if a player has no socket watching the game
-  for 30 s (blitz) / 60 s (slower), the opponent may claim victory
-  (`claimVictory`, end reason `abandoned`; aborted if < 2 moves).
+- **Leaving**: in real-time and unlimited games, if a player has no socket
+  watching the game for 30 s (blitz) / 60 s (slower) / 2 min (unlimited), the
+  opponent may claim victory (`claimVictory`, end reason `abandoned`; aborted
+  if < 2 moves). House bots claim on their own, so a computer game the human
+  walked away from ends within minutes. An unlimited game that every human
+  player left is no longer listed as "in progress" (it still ends by the
+  3-day idle rule unless someone comes back and claims it).
+- **One live game at a time**: a person plays at most one real-time/unlimited
+  game. Seeks, challenges, computer games and rematches all reserve both
+  humans (`reserveForLiveGame` in games/seating.ts) between their checks and
+  `createGame`, so simultaneous accepts can't seat someone twice. House bots
+  may play several games.
 - **Rematch**: either player offers after the game; accept creates a new game
   with colors swapped, same time control and rated flag.
 - Finished (not aborted) games update `games_played/wins/losses/draws`; rated
@@ -91,6 +105,24 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   games casual for guests, bot-vs-bot and house games.
 - Test seam: `server/src/games/settings.ts` (`gameSettings` /
   `resetGameSettings`) shortens grace periods and timers in tests.
+
+## Boot and deploys (server/src/server.ts)
+
+Active games live in memory, so exactly one process may run them. Boot order:
+migrate → mount routes and sockets → `listen()` (the `/health` check passes)
+→ `db.lockInstance()` → restore active games and start the sweeper
+(`startGames`) → start the bot runner and lobby keeper (`startBots`).
+`lockInstance` takes a Postgres session advisory lock on a dedicated
+connection, held until shutdown. On Railway the previous deployment runs
+until the new one is healthy, then gets SIGTERM; the new instance waits for
+its lock (taking over after 20 s if the old connection lingers) and only then
+loads the games, so no move is lost or overwritten. Until then a move in an
+old game answers "The server is restarting. Try again in a moment."; new
+games can start. PGlite needs no lock.
+
+When nobody is online the server goes quiet: challenge expiry uses one timer
+for the earliest pending expiry (not a periodic sweep), the keeper rests, and
+the remaining timers only touch memory, so Railway's app sleeping works.
 
 ## Server structure and ownership
 
@@ -138,13 +170,13 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 
 | Method & path | Body → Response | Owner |
 | --- | --- | --- |
-| `GET /api/session` | → `SessionResponse` (creates guest + cookie if needed) | foundation |
-| `POST /api/auth/register` | `RegisterRequest` → `SessionResponse` | foundation |
+| `GET /api/session` | → `SessionResponse` (creates guest + cookie if needed; 429 after 300 new guests per IP per hour) | foundation |
+| `POST /api/auth/register` | `RegisterRequest` → `SessionResponse` (409 name taken, also when two register it at once; 429 after 30 sign-ups per IP per hour) | foundation |
 | `POST /api/auth/login` | `LoginRequest` → `SessionResponse` | foundation |
-| `POST /api/auth/logout` | → `{ok}` | foundation |
+| `POST /api/auth/logout` | → `{ok}` (also closes the session's sockets) | foundation |
 | `PATCH /api/me/preferences` | `PreferencesPatch` → `SessionResponse` (guests too) | social |
 | `PATCH /api/me/profile` | `ProfilePatch` → `UserProfile` (account) | social |
-| `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account) | social |
+| `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account; signs out and disconnects every other session) | social |
 | `GET /api/users?search=al` | → `PublicUser[]` (≤10, registered users + bots, prefix match) | social |
 | `GET /api/users/:username` | → `UserProfile` | social |
 | `GET /api/leaderboard` | → `LeaderboardEntry[]` (top 100; humans with ≥1 rated game, plus house bots) | social |
@@ -171,13 +203,18 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 ## Socket.IO
 
 Typed in `shared/src/protocol.ts` (`ClientToServerEvents`, `ServerToClientEvents`).
-Rooms: `user:<id>` (all sockets of a user), `game:<id>`, `lobby`.
+Rooms: `user:<id>` (all sockets of a user), `session:<id>` (all sockets of one
+session; closed with `disconnectSessions` on sign-out and password change,
+since a socket authenticates only once, at connect), `game:<id>`, `lobby`.
+A socket closed that way gets the disconnect reason `io server disconnect`
+and does not reconnect by itself: the client refreshes its session and
+reconnects.
 
 | Event | Direction | Owner |
 | --- | --- | --- |
 | `lobby:subscribe` / `lobby:unsubscribe` → `lobby:snapshot` | C→S / S→C | lobby |
 | `seek:create` / `seek:cancel` / `seek:accept` | C→S (ack) | lobby |
-| `counts` | S→C broadcast | lobby |
+| `counts` | S→C broadcast (`online` = humans with a socket + the house bots while they fill the lobby, otherwise only bots in a game; `games` = the real-time/unlimited games the "in progress" lists show) | lobby |
 | `game:watch` (ack `{game, chat}`) / `game:unwatch` | C→S | games |
 | `game:move` (`ply` = moves already played) / `game:action` / `game:chat` | C→S (ack) | games |
 | `game:state` | S→C to `game:<id>` | games |
@@ -201,7 +238,14 @@ Rooms: `user:<id>` (all sockets of a user), `game:<id>`, `lobby`.
   Bots play with human-like pacing, answer offers and say "Good game".
 - `BotInfo.busy` means the bot is in a live (real-time/unlimited) game;
   correspondence games don't count. Guests can challenge house bots (casual
-  only). Challenges carry `expiresAt`.
+  only). At most 10 correspondence games against house bots per person.
+  Challenges carry `expiresAt`.
+- "N players online" counts humans with a socket plus the 8 house bots when
+  they fill the lobby (`HOUSE_BOTS` on); with house bots off a bot counts only
+  while it plays. "N games in play" counts the games the lobby and /watch can
+  list (real-time/unlimited, not abandoned); correspondence games don't count.
+- The keeper rests once no human has been online for 15 minutes (no seek
+  churn, no new showcase games) and wakes on the next connection.
 - Tests that need bots call `configureBots({ runner, keeper })` from
   `server/src/bots` before `startTestServer()`.
 - See docs/BOTS.md for plugging in a different engine.
@@ -215,8 +259,9 @@ client/src/
   lib/api.ts                        api.get/post/patch/del, ApiError, errorMessage
   lib/socket.ts                     socket, emitAck, useSocketEvent, useOnConnect, serverNow
   lib/sound.ts                      playSound('move'|'capture'|'start'|'end'|'notify'|'lowTime'|'error'|'challenge')
-  lib/notify.ts                     desktop notifications, flashTitle
+  lib/notify.ts                     desktop notifications, flashTitle (follows title changes made by the page)
   lib/format.ts                     time-control labels, timeAgo, resultSentence
+  lib/title.ts                      usePageTitle()/pageTitle(): tab titles "Rules · Go in Row"
   state/session.tsx                 useSession(), usePreferences()
   components/board/Board.tsx        the SVG goban (+ MiniBoard)
   components/ui/                    Modal, Toast (useToast), UserLink

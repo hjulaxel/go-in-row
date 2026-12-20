@@ -104,8 +104,14 @@ export const DEFAULT_RUNNER_TIMING: RunnerTiming = {
 const CLOCK_SAFETY_MS = 1500;
 /** Move at least this long before a first-move deadline. */
 const FIRST_MOVE_MARGIN_MS = 4000;
-/** Give up re-trying a move that the server keeps refusing. */
-const MAX_SUBMIT_ATTEMPTS = 3;
+/**
+ * A refused move is retried with exponential backoff (500 ms, 1 s, 2 s, …)
+ * capped at this delay, for as long as the position stays the same: a
+ * database outage of any length must not freeze a bot for good.
+ */
+const MAX_RETRY_DELAY_MS = 30_000;
+/** Log a warning from this many failed attempts at the same position on. */
+const WARN_AFTER_ATTEMPTS = 3;
 
 interface Think {
   key: string;
@@ -118,6 +124,8 @@ interface GameState {
   playedKey: string | null;
   failedKey: string | null;
   failures: number;
+  /** No new attempt at `failedKey` before this time (epoch ms); a retry is scheduled for it. */
+  retryAt: number;
   /** Pending one-shot tasks by tag (offer replies, chat, claims, retries). */
   timers: Map<string, NodeJS.Timeout>;
   /** Tags already handled. */
@@ -138,6 +146,11 @@ export function positionKey(view: Pick<GameView, 'moves' | 'moveTimes'>): string
 }
 
 const plyOfKey = (key: string) => Number(key.slice(0, key.indexOf(':')));
+
+/** Backoff before the n-th retry of a refused move (n ≥ 1): 500 ms, 1 s, 2 s, … up to 30 s. */
+export function retryDelayMs(failures: number): number {
+  return Math.min(MAX_RETRY_DELAY_MS, 500 * 2 ** Math.max(0, Math.min(16, failures - 1)));
+}
 
 /** Remaining clock of `color` at `now` (null for games without a clock). */
 export function remainingClockMs(view: Pick<GameView, 'clock'>, color: Color, now: number): number | null {
@@ -260,7 +273,7 @@ export class BotRunner {
       return;
     }
     if (st.think?.key === key || st.playedKey === key) return;
-    if (st.failedKey === key && st.failures >= MAX_SUBMIT_ATTEMPTS) return;
+    if (st.failedKey === key && this.now() < st.retryAt) return; // backing off; a retry is scheduled
     this.cancelThink(st);
     const controller = new AbortController();
     const think: Think = { key, controller };
@@ -332,15 +345,17 @@ export class BotRunner {
     if (signal.aborted) return; // the game moved on meanwhile; the new state is handled already
     st.failures = st.failedKey === think.key ? st.failures + 1 : 1;
     st.failedKey = think.key;
-    if (st.failures < MAX_SUBMIT_ATTEMPTS) {
-      // Re-read the game shortly and try again (e.g. a transient DB error).
-      this.once(st, `retry:${think.key}:${st.failures}`, 500 * st.failures, async () => {
-        const fresh = await this.deps.games.getGameView(view.id);
-        if (fresh) this.handleGame(fresh);
-      });
-    } else {
-      console.warn(`[bots] ${bot.username} gave up moving in ${view.id}: ${ack.error}`);
+    // Re-read the game and try again later (e.g. the database is restarting).
+    const delay = retryDelayMs(st.failures);
+    st.retryAt = this.now() + delay;
+    if (st.failures === WARN_AFTER_ATTEMPTS || (st.failures > WARN_AFTER_ATTEMPTS && st.failures % 10 === 0)) {
+      console.warn(`[bots] ${bot.username} could not move in ${view.id} (${st.failures} attempts, retrying in ${Math.round(delay / 1000)} s): ${ack.error}`);
     }
+    this.once(st, `retry:${think.key}:${st.failures}`, delay, async () => {
+      st.retryAt = 0; // timers may fire a millisecond early
+      const fresh = await this.deps.games.getGameView(view.id);
+      if (fresh) this.handleGame(fresh);
+    });
   }
 
   /** Ask the brain for a move. undefined = failed / timed out (use the fallback). */
@@ -585,6 +600,7 @@ export class BotRunner {
         playedKey: null,
         failedKey: null,
         failures: 0,
+        retryAt: 0,
         timers: new Map(),
         done: new Set(),
         ended: false,

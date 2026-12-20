@@ -50,7 +50,7 @@ export function ProfileStats({ stats }: { stats: UserStats }) {
           </p>
         </>
       ) : (
-        <p className={`${styles.wdlText} faint`}>No finished games yet.</p>
+        <p className={`${styles.wdlText} muted`}>No finished games yet.</p>
       )}
     </section>
   );

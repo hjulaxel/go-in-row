@@ -9,6 +9,7 @@ import { db } from '../db';
 import { nextEvent, startTestServer, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
 import { configureBots } from '.';
 import { botStartingRating, HOUSE_BOT_PROFILES, listHouseBots, seedRoster } from './roster';
+import { BOT_CORRESPONDENCE_LIMIT_MESSAGE, MAX_CORRESPONDENCE_GAMES_VS_BOTS } from './routes';
 
 let srv: TestServer;
 beforeAll(async () => {
@@ -124,5 +125,24 @@ describe('playing the computer', () => {
     expect(res.status).toBe(200);
     const view = await p.client.get<GameView>(`/api/games/${res.data.gameId}`);
     expect(view).toMatchObject({ rated: true, source: 'computer', timeControl: { kind: 'correspondence', daysPerMove: 2 } });
+  });
+
+  it('caps correspondence games against the computer, by either route', async () => {
+    const p = await player();
+    const corr = { timeControl: { kind: 'correspondence', daysPerMove: 3 }, color: 'white', rated: false };
+    for (let i = 0; i < MAX_CORRESPONDENCE_GAMES_VS_BOTS; i++) expect((await play(p, i % 2 ? 'moss' : 'pebble', corr)).status).toBe(200);
+    expect(await play(p, 'basalt', corr)).toEqual({ status: 409, data: { error: BOT_CORRESPONDENCE_LIMIT_MESSAGE } });
+    const viaChallenge = await p.client.request('POST', '/api/challenges', { ...corr, to: 'Basalt' });
+    expect(viaChallenge.status).toBe(409);
+    // Live games are not affected.
+    expect((await play(p, 'basalt', { timeControl: { kind: 'unlimited' }, color: 'black', rated: false })).status).toBe(200);
+  });
+
+  it('never starts two live computer games at once for one player', async () => {
+    const p = await player();
+    const body = { timeControl: { kind: 'unlimited' }, color: 'black', rated: false };
+    const results = await Promise.all([play(p, 'moss', body), play(p, 'kestrel', body), play(p, 'tengen', body)]);
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 409)).toHaveLength(2);
   });
 });

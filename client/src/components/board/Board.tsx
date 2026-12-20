@@ -67,6 +67,8 @@ export interface BoardProps {
 }
 
 const STONE_R = 0.47;
+/** Distance of the coordinate labels' centres from the board's frame (board units). */
+const LABEL_AT = 0.38;
 
 function hoshi(size: number): number[] {
   if (size < 7) return [];
@@ -103,7 +105,9 @@ export const Board = memo(function Board(props: BoardProps) {
 
   const uid = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
-  const m = coordinates ? 1.05 : 0.6;
+  // With coordinates the margin is wide enough that edge stones (r 0.47 + shadow)
+  // stay clear of the labels, which sit LABEL_AT from the frame.
+  const m = coordinates ? 1.2 : 0.6;
   const W = size - 1 + 2 * m;
   const pos = (i: number) => {
     const x = i % size;
@@ -235,14 +239,14 @@ export const Board = memo(function Board(props: BoardProps) {
         <g className={styles.coords}>
           {letters.map((l, x) => (
             <g key={l}>
-              <text x={m + x} y={m * 0.45}>{l}</text>
-              <text x={m + x} y={W - m * 0.45}>{l}</text>
+              <text x={m + x} y={LABEL_AT}>{l}</text>
+              <text x={m + x} y={W - LABEL_AT}>{l}</text>
             </g>
           ))}
           {Array.from({ length: size }, (_, y) => (
             <g key={y}>
-              <text x={m * 0.45} y={m + y}>{size - y}</text>
-              <text x={W - m * 0.45} y={m + y}>{size - y}</text>
+              <text x={LABEL_AT} y={m + y}>{size - y}</text>
+              <text x={W - LABEL_AT} y={m + y}>{size - y}</text>
             </g>
           ))}
         </g>

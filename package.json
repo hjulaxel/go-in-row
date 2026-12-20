@@ -20,7 +20,7 @@
     "e2e": "node e2e/run.mjs"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": "22.x"
   },
   "license": "MIT",
   "devDependencies": {

@@ -5,11 +5,11 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { formatDuration, type Color, type GameSummary, type MyGamesResponse } from '@gir/shared';
+import type { Color, GameSummary, MyGamesResponse } from '@gir/shared';
 import { MiniBoard } from '../../components/board/MiniBoard';
 import { UserLink } from '../../components/ui/UserLink';
 import { api } from '../../lib/api';
-import { formatTimeControl, timeControlLabel } from '../../lib/format';
+import { formatCountdown, formatTimeControl, timeControlLabel } from '../../lib/format';
 import { serverNow, useOnConnect, useSocketEvent } from '../../lib/socket';
 import { usePreferences, useSession } from '../../state/session';
 import styles from './MyGames.module.css';
@@ -114,7 +114,7 @@ function TimeLeft({ game }: { game: GameSummary }) {
   const urgent = left < 6 * 3600_000;
   return (
     <span className={urgent ? styles.urgent : styles.left} title={`Deadline: ${new Date(game.deadline).toLocaleString()}`}>
-      {left > 0 ? `${formatDuration(left)} left` : 'Time is up'}
+      {left > 0 ? `${formatCountdown(left)} left` : 'Time is up'}
     </span>
   );
 }

@@ -117,8 +117,9 @@ export const colorName = (c: Color): string => (c === 'black' ? 'Black' : 'White
 /** Last activity (for sorting and the unlimited idle rule). */
 export const lastActivity = (s: Pick<GameState, 'lastMoveAt' | 'createdAt'>): number => s.lastMoveAt ?? s.createdAt;
 
-/** Real-time games: how long an absent player may be gone before the opponent can claim victory. */
+/** Real-time and unlimited games: how long an absent player may be gone before the opponent can claim victory. */
 export function claimGraceMs(tc: TimeControl): number {
+  if (tc.kind === 'unlimited') return gameSettings.claimGraceUnlimitedMs;
   return speedOf(tc) === 'blitz' ? gameSettings.claimGraceBlitzMs : gameSettings.claimGraceSlowMs;
 }
 

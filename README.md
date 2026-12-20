@@ -53,14 +53,14 @@ Full rules with diagrams are on the site under **Learn → Rules**.
 | Server | Node 22, Express, Socket.IO, Postgres (or embedded PGlite) |
 | Client | React 18, Vite, React Router, CSS modules |
 | Tests | Vitest (unit + integration with in-memory Postgres), Playwright E2E |
-| Hosting | Railway (Nixpacks) |
+| Hosting | Railway (Railpack) |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, API and
 socket contract.
 
 ## Development
 
-Requires Node 22+.
+Requires Node 22.
 
 ```bash
 npm install
@@ -80,8 +80,12 @@ npm run e2e        # build first; Playwright end-to-end scenarios
 
 ## Deploying on Railway
 
-The repo deploys as a single service (`railway.json`, `nixpacks.toml`):
-`npm run build`, then `npm start`, health check on `/health`.
+The repo deploys as a single service (`railway.json`, built by Railpack on
+Node 22 from `engines` in package.json): `npm run build`, then `npm start`,
+health check on `/health`. During a deploy the new instance answers the
+health check at once but loads the active games only after the previous
+instance has stopped (a Postgres advisory lock), so the two never play the
+same games.
 
 1. Add a **PostgreSQL** database to the project.
 2. On the game service set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`.

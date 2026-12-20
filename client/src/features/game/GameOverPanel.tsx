@@ -7,9 +7,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { opposite, type Ack, type Color, type GameAction, type GameView } from '@gir/shared';
-import { resultSentence, scoreLine } from '../../lib/format';
+import { scoreLine } from '../../lib/format';
 import { IconArrowRight, IconCheck, IconClose, IconCpu, IconDownload, IconEye, IconPlus, IconRepeat, IconSearch } from './icons';
-import { displayName, personalOutcome, ratingDiffLabel } from './logic';
+import { displayName, personalOutcome, ratingDiffLabel, resultDetail } from './logic';
 import { useMountedRef } from './useMountedRef';
 import styles from './GameOverPanel.module.css';
 
@@ -101,7 +101,7 @@ export function GameOverPanel(props: {
       <div className={styles.result}>
         <div className={styles.score}>{scoreLine(view)}</div>
         {outcome && <div className={`${styles.headline} ${styles[outcome]}`}>{HEADLINES[outcome]}</div>}
-        <p className={styles.sentence}>{resultSentence(view)}</p>
+        <p className={styles.sentence}>{resultDetail(view, outcome)}</p>
         {me && view.rated && myDiff !== null && (
           <p className={styles.rating}>
             Your rating: <strong>{view[me].rating + myDiff}</strong>{' '}

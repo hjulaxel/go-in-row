@@ -40,6 +40,24 @@ const REASONS: Record<EndReason, string> = {
   aborted: 'Game aborted',
 };
 
+const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * Two-unit countdown, rounded down: "2 days 4 hours", "5 hours 12 minutes",
+ * "12 minutes", "40 seconds". Used for correspondence deadlines everywhere
+ * (game page, "Your games" cards) so they read the same.
+ */
+export function formatCountdown(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86_400);
+  const h = Math.floor((s % 86_400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return h > 0 ? `${unit(d, 'day')} ${unit(h, 'hour')}` : unit(d, 'day');
+  if (h > 0) return m > 0 ? `${unit(h, 'hour')} ${unit(m, 'minute')}` : unit(h, 'hour');
+  if (m > 0) return unit(m, 'minute');
+  return unit(s, 'second');
+}
+
 export function endReasonLabel(reason: EndReason | null): string {
   return reason ? REASONS[reason] : '';
 }

@@ -204,7 +204,7 @@ export interface GameView {
   rematchGameId: string | null;
   /** Whether each player currently has the game open. */
   connected: { black: boolean; white: boolean };
-  /** Realtime: the player who may claim victory because the opponent left, and from when (epoch ms). */
+  /** Real-time and unlimited games: the player who may claim victory because the opponent left, and from when (epoch ms). */
   claimVictory: { color: Color; at: number } | null;
   createdAt: string;
   lastMoveAt: string | null;
@@ -286,9 +286,9 @@ export interface CreateSeekRequest {
 }
 
 export interface LobbyCounts {
-  /** Players online (includes house bots). */
+  /** Players online: humans with a socket, plus the house bots while they fill the lobby (otherwise only bots in a game). */
   online: number;
-  /** Games in progress. */
+  /** Real-time/unlimited games in progress: the games LobbySnapshot.liveGames and /watch can list (not correspondence). */
   games: number;
 }
 
@@ -348,7 +348,7 @@ export interface BotInfo {
   /** 1 (beginner) … 8 (strongest) */
   level: number;
   description: string;
-  /** Currently in a game with someone. */
+  /** Currently in a live (real-time/unlimited) game with someone. */
   busy: boolean;
 }
 

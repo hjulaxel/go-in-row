@@ -154,7 +154,7 @@ function AccountSettings({ me }: { me: Me }) {
     <div className={styles.account}>
       <div className={styles.accountLine}>
         Signed in as <Link to={`/@/${encodeURIComponent(me.username)}`}>{me.username}</Link>
-        <span className="faint"> · member since {new Date(me.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
+        <span className="muted"> · member since {new Date(me.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
       </div>
 
       <div className={styles.subsection}>

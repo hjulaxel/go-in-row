@@ -2,6 +2,7 @@
  * Local engine box: on/off switch, score, search depth, principal
  * variation (click a move to play the line up to it) and alternatives.
  */
+import { useId } from 'react';
 import { toCoord, type Color, type Position } from '@gir/shared';
 import { evalView, formatNodes, outcomeView } from './evaluation';
 import { moveNumbering } from './tree';
@@ -20,6 +21,7 @@ export function EnginePanel(props: {
   onPlayLine: (moves: number[]) => void;
 }) {
   const { enabled, onToggle, engine, position, rootToMove, onPlayLine } = props;
+  const switchId = useId();
   const fresh = engine.position === position ? engine.result : null;
   const view = position.outcome ? outcomeView(position.outcome.winner) : fresh ? evalView(fresh.score, position.toMove) : null;
   const size = position.size;
@@ -40,7 +42,7 @@ export function EnginePanel(props: {
     <section className={`box ${styles.engine}`} aria-label="Engine">
       <div className={styles.engineHead}>
         <label className="switch" title="Toggle the local engine (L)">
-          <input type="checkbox" checked={enabled} onChange={(e) => onToggle(e.target.checked)} aria-label="Local engine" />
+          <input id={switchId} type="checkbox" checked={enabled} onChange={(e) => onToggle(e.target.checked)} aria-label="Local engine" />
           <span />
         </label>
         {scoreText !== null && (
@@ -48,13 +50,14 @@ export function EnginePanel(props: {
             {scoreText}
           </span>
         )}
-        <div className={styles.engineInfo}>
-          <div className={styles.engineName}>Local engine</div>
-          <div className={styles.engineStatus}>
+        {/* Clicking the name toggles the engine too, like the other switch labels. */}
+        <label htmlFor={switchId} className={styles.engineInfo}>
+          <span className={styles.engineName}>Local engine</span>
+          <span className={styles.engineStatus}>
             {enabled && engine.status === 'searching' && !position.outcome && <span className={styles.pulse} aria-hidden="true" />}
             {status}
-          </div>
-        </div>
+          </span>
+        </label>
       </div>
 
       {enabled && engine.status === 'error' && (

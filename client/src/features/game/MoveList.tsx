@@ -1,7 +1,8 @@
 /**
  * Numbered move list ("1. G7 H8") with inline capture counts, the viewed move
  * highlighted, click-to-view, and first/prev/next/last controls. Keeps the
- * current move scrolled into view (the list scrolls, never the page).
+ * current move scrolled into view (the list scrolls, never the page), also
+ * when the list shrinks because a panel appeared below it.
  */
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { Position } from '@gir/shared';
@@ -17,13 +18,16 @@ export const MoveList = memo(function MoveList(props: {
   /** Ply of a move still awaiting the server, drawn dimmed. */
   optimisticPly: number | null;
   onSelect(ply: number): void;
+  /** The game has ended (changes the empty-list wording). */
+  over?: boolean;
   className?: string;
 }) {
-  const { moves, positions, shownPly, latestPly, optimisticPly, onSelect, className } = props;
+  const { moves, positions, shownPly, latestPly, optimisticPly, onSelect, over, className } = props;
   const rows = useMemo(() => moveRows(moves, positions), [moves, positions]);
   const listRef = useRef<HTMLOListElement>(null);
 
-  useEffect(() => {
+  const scrollToCurrent = useRef<() => void>(() => undefined);
+  scrollToCurrent.current = () => {
     const list = listRef.current;
     if (!list) return;
     if (shownPly >= latestPly) {
@@ -40,7 +44,23 @@ export const MoveList = memo(function MoveList(props: {
     const bottom = top + cur.offsetHeight;
     if (top < list.scrollTop) list.scrollTop = top - 4;
     else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 4;
-  }, [shownPly, latestPly, rows.length]);
+  };
+
+  useEffect(() => scrollToCurrent.current(), [shownPly, latestPly, rows.length]);
+
+  // The list shrinks when the result panel or an offer appears below it: keep the current move visible.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    let height = list.clientHeight;
+    const ro = new ResizeObserver(() => {
+      if (list.clientHeight === height) return;
+      height = list.clientHeight;
+      scrollToCurrent.current();
+    });
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, []);
 
   const cell = (c: MoveCell | null, color: 'Black' | 'White', number: number) => {
     if (!c) return <span className={styles.empty} />;
@@ -62,7 +82,7 @@ export const MoveList = memo(function MoveList(props: {
   return (
     <div className={`${styles.wrap} ${className ?? ''}`}>
       <ol ref={listRef} className={styles.list} aria-label="Moves">
-        {rows.length === 0 && <li className={styles.none}>No moves yet. Black plays first.</li>}
+        {rows.length === 0 && <li className={styles.none}>{over ? 'No moves were played.' : 'No moves yet. Black plays first.'}</li>}
         {rows.map((r) => (
           <li key={r.number} className={styles.row}>
             <span className={styles.num} aria-hidden="true">

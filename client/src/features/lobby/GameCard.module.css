@@ -35,14 +35,15 @@
   min-width: 0;
   flex: 0 1 auto;
 }
-.turnDot {
+/* Side to move: name in bold plus a small clock — not a green dot, which means "online". */
+.toMove .name {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+.turnIcon {
   margin-left: auto;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--primary);
-  box-shadow: 0 0 0 3px rgba(98, 153, 36, 0.2);
   flex-shrink: 0;
+  color: var(--text-muted);
 }
 
 .meta {

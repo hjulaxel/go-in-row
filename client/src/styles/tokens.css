@@ -20,7 +20,8 @@
   --text: #bababa;
   --text-bright: #ececec;
   --text-muted: #8a8884;
-  --text-faint: #625f5b;
+  /* Decorative text only (separators, placeholders, disabled); information uses --text-muted. */
+  --text-faint: #7c7974;
 
   /* Accents: one green call-to-action, one blue link/focus color */
   --primary: #629924;

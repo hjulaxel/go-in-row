@@ -18,6 +18,7 @@ import {
   personalOutcome,
   playerColor,
   ratingDiffLabel,
+  resultDetail,
 } from './logic';
 
 const user = (id: string, username = id, extra: Partial<PublicUser> = {}): PublicUser => ({
@@ -131,6 +132,14 @@ describe('players', () => {
     expect(personalOutcome({ status: 'finished', winner: null }, 'white')).toBe('draw');
     expect(personalOutcome({ status: 'aborted', winner: null }, 'white')).toBe('aborted');
     expect(personalOutcome({ status: 'finished', winner: 'black' }, null)).toBeNull();
+  });
+
+  it('explains an aborted game under its headline instead of repeating it', () => {
+    const aborted = { status: 'aborted', winner: null, endReason: 'aborted' } as const;
+    expect(resultDetail(aborted, 'aborted')).toBe('No result: the game ended before both players had moved.');
+    // Spectators get no headline, so they read the plain result.
+    expect(resultDetail(aborted, null)).toBe('Game aborted');
+    expect(resultDetail({ status: 'finished', winner: 'black', endReason: 'five' }, 'win')).toBe('Black wins with five in a row');
   });
 
   it('builds the tab title', () => {

@@ -132,7 +132,7 @@ export default function Login() {
         </form>
         <div className={styles.footer}>
           New to Go in Row? <Link to={signupHref}>Create an account</Link>
-          <div className="small faint">
+          <div className="small muted">
             Or <Link to="/">just play</Link> — guests can play casual games without an account.
           </div>
         </div>

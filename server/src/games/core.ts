@@ -63,6 +63,8 @@ const COLORS: readonly Color[] = ['black', 'white'];
 const MAX_TIMEOUT_MS = 2_147_483_000;
 
 const live = new Map<string, LiveGame>();
+/** False until the active games were restored at boot: until then an active game may just not be loaded yet. */
+let restored = false;
 
 export const getLive = (gameId: string): LiveGame | undefined => live.get(gameId);
 export const liveGames = (): LiveGame[] => [...live.values()];
@@ -111,6 +113,7 @@ export async function requireLive(gameId: unknown): Promise<LiveGame> {
   const game = live.get(gameId);
   if (game) return game;
   const row = await db.one<{ status: string }>('SELECT status FROM games WHERE id = $1', [gameId]);
+  if (row?.status === 'active' && !restored) throw new UserError('The server is restarting. Try again in a moment.');
   throw new UserError(row ? 'The game is over.' : 'Game not found.');
 }
 
@@ -135,10 +138,13 @@ export function connectedOf(s: Pick<GameState, 'id' | 'blackId' | 'whiteId'>, pl
   };
 }
 
-/** Real-time games: who may claim victory because the opponent left, and from when. */
+/**
+ * Real-time and unlimited games: who may claim victory because the opponent
+ * left, and from when. (Correspondence players are not expected to stay.)
+ */
 export function claimOf(game: LiveGame): { color: Color; at: number } | null {
   const s = game.state;
-  if (s.status !== 'active' || s.timeControl.kind !== 'realtime') return null;
+  if (s.status !== 'active' || s.timeControl.kind === 'correspondence') return null;
   const { black, white } = game.absentSince;
   const grace = claimGraceMs(s.timeControl);
   if (black !== null && white === null) return { color: 'white', at: black + grace };
@@ -181,6 +187,25 @@ export function setPlayerSocket(gameId: string, socketId: string, userId: string
       .then((view) => view && broadcast(view, false))
       .catch((err) => console.error(`[games] ${gameId}: connection broadcast failed`, err));
   }
+}
+
+/**
+ * An unlimited game whose human players have all been gone longer than the
+ * claim grace is abandoned: nobody can claim it (both left), it only ends by
+ * the idle rule. Such games are not shown as "in progress".
+ */
+export function isAbandoned(game: LiveGame, now = Date.now()): boolean {
+  const s = game.state;
+  if (s.status !== 'active' || s.timeControl.kind !== 'unlimited') return false;
+  const grace = claimGraceMs(s.timeControl);
+  let humans = 0;
+  for (const color of COLORS) {
+    if (game.players[color].isBot) continue;
+    humans++;
+    const since = game.absentSince[color];
+    if (since === null || now - since < grace) return false;
+  }
+  return humans > 0;
 }
 
 function connectionKey(game: LiveGame): string {
@@ -474,22 +499,26 @@ export function startSweeper(): void {
  */
 export async function restoreActiveGames(): Promise<number> {
   const rows = await loadActiveRows();
-  if (!rows.length) return 0;
+  if (!rows.length) {
+    restored = true;
+    return 0;
+  }
   const users = await publicUsersById(rows.flatMap((r) => [r.black_id, r.white_id]));
   const now = Date.now();
-  let restored = 0;
+  let count = 0;
   for (const row of rows) {
-    if (live.has(row.id)) continue;
+    if (live.has(row.id)) continue; // created by this process since it started
     try {
-      if (await restoreOne(row, users, now)) restored++;
+      if (await restoreOne(row, users, now)) count++;
     } catch (err) {
       console.error(`[games] could not restore game ${row.id}`, err);
     }
   }
+  restored = true;
   // Decide correspondence / unlimited games whose deadline passed while we were down.
   await sweepDeadlines(now);
-  if (restored) console.log(`[games] restored ${restored} active game(s)`);
-  return restored;
+  if (count) console.log(`[games] restored ${count} active game(s)`);
+  return count;
 }
 
 async function restoreOne(row: GameRow, users: Map<string, PublicUser>, now: number): Promise<boolean> {
@@ -510,6 +539,8 @@ async function restoreOne(row: GameRow, users: Map<string, PublicUser>, now: num
     await withGameLock(row.id, () => endGame(game, outcome.winner, outcome.reason, now));
     return false;
   }
+  // Players who opened the game while it was being restored get the live view.
+  if (watchers.has(row.id)) broadcast(liveView(game), false);
   return true;
 }
 
@@ -517,6 +548,7 @@ async function restoreOne(row: GameRow, users: Map<string, PublicUser>, now: num
 export function stopGameEngine(): void {
   if (sweeper) clearInterval(sweeper);
   sweeper = null;
+  restored = false;
   for (const game of live.values()) clearTimer(game);
   live.clear();
   watchers.clear();

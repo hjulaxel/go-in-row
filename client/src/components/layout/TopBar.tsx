@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { SeekIndicator } from '../../features/lobby/SeekIndicator';
 import { NotificationBell } from '../../features/notifications/NotificationBell';
 import { useSession } from '../../state/session';
 import styles from './TopBar.module.css';
@@ -25,12 +26,12 @@ export function TopBar() {
           <span />
           <span />
         </button>
-        <Link to="/" className={styles.wordmark}>
+        <Link to="/" className={styles.wordmark} aria-label="Go in Row">
           <span className={styles.logoStones} aria-hidden="true">
             <i className={styles.b} />
             <i className={styles.w} />
           </span>
-          Go in Row
+          <span className={styles.wordmarkText}>Go in Row</span>
         </Link>
         <nav className={`${styles.nav} ${menuOpen ? styles.navOpen : ''}`}>
           {NAV.map((n) => (
@@ -40,6 +41,7 @@ export function TopBar() {
           ))}
         </nav>
         <div className={styles.right}>
+          <SeekIndicator />
           <NotificationBell />
           <UserMenu />
         </div>
@@ -78,8 +80,8 @@ function UserMenu() {
   }
   return (
     <div className={styles.user} ref={ref}>
-      <button type="button" className={styles.userBtn} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {me.username}
+      <button type="button" className={styles.userBtn} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={me.username}>
+        <span className={styles.userName}>{me.username}</span>
         <span className={styles.caret} />
       </button>
       {open && (

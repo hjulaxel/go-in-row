@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startTestServer, type TestServer } from '../testing/harness';
+import { sleep, startTestServer, type TestServer } from '../testing/harness';
+import { AUTH_IP_LIMITS } from './routes';
 
 let srv: TestServer;
 beforeAll(async () => {
@@ -52,4 +53,53 @@ describe('auth & sessions', () => {
     const s = await c.socket();
     expect(s.connected).toBe(true);
   });
+
+  it('answers 409 (not 500) when two people register the same name at once', async () => {
+    const clients = await Promise.all([1, 2, 3, 4].map(() => srv.client()));
+    const results = await Promise.all(clients.map((c) => c.request('POST', '/api/auth/register', { username: 'Racer', password: 'secret123' })));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409, 409]);
+    for (const r of results) if (r.status === 409) expect(r.data).toEqual({ error: 'That username is taken.' });
+  });
+
+  it('closes the sockets of a session when it signs out', async () => {
+    const c = await srv.client();
+    await c.register('Leaver');
+    const s = await c.socket();
+    const closed = new Promise<string>((resolve) => s.once('disconnect', (reason) => resolve(reason)));
+    await c.post('/api/auth/logout');
+    expect(await closed).toBe('io server disconnect');
+  });
+
+  it('closes the sockets of the other sessions after a password change', async () => {
+    const here = await srv.client();
+    await here.register('Changer');
+    const hereSocket = await here.socket();
+    const elsewhere = await srv.client();
+    await elsewhere.login('Changer');
+    const elsewhereSocket = await elsewhere.socket();
+    const closed = new Promise<string>((resolve) => elsewhereSocket.once('disconnect', (reason) => resolve(reason)));
+    await here.post('/api/me/password', { currentPassword: 'secret123', newPassword: 'secret456' });
+    expect(await closed).toBe('io server disconnect');
+    await sleep(50);
+    expect(hereSocket.connected).toBe(true);
+  });
+
+  it('limits new guest sessions and sign-ups per IP (local requests are exempt)', async () => {
+    const fromIp = (ip: string, path: string, body?: unknown) =>
+      fetch(`${srv.url}${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'x-forwarded-for': ip, 'content-type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    for (let i = 0; i < AUTH_IP_LIMITS.guestsPerHour; i++) expect((await fromIp('203.0.113.7', '/api/session')).status).toBe(200);
+    expect((await fromIp('203.0.113.7', '/api/session')).status).toBe(429);
+    expect((await fromIp('203.0.113.8', '/api/session')).status).toBe(200);
+    expect((await srv.client()).me.isGuest).toBe(true); // localhost
+
+    let last = 0;
+    for (let i = 0; i <= AUTH_IP_LIMITS.registrationsPerHour; i++) {
+      last = (await fromIp('198.51.100.9', '/api/auth/register', { username: `ipuser${i}`, password: 'secret123' })).status;
+    }
+    expect(last).toBe(429);
+  }, 60_000);
 });

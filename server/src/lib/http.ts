@@ -41,6 +41,12 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(400).json({ error: 'Malformed JSON' });
     return;
   }
+  // Client errors raised by Express middleware (e.g. express.static: missing asset, bad path).
+  const status = err && typeof err === 'object' ? (err as { status?: unknown }).status : undefined;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    res.status(status).json({ error: status === 404 ? 'Not found' : 'Bad request' });
+    return;
+  }
   console.error('[http] unhandled error', err);
   res.status(500).json({ error: 'Internal server error' });
 }

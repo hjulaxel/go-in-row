@@ -27,7 +27,7 @@ import {
 import { startComputerGame } from '../bots/routes';
 import { findHouseBotByUsername } from '../bots/roster';
 import { db, type Queryable } from '../db';
-import { createGame, currentLiveGameId } from '../games/service';
+import { createGame, reserveForLiveGame } from '../games/service';
 import { bus } from '../lib/bus';
 import { badRequest, conflict, forbidden, HttpError, notFound } from '../lib/http';
 import { newId } from '../lib/ids';
@@ -157,6 +157,68 @@ async function safeNotify(userId: string, input: Parameters<typeof notify>[1]): 
 /* Expiry                                                              */
 /* ------------------------------------------------------------------ */
 
+/*
+ * One timer armed for the earliest pending expiry instead of a periodic
+ * sweep: an idle server must not touch the database (Railway only puts a
+ * service to sleep after minutes without outbound traffic). Reads expire
+ * overdue challenges lazily anyway; the timer pushes 'expired' to the
+ * sender on time.
+ */
+/** setTimeout's maximum delay; longer waits are re-armed when they fire. */
+const MAX_TIMEOUT_MS = 2_147_483_000;
+const EXPIRY_RETRY_MS = 60_000;
+let expiryTimer: NodeJS.Timeout | null = null;
+let expiryDueAt = Infinity;
+let expiryActive = false;
+
+/** Make sure the expiry timer fires by `at` (epoch ms). */
+export function scheduleChallengeExpiry(at: number): void {
+  if (!expiryActive || !Number.isFinite(at)) return;
+  if (expiryTimer && at >= expiryDueAt) return;
+  if (expiryTimer) clearTimeout(expiryTimer);
+  expiryDueAt = at;
+  expiryTimer = setTimeout(() => void runExpiry(), Math.min(MAX_TIMEOUT_MS, Math.max(0, at - Date.now())));
+  expiryTimer.unref();
+}
+
+/** Arm the timer for the earliest pending challenge in the database (if any). */
+async function armFromDb(): Promise<void> {
+  const row = await db.one<{ at: Date | null }>(`SELECT min(expires_at) AS at FROM challenges WHERE status = 'pending'`);
+  if (row?.at) scheduleChallengeExpiry(row.at.getTime());
+}
+
+async function runExpiry(): Promise<void> {
+  expiryTimer = null;
+  expiryDueAt = Infinity;
+  if (!expiryActive) return;
+  try {
+    await expireDueChallenges();
+    await armFromDb();
+  } catch (err) {
+    console.error('[challenges] expiry failed', err);
+    scheduleChallengeExpiry(Date.now() + EXPIRY_RETRY_MS);
+  }
+}
+
+/** Start expiring challenges on time (boot). */
+export async function startChallengeExpiry(): Promise<void> {
+  stopChallengeExpiry();
+  expiryActive = true;
+  await armFromDb();
+}
+
+export function stopChallengeExpiry(): void {
+  expiryActive = false;
+  if (expiryTimer) clearTimeout(expiryTimer);
+  expiryTimer = null;
+  expiryDueAt = Infinity;
+}
+
+/** When the expiry timer will fire next (epoch ms; Infinity = not armed). Tests. */
+export function nextChallengeExpiryAt(): number {
+  return expiryTimer ? expiryDueAt : Infinity;
+}
+
 /** Mark every overdue pending challenge as expired; returns how many. */
 export async function expireDueChallenges(): Promise<number> {
   const rows = await db.query<ChallengeRow>(
@@ -232,6 +294,7 @@ async function insertChallenge(
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
     [newId(8), from.id, toId, kind, initial, increment, days, req.rated, req.color, status, gameId, expires],
   );
+  if (status === 'pending') scheduleChallengeExpiry(row!.expires_at.getTime());
   return row!;
 }
 
@@ -319,34 +382,41 @@ export async function acceptChallenge(user: UserRow, id: string): Promise<{ game
 
   const senders = await publicUsersById([row.from_id]);
   const senderName = senders.get(row.from_id)?.username ?? 'Your opponent';
-  if (isLiveTimeControl(tc)) {
-    if (currentLiveGameId(user.id)) throw conflict('Finish your current game first.');
-    if (currentLiveGameId(row.from_id)) throw conflict(`${senderName} is playing another game right now. Try again in a moment.`);
-  }
-  if (tc.kind === 'realtime' && !isOnline(row.from_id)) throw conflict(`${senderName} is not online right now.`);
-
-  // Atomic claim: only one request can move the row out of 'pending'.
-  const claimed = await db.one<ChallengeRow>(
-    `UPDATE challenges SET status = 'accepted' WHERE id = $1 AND status = 'pending' AND expires_at > now() RETURNING *`,
-    [row.id],
-  );
-  if (!claimed) {
-    const now = await loadChallenge(row.id);
-    throw conflict(now && now.status !== 'pending' ? STATUS_MESSAGES[now.status] : 'This challenge is no longer available.');
-  }
-
-  let gameId: string;
+  // Live games: both players must be free, and stay reserved until the game exists.
+  const release = isLiveTimeControl(tc)
+    ? reserveForLiveGame([
+        { userId: user.id, busy: () => conflict('Finish your current game first.') },
+        { userId: row.from_id, busy: () => conflict(`${senderName} is playing another game right now. Try again in a moment.`) },
+      ])
+    : () => undefined;
   try {
-    const seating = seatPlayers(row.from_id, parseColorChoice(row.color) ?? 'random', user.id);
-    const game = await createGame({ ...seating, timeControl: tc, rated: row.rated, source: 'challenge' });
-    gameId = game.id;
-  } catch (err) {
-    await db.query(`UPDATE challenges SET status = 'pending' WHERE id = $1 AND status = 'accepted' AND game_id IS NULL`, [row.id]);
-    throw err;
+    if (tc.kind === 'realtime' && !isOnline(row.from_id)) throw conflict(`${senderName} is not online right now.`);
+
+    // Atomic claim: only one request can move the row out of 'pending'.
+    const claimed = await db.one<ChallengeRow>(
+      `UPDATE challenges SET status = 'accepted' WHERE id = $1 AND status = 'pending' AND expires_at > now() RETURNING *`,
+      [row.id],
+    );
+    if (!claimed) {
+      const now = await loadChallenge(row.id);
+      throw conflict(now && now.status !== 'pending' ? STATUS_MESSAGES[now.status] : 'This challenge is no longer available.');
+    }
+
+    let gameId: string;
+    try {
+      const seating = seatPlayers(row.from_id, parseColorChoice(row.color) ?? 'random', user.id);
+      const game = await createGame({ ...seating, timeControl: tc, rated: row.rated, source: 'challenge' });
+      gameId = game.id;
+    } catch (err) {
+      await db.query(`UPDATE challenges SET status = 'pending' WHERE id = $1 AND status = 'accepted' AND game_id IS NULL`, [row.id]);
+      throw err;
+    }
+    const done = await db.one<ChallengeRow>('UPDATE challenges SET game_id = $2 WHERE id = $1 RETURNING *', [row.id, gameId]);
+    if (done) publish(await toChallenge(done), user.id);
+    return { gameId };
+  } finally {
+    release();
   }
-  const done = await db.one<ChallengeRow>('UPDATE challenges SET game_id = $2 WHERE id = $1 RETURNING *', [row.id, gameId]);
-  if (done) publish(await toChallenge(done), user.id);
-  return { gameId };
 }
 
 /** POST /api/challenges/:id/decline — recipient only. */

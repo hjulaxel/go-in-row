@@ -89,6 +89,10 @@ export default function Rules() {
               caption="A black stone on K10 (column K, tenth row from the bottom) and a white stone on C3."
               alt="Full 13 by 13 board with a black stone on K10 and a white stone on C3."
             />
+            <p>
+              The smaller diagrams below are 7×7 and 9×9 practice boards, so their edges and corners (such as A7 or G1) are those of the
+              small board. The rules are exactly the same on the full {BOARD_SIZE}×{BOARD_SIZE} board.
+            </p>
           </section>
 
           <section id="winning">
@@ -266,8 +270,9 @@ export default function Rules() {
                 with their reply, if they already made one). Clocks are not restored.
               </li>
               <li>
-                <strong>Leaving:</strong> if your opponent leaves a real-time game and doesn’t come back within 30 seconds (blitz) or 60
-                seconds (slower games), you can claim the win. If fewer than two moves were played, the game is aborted instead.
+                <strong>Leaving:</strong> if your opponent leaves a real-time or unlimited game and doesn’t come back within 30 seconds
+                (blitz), 60 seconds (slower games) or 2 minutes (unlimited), you can claim the win. If fewer than two moves were played, the
+                game is aborted instead. Correspondence games don’t need you to stay.
               </li>
               <li>
                 <strong>Rematch:</strong> after a game either player can offer a rematch with colors swapped.

@@ -22,7 +22,7 @@
 .num {
   text-align: center;
   font-size: 13px;
-  color: var(--text-faint);
+  color: var(--text-muted);
   background: var(--surface-2);
   border-right: 1px solid var(--border-soft);
 }

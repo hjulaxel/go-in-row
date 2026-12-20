@@ -86,6 +86,11 @@ export async function createUser(
   return row!;
 }
 
+/** True for a Postgres unique-constraint violation (e.g. a username taken a moment ago). */
+export function isUniqueViolation(err: unknown): boolean {
+  return !!err && typeof err === 'object' && (err as { code?: unknown }).code === '23505';
+}
+
 /** Create an anonymous guest with a unique "guest-1234" style name. */
 export async function createGuestUser(q: Queryable = db): Promise<UserRow> {
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -94,8 +99,12 @@ export async function createGuestUser(q: Queryable = db): Promise<UserRow> {
       .toString()
       .padStart(digits, '0');
     const name = `guest-${n}`;
-    const exists = await q.one('SELECT 1 FROM users WHERE username_lower = $1', [name]);
-    if (!exists) return createUser({ username: name, isGuest: true }, q);
+    const row = await q.one<UserRow>(
+      `INSERT INTO users (id, username, username_lower, is_guest) VALUES ($1, $2, $2, TRUE)
+       ON CONFLICT (username_lower) DO NOTHING RETURNING *`,
+      [newId(10), name],
+    );
+    if (row) return row; // otherwise the name is taken (possibly a moment ago): try another
   }
   throw new Error('Could not allocate a guest name');
 }

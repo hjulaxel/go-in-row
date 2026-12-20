@@ -4,7 +4,9 @@
  * played, and a bot accepts a human seek that allows bots.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Ack, GameStartPayload, GameView, LobbySnapshot } from '@gir/shared';
+import type { Ack, BotInfo, GameStartPayload, GameView, LobbySnapshot } from '@gir/shared';
+import { getGameView } from '../games/service';
+import { gameSettings, resetGameSettings } from '../games/settings';
 import { nextEvent, sleep, startTestServer, type TestServer } from '../testing/harness';
 import { botInternals, configureBots } from '.';
 
@@ -19,6 +21,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await srv.close();
   configureBots({});
+  resetGameSettings();
 });
 
 async function waitForLobby(client: { get<T>(p: string): Promise<T> }, pred: (s: LobbySnapshot) => boolean, timeoutMs = 5000): Promise<LobbySnapshot> {
@@ -88,5 +91,27 @@ describe('house bots', () => {
     expect(moved.ok).toBe(true);
     expect((await reply).toMove).toBe('black');
     await human.emit(socket, 'game:action', { gameId: start.gameId, action: 'resign' });
+  });
+
+  it('end an unlimited computer game the human walked away from, so the bot is free again', async () => {
+    gameSettings.claimGraceUnlimitedMs = 200;
+    const human = await srv.client();
+    const socket = await human.socket();
+    const { gameId } = await human.post<{ gameId: string }>('/api/bots/Moss/play', { timeControl: { kind: 'unlimited' }, color: 'black', rated: false });
+    await human.emit(socket, 'game:watch', { gameId });
+    const reply = nextEvent(socket, 'game:state', 5000, (g) => g.id === gameId && g.moves.length === 2);
+    expect(((await human.emit(socket, 'game:move', { gameId, move: 'G7', ply: 0 })) as Ack).ok).toBe(true);
+    await reply;
+    expect((await human.get<BotInfo[]>('/api/bots')).find((b) => b.user.username === 'Moss')?.busy).toBe(true);
+
+    human.closeSockets(); // closes the tab
+    const start = Date.now();
+    let view = await getGameView(gameId);
+    while (view?.status === 'active' && Date.now() - start < 5000) {
+      await sleep(50);
+      view = await getGameView(gameId);
+    }
+    // The bot claimed the win; the game no longer keeps it busy.
+    expect(view).toMatchObject({ status: 'finished', winner: 'white', endReason: 'abandoned' });
   });
 });

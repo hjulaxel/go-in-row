@@ -8,9 +8,9 @@
  * socket when they change, checked every COUNTS_INTERVAL_MS.
  */
 import type { LobbyCounts, LobbySnapshot, PublicUser, Seek } from '@gir/shared';
-import { countActiveGames, listLiveGames } from '../games/service';
+import { botsInActiveGames, countLiveGames, listLiveGames } from '../games/service';
 import { getIo, LOBBY_ROOM, onlineUserIds } from '../realtime/io';
-import { activeBotCount } from '../bots/roster';
+import { activeBotCount, lobbyBotsEnabled } from '../bots/roster';
 import { publicUsersById } from '../users/repo';
 import { listSeekRecords, toSeek, type SeekRecord } from './seeks';
 
@@ -29,15 +29,21 @@ let countsTimer: NodeJS.Timeout | null = null;
 let lastCounts = '';
 let active = false;
 
-/** Online humans (sockets) plus the house bots, and active games. */
+/**
+ * Online players: humans with a socket plus the house bots (all of them
+ * while they fill the lobby; otherwise only those playing a game). Games:
+ * the real-time/unlimited games the "games in progress" lists can show.
+ */
 export function currentCounts(): LobbyCounts {
   let games = 0;
+  let bots = 0;
   try {
-    games = countActiveGames();
+    games = countLiveGames();
+    bots = lobbyBotsEnabled() ? activeBotCount() : botsInActiveGames().size;
   } catch (err) {
-    console.error('[lobby] countActiveGames failed', err);
+    console.error('[lobby] counting games failed', err);
   }
-  return { online: onlineUserIds().length + activeBotCount(), games };
+  return { online: onlineUserIds().length + bots, games };
 }
 
 /** Humans first, then bots; newest first within each group. */

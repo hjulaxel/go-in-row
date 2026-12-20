@@ -108,7 +108,7 @@
   color: var(--text-muted);
 }
 .aborted {
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 .diff {
   flex: 0 0 auto;

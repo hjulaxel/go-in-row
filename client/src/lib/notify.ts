@@ -40,33 +40,48 @@ export function showDesktopNotification(title: string, body: string, opts: { onC
 }
 
 let titleTimer: number | null = null;
-let baseTitle = typeof document !== 'undefined' ? document.title : '';
+/** The title to show between blinks: the page's own title. */
+let baseTitle = '';
+let flashText = '';
+let stopListener: (() => void) | null = null;
 
-/** Blink the tab title until the page is visible/focused again. */
+/**
+ * Blink the tab title until the page is visible/focused again.
+ *
+ * The app may change the title while it blinks (e.g. the game page opens
+ * right after "Your game started"): the blink adopts any title it did not
+ * set itself, and stopping leaves the page's latest title in place.
+ */
 export function flashTitle(message: string): void {
   if (typeof document === 'undefined') return;
   stopFlashTitle();
   baseTitle = document.title;
-  let on = false;
+  flashText = `● ${message}`;
   titleTimer = window.setInterval(() => {
-    document.title = on ? baseTitle : `● ${message}`;
-    on = !on;
+    if (document.title === flashText) {
+      document.title = baseTitle;
+    } else {
+      baseTitle = document.title;
+      document.title = flashText;
+    }
   }, 1000);
   const stop = () => {
-    if (!document.hidden) {
-      stopFlashTitle();
-      document.removeEventListener('visibilitychange', stop);
-      window.removeEventListener('focus', stop);
-    }
+    if (!document.hidden) stopFlashTitle();
   };
+  stopListener = stop;
   document.addEventListener('visibilitychange', stop);
   window.addEventListener('focus', stop);
 }
 
 export function stopFlashTitle(): void {
+  if (stopListener) {
+    document.removeEventListener('visibilitychange', stopListener);
+    window.removeEventListener('focus', stopListener);
+    stopListener = null;
+  }
   if (titleTimer !== null) {
     clearInterval(titleTimer);
     titleTimer = null;
-    document.title = baseTitle;
+    if (document.title === flashText) document.title = baseTitle;
   }
 }

@@ -5,7 +5,8 @@
  *   PATCH /api/me/profile      ProfilePatch          → UserProfile      (account)
  *   POST  /api/me/password     ChangePasswordRequest → { ok }           (account)
  *
- * Changing the password signs out every other session of the account.
+ * Changing the password signs out every other session of the account and
+ * closes their sockets.
  */
 import { Router } from 'express';
 import type { SessionResponse, UserProfile } from '@gir/shared';
@@ -14,6 +15,7 @@ import { validateNewPassword } from '../auth/routes';
 import { requireAccount, requireUser } from '../auth/session';
 import { db } from '../db';
 import { badRequest, HttpError, route, str } from '../lib/http';
+import { disconnectSessions } from '../realtime/io';
 import { toMe, type UserRow } from '../users/repo';
 import { buildProfile } from './players';
 import { RateLimiter } from './rateLimit';
@@ -73,11 +75,12 @@ export function meRouter(): Router {
       validateNewPassword(newPassword);
       if (newPassword === currentPassword) throw badRequest('Choose a new password that differs from the current one.');
       const hash = await hashPassword(newPassword);
-      await db.tx(async (q) => {
+      const signedOut = await db.tx(async (q) => {
         await q.query('UPDATE users SET password_hash = $2 WHERE id = $1', [user.id, hash]);
         // Sign out everywhere else; this browser stays signed in.
-        await q.query('DELETE FROM sessions WHERE user_id = $1 AND id <> $2', [user.id, req.sessionId ?? '']);
+        return q.query<{ id: string }>('DELETE FROM sessions WHERE user_id = $1 AND id <> $2 RETURNING id', [user.id, req.sessionId ?? '']);
       });
+      disconnectSessions(signedOut.map((s) => s.id));
       return { ok: true };
     }),
   );

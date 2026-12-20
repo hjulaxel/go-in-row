@@ -36,7 +36,8 @@ try {
   await p.page.goto('/', { waitUntil: 'networkidle' });
   await p.page.waitForTimeout(800);
   await shot(p.page, 'smoke-home-mobile.png');
-  errors.push(...p.errors);
+  // /game/doesnotexist is a deliberate 404: the browser logs the failed request.
+  errors.push(...p.errors.filter((e) => !/status of 404 .*\/api\/games\/doesnotexist/.test(e)));
 } finally {
   await browser.close();
   await server.stop();

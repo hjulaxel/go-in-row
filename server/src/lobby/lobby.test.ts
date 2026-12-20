@@ -148,6 +148,19 @@ describe('accepting seeks', () => {
     expect(await accept(b, 'nope')).toEqual({ ok: false, error: 'Seek no longer available.' });
   });
 
+  it('never seats one player in two live games when accepts cross', async () => {
+    // A accepts C's seek at the very moment B accepts A's seek.
+    const a = await player();
+    const b = await player();
+    const c = await player();
+    const seekOfA = seekId(await seek(a, BLITZ));
+    const seekOfC = seekId(await seek(c, BLITZ));
+    const [byA, byB] = await Promise.all([accept(a, seekOfC), accept(b, seekOfA)]);
+    expect([byA, byB].filter((r) => r.ok)).toHaveLength(1);
+    const mine = await a.client.get<{ games: { timeControl: { kind: string } }[] }>('/api/me/games');
+    expect(mine.games.filter((g) => g.timeControl.kind !== 'correspondence')).toHaveLength(1);
+  });
+
   it('accepting withdraws the acceptor’s own real-time seek', async () => {
     const owner = await player();
     const acceptor = await player();
@@ -197,7 +210,7 @@ describe('snapshots and counters', () => {
     expect(snap).toHaveProperty('seeks');
     expect(snap).toHaveProperty('correspondence');
     expect(snap).toHaveProperty('liveGames');
-    expect(snap.counts.online).toBeGreaterThanOrEqual(8 + 1); // eight house bots + me
+    expect(snap.counts.online).toBeGreaterThanOrEqual(1); // me (house bots are off here: see counts.test.ts)
 
     const received: LobbySnapshot[] = [];
     watcher.socket.on('lobby:snapshot', (s) => received.push(s));
@@ -236,7 +249,7 @@ describe('snapshots and counters', () => {
     const update = nextEvent(first.socket, 'counts', 5000) as Promise<LobbyCounts>;
     const second = await player(false);
     const counts = await update;
-    expect(counts.online).toBeGreaterThanOrEqual(8 + 2);
+    expect(counts.online).toBeGreaterThanOrEqual(2);
     expect(counts.games).toBeGreaterThanOrEqual(1);
 
     const snap = await second.client.get<LobbySnapshot>('/api/lobby');

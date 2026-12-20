@@ -42,7 +42,7 @@ export async function registerLobby(api: Router): Promise<void> {
     '/lobby',
     route(async (): Promise<LobbySnapshot> => buildSnapshot()),
   );
-  registerChallenges(api);
+  await registerChallenges(api);
 
   onConnection((socket) => {
     if (gen === generation) attachLobbySocket(socket);

@@ -36,7 +36,7 @@ export default function Friends() {
   if (me.isGuest) {
     return (
       <div className={`page ${styles.guestPage}`}>
-        <GuestPrompt title="Play with friends">
+        <GuestPrompt title="Play with friends" page>
           <p>Create a free account to add friends, see when they’re online or playing, and challenge them to live or correspondence games.</p>
           <p className="muted small">Your games as a guest stay with you when you sign up.</p>
         </GuestPrompt>
@@ -168,7 +168,7 @@ function FriendsView({ meName }: { meName: string }) {
                       <span className={styles.sub}>{timeAgo(r.at)}</span>
                     </div>
                     <div className={styles.actions}>
-                      <button type="button" className="btn btn-accent btn-sm" disabled={!!busy} onClick={() => void act('accept', r.user)}>
+                      <button type="button" className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => void act('accept', r.user)}>
                         {busy === 'accept' ? 'Accepting…' : 'Accept'}
                       </button>
                       <button type="button" className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => void act('decline', r.user)}>

@@ -12,10 +12,12 @@ export function GuestPrompt(props: {
   children: ReactNode;
   /** Inline inside another section: no box, left-aligned, h3 heading. */
   compact?: boolean;
+  /** The prompt is the whole page: its title is the page's h1. */
+  page?: boolean;
 }) {
   const location = useLocation();
   const here = `${location.pathname}${location.search}`;
-  const Heading = props.compact ? 'h3' : 'h2';
+  const Heading = props.page ? 'h1' : props.compact ? 'h3' : 'h2';
   return (
     <div className={props.compact ? styles.guestCompact : `box box-pad ${styles.guestPrompt}`}>
       <Heading className={styles.guestTitle}>{props.title}</Heading>

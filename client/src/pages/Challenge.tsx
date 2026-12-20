@@ -10,6 +10,7 @@ import { formatDuration, type Challenge as ChallengeData, type ColorChoice } fro
 import { UserLink } from '../components/ui/UserLink';
 import { api, ApiError, errorMessage } from '../lib/api';
 import { timeControlLabel } from '../lib/format';
+import { usePageTitle } from '../lib/title';
 import { serverNow, useOnConnect, useSocketEvent } from '../lib/socket';
 import { useSession } from '../state/session';
 import { expectOwnGameStart, openGame } from '../features/notifications/ownGameStart';
@@ -79,13 +80,7 @@ export default function ChallengePage() {
     if (challenge?.status === 'accepted' && challenge.gameId && isParticipant) openGame(navigate, challenge.gameId, { replace: true });
   }, [challenge, isParticipant, navigate]);
 
-  useEffect(() => {
-    const prev = document.title;
-    document.title = 'Challenge · Go in Row';
-    return () => {
-      document.title = prev;
-    };
-  }, []);
+  usePageTitle('Challenge');
 
   const act = async (action: Exclude<Busy, null>) => {
     if (busy || !challenge) return;

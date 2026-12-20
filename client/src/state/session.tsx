@@ -4,7 +4,7 @@
  *   const { me, login, logout, register, updatePreferences } = useSession();
  *   const prefs = usePreferences();
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_PREFERENCES, type Me, type Preferences, type PreferencesPatch, type SessionResponse } from '@gir/shared';
 import { api } from '../lib/api';
 import { reconnectSocket, socket } from '../lib/socket';
@@ -25,17 +25,64 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
+  const currentId = useRef<string | null>(null);
+  /** > 0 while login/register/logout switch the identity themselves. */
+  const switching = useRef(0);
 
   const apply = useCallback((user: Me, identityChanged: boolean) => {
+    const changed = identityChanged || (currentId.current !== null && currentId.current !== user.id);
+    currentId.current = user.id;
     setMe(user);
     setSoundEnabled(user.preferences.sound);
-    if (identityChanged || !socket.connected) reconnectSocket();
+    if (changed || !socket.connected) reconnectSocket();
   }, []);
 
   const refresh = useCallback(async () => {
     const r = await api.get<SessionResponse>('/api/session');
     apply(r.user, false);
   }, [apply]);
+
+  const switchIdentity = useCallback(
+    async (run: () => Promise<Me>) => {
+      switching.current++;
+      try {
+        apply(await run(), true);
+      } finally {
+        switching.current--;
+      }
+    },
+    [apply],
+  );
+
+  // The server closes this tab's socket when the session ends elsewhere
+  // (logout or password change in another tab or device). Socket.IO does not
+  // reconnect after that, so load the session again: apply() reconnects as the
+  // new identity (usually a fresh guest). The short first wait lets a logout in
+  // another tab of this browser finish, so this tab picks up the same guest.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = (n: number) => {
+      timer = setTimeout(
+        () => {
+          if (switching.current > 0 || socket.connected) return;
+          refresh().catch(() => {
+            if (n < 5) attempt(n + 1);
+          });
+        },
+        n === 0 ? 600 : 2000 * n,
+      );
+    };
+    const onDisc = (reason: string) => {
+      if (reason !== 'io server disconnect' || switching.current > 0) return;
+      clearTimeout(timer);
+      attempt(0);
+    };
+    socket.on('disconnect', onDisc);
+    return () => {
+      clearTimeout(timer);
+      socket.off('disconnect', onDisc);
+    };
+  }, [refresh]);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,19 +105,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       me,
       isGuest: !me || me.isGuest,
       refresh,
-      async login(username, password) {
-        const r = await api.post<SessionResponse>('/api/auth/login', { username, password });
-        apply(r.user, true);
-      },
-      async register(username, password) {
-        const r = await api.post<SessionResponse>('/api/auth/register', { username, password });
-        apply(r.user, true);
-      },
-      async logout() {
-        await api.post('/api/auth/logout');
-        const r = await api.get<SessionResponse>('/api/session');
-        apply(r.user, true);
-      },
+      login: (username, password) =>
+        switchIdentity(async () => (await api.post<SessionResponse>('/api/auth/login', { username, password })).user),
+      register: (username, password) =>
+        switchIdentity(async () => (await api.post<SessionResponse>('/api/auth/register', { username, password })).user),
+      logout: () =>
+        switchIdentity(async () => {
+          await api.post('/api/auth/logout');
+          return (await api.get<SessionResponse>('/api/session')).user;
+        }),
       async updatePreferences(patch) {
         // Optimistic; on failure reload the real state from the server.
         setMe((cur) => (cur ? { ...cur, preferences: { ...cur.preferences, ...patch } } : cur));
@@ -85,7 +128,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [me, refresh, apply],
+    [me, refresh, apply, switchIdentity],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

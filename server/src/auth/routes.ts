@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { PASSWORD_MIN_LENGTH, USERNAME_RE, type SessionResponse } from '@gir/shared';
 import { db } from '../db';
 import { badRequest, conflict, HttpError, route, str, unauthorized } from '../lib/http';
-import { createGuestUser, createUser, findUserByUsername, toMe, type UserRow } from '../users/repo';
+import { disconnectSessions } from '../realtime/io';
+import { RateLimiter } from '../social/rateLimit';
+import { createGuestUser, createUser, findUserByUsername, isUniqueViolation, toMe, type UserRow } from '../users/repo';
 import { hashPassword, verifyPassword } from './password';
 import { createSession, destroySession } from './session';
 
@@ -32,14 +34,36 @@ export function validateNewPassword(password: string): void {
   if (password.length > 200) throw badRequest('That password is too long.');
 }
 
+/** Requests from this machine (development, tests) are not rate limited per IP. */
+const isLocal = (ip: string) => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+
+/**
+ * Per-IP allowances. Generous, because many people can share one address
+ * (a school, a mobile carrier); they only stop scripts from filling the
+ * users table with guests or burning CPU on password hashing.
+ */
+export const AUTH_IP_LIMITS = {
+  guestsPerHour: 300,
+  registrationsPerHour: 30,
+} as const;
+
 export function authRouter(): Router {
   const r = Router();
+  const newGuests = new RateLimiter(AUTH_IP_LIMITS.guestsPerHour, 3600_000);
+  const registrations = new RateLimiter(AUTH_IP_LIMITS.registrationsPerHour, 3600_000);
+  /** Count one use of `limiter` for the request's IP; 429 once it is used up. */
+  const spend = (limiter: RateLimiter, ip: string | undefined, message: string) => {
+    if (!ip || isLocal(ip)) return;
+    if (limiter.isLimited(ip)) throw new HttpError(429, message);
+    limiter.hit(ip);
+  };
 
   /** Current session user; creates a guest (and its session cookie) on first visit. */
   r.get(
     '/session',
     route(async (req, res): Promise<SessionResponse> => {
       if (req.user) return { user: toMe(req.user) };
+      spend(newGuests, req.ip, 'Too many new visitors from your network. Try again later.');
       const guest = await createGuestUser();
       await createSession(res, guest.id);
       return { user: toMe(guest) };
@@ -54,22 +78,29 @@ export function authRouter(): Router {
       validateNewUsername(username);
       validateNewPassword(password);
       if (await findUserByUsername(username)) throw conflict('That username is taken.');
+      spend(registrations, req.ip, 'Too many sign-ups from your network. Try again later.');
       const hash = await hashPassword(password);
 
       let user: UserRow;
-      if (req.user?.is_guest) {
-        // Upgrade the guest in place so its games stay attached to the new account.
-        const updated = await db.one<UserRow>(
-          `UPDATE users SET username = $2, username_lower = $3, password_hash = $4, is_guest = FALSE,
-             rating = 1500, rating_rd = 350, rating_vol = 0.06
-           WHERE id = $1 RETURNING *`,
-          [req.user.id, username, username.toLowerCase(), hash],
-        );
-        user = updated!;
-      } else {
-        if (req.user) await destroySession(req, res);
-        user = await createUser({ username, passwordHash: hash });
-        await createSession(res, user.id);
+      try {
+        if (req.user?.is_guest) {
+          // Upgrade the guest in place so its games stay attached to the new account.
+          const updated = await db.one<UserRow>(
+            `UPDATE users SET username = $2, username_lower = $3, password_hash = $4, is_guest = FALSE,
+               rating = 1500, rating_rd = 350, rating_vol = 0.06
+             WHERE id = $1 RETURNING *`,
+            [req.user.id, username, username.toLowerCase(), hash],
+          );
+          user = updated!;
+        } else {
+          user = await createUser({ username, passwordHash: hash });
+          if (req.user) await destroySession(req, res);
+          await createSession(res, user.id);
+        }
+      } catch (err) {
+        // Someone registered the same name between the check above and now.
+        if (isUniqueViolation(err)) throw conflict('That username is taken.');
+        throw err;
       }
       return { user: toMe(user) };
     }),
@@ -93,11 +124,16 @@ export function authRouter(): Router {
     }),
   );
 
-  /** Ends the session. The client then calls GET /api/session to get a fresh guest. */
+  /**
+   * Ends the session and closes its sockets. The client then calls
+   * GET /api/session to get a fresh guest and reconnects.
+   */
   r.post(
     '/auth/logout',
     route(async (req, res) => {
+      const sessionId = req.sessionId;
       await destroySession(req, res);
+      if (sessionId) disconnectSessions([sessionId]);
       return { ok: true };
     }),
   );

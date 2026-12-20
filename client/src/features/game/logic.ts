@@ -20,6 +20,7 @@ import {
   type PublicUser,
   type TimeControl,
 } from '@gir/shared';
+import { formatCountdown, resultSentence } from '../../lib/format';
 
 /* ------------------------------------------------------------------ */
 /* Replay                                                              */
@@ -149,6 +150,15 @@ export function personalOutcome(view: Pick<GameView, 'status' | 'winner'>, me: C
   return view.winner === me ? 'win' : 'loss';
 }
 
+/**
+ * The sentence under the result headline. The headline of an aborted game
+ * already says "Game aborted", so the sentence explains it instead.
+ */
+export function resultDetail(view: Pick<GameView, 'status' | 'winner' | 'endReason'>, outcome: PersonalOutcome | null): string {
+  if (outcome === 'aborted') return 'No result: the game ended before both players had moved.';
+  return resultSentence(view);
+}
+
 /* ------------------------------------------------------------------ */
 /* Time                                                                */
 /* ------------------------------------------------------------------ */
@@ -174,17 +184,8 @@ export function needsConfirmation(pref: ConfirmMoves, tc: TimeControl): boolean 
 
 const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** Two-unit countdown: "2 days 4 hours", "5 hours 12 minutes", "12 minutes", "40 seconds". */
-export function formatCountdown(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const d = Math.floor(s / 86_400);
-  const h = Math.floor((s % 86_400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return h > 0 ? `${unit(d, 'day')} ${unit(h, 'hour')}` : unit(d, 'day');
-  if (h > 0) return m > 0 ? `${unit(h, 'hour')} ${unit(m, 'minute')}` : unit(h, 'hour');
-  if (m > 0) return unit(m, 'minute');
-  return unit(s, 'second');
-}
+/** Two-unit countdown ("2 days 4 hours"); lives in lib/format so lists use the same wording. */
+export { formatCountdown };
 
 /** Clock-box wording for a correspondence deadline: "2d 4h", "5h 12m", "12:34". */
 export function compactCountdown(ms: number): string {

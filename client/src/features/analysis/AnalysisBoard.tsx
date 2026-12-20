@@ -363,7 +363,7 @@ export function AnalysisBoard(props: { initial: AnalysisStart; game?: GameView |
     : `Analysis board${path.length ? `, after move ${pos.ply} (${toCoord(node.move!, size)})` : ', starting position'}. ${status}.`;
 
   return (
-    <div className={`page ${styles.page}`}>
+    <div className="page">
       <h1 className="visually-hidden">Analysis board</h1>
       <div className={styles.layout}>
         <div className={styles.main}>
@@ -378,7 +378,6 @@ export function AnalysisBoard(props: { initial: AnalysisStart; game?: GameView |
           )}
 
           <div className={styles.boardRow}>
-            {engineOn && !edit && <EvalBar view={barResult} stale={barStale} />}
             <div
               className={`${styles.boardWrap} ${edit ? styles.editing : ''}`}
               onClick={edit ? (e) => onEditClick(e, false) : undefined}
@@ -405,6 +404,7 @@ export function AnalysisBoard(props: { initial: AnalysisStart; game?: GameView |
                 ariaLabel={ariaBoard}
               />
             </div>
+            {engineOn && !edit ? <EvalBar view={barResult} stale={barStale} /> : <div className={styles.evalSlot} aria-hidden="true" />}
           </div>
 
           <div className={styles.underBoard}>

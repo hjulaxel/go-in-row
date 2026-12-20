@@ -5,10 +5,10 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { authRouter } from './auth/routes';
-import { registerBots, stopBots } from './bots';
+import { registerBots, startBots, stopBots } from './bots';
 import { config } from './config';
 import { initDb } from './db';
-import { registerGames, stopGames } from './games';
+import { registerGames, startGames, stopGames } from './games';
 import { createApp, finishApp } from './http/app';
 import { bus } from './lib/bus';
 import { registerLobby, stopLobby } from './lobby';
@@ -41,12 +41,21 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   await registerSocial(api);
   await registerGames(api);
   await registerLobby(api);
-  await registerBots(api, { houseBots: opts.houseBots ?? config.houseBots });
+  await registerBots(api);
   finishApp(app, api);
 
   await new Promise<void>((resolve) => server.listen(opts.port ?? config.port, resolve));
   const port = (server.address() as AddressInfo).port;
   console.log(`[server] listening on http://localhost:${port}`);
+
+  // Games live in memory, so only one process may run them. During a deploy
+  // the previous instance runs until this one is healthy (it already is:
+  // it listens), so wait for it to let go before loading the active games
+  // and letting the bots play; until then a move in an old game gets "The
+  // server is restarting". New games can start meanwhile.
+  await database.lockInstance();
+  await startGames();
+  await startBots({ houseBots: opts.houseBots ?? config.houseBots });
 
   return {
     url: `http://localhost:${port}`,

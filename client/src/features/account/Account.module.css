@@ -42,7 +42,7 @@
 }
 .count {
   font-size: 12px;
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 .countOver {

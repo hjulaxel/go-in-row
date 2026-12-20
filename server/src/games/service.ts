@@ -8,6 +8,7 @@
  *  - moves.ts    moves, Fischer clocks, five in a row / no-move draws
  *  - actions.ts  resign, abort, draw/takeback/rematch offers, claim victory
  *  - chat.ts     player-only chat with rate limit, system lines
+ *  - seating.ts  one live game per person (currentLiveGameId, reservations)
  *  - core.ts     in-memory active games, per-game locks, write-through
  *                persistence, flag / first-move timers, deadline sweeper,
  *                connection tracking, broadcasting 'game:state' + bus events
@@ -16,7 +17,7 @@
 import type { Ack, ChatMessage, GameAction, GameSummary, GameView } from '@gir/shared';
 import { performAction as runAction } from './actions';
 import { getChat as readChat, postChat as writeChat } from './chat';
-import { getLive, isGameId, liveCount, liveGames, liveView, viewOfStored, type LiveGame } from './core';
+import { getLive, isAbandoned, isGameId, liveCount, liveGames, liveView, viewOfStored, type LiveGame } from './core';
 import { createGame as create, type CreateGameOptions } from './create';
 import { submitMove as playMove } from './moves';
 import { buildSummary, lastActivity, remainingMs, toMoveOf, userIdOf, colorOfUser } from './state';
@@ -58,29 +59,45 @@ export async function postChat(gameId: string, userId: string, text: string): Pr
 const isLiveKind = (g: LiveGame) => g.state.timeControl.kind !== 'correspondence';
 const byRecentActivity = (a: LiveGame, b: LiveGame) => lastActivity(b.state) - lastActivity(a.state);
 
+/** Games shown as "in progress" (lobby, /watch): real-time/unlimited, not abandoned by every human. */
+function inPlay(now: number): LiveGame[] {
+  return liveGames().filter((g) => isLiveKind(g) && !isAbandoned(g, now));
+}
+
 /** Active realtime/unlimited games, most recent first (lobby "games in progress"). */
 export function listLiveGames(limit = 12): GameSummary[] {
   const n = Math.max(0, Math.floor(Number(limit) || 0));
   // Games with moves first (they make the watch lists look alive), then by activity.
-  return liveGames()
-    .filter(isLiveKind)
+  return inPlay(Date.now())
     .sort((a, b) => Number(b.state.moves.length > 0) - Number(a.state.moves.length > 0) || byRecentActivity(a, b))
     .slice(0, n)
     .map((g) => buildSummary(g.state, g.players));
 }
 
-/** Number of active games (all kinds). */
+/**
+ * Number of games in play: the games listLiveGames() can show (the "N games
+ * in play" counter links to that list, so correspondence games don't count).
+ */
+export function countLiveGames(): number {
+  return inPlay(Date.now()).length;
+}
+
+/** Number of active games (all kinds, correspondence included). */
 export function countActiveGames(): number {
   return liveCount();
 }
 
-/** Id of the active realtime/unlimited game `userId` is playing, if any. */
-export function currentLiveGameId(userId: string): string | null {
-  const mine = liveGames()
-    .filter((g) => isLiveKind(g) && colorOfUser(g.state, userId))
-    .sort(byRecentActivity);
-  return mine[0]?.state.id ?? null;
+/** Ids of the bots (house bots) playing any active game right now. */
+export function botsInActiveGames(): Set<string> {
+  const ids = new Set<string>();
+  for (const g of liveGames()) {
+    if (g.players.black.isBot) ids.add(g.state.blackId);
+    if (g.players.white.isBot) ids.add(g.state.whiteId);
+  }
+  return ids;
 }
+
+export { currentLiveGameId, reserveForLiveGame } from './seating';
 
 /**
  * How soon `userId` must act in a game (epoch ms; Infinity = no time limit):

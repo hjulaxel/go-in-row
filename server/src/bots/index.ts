@@ -17,8 +17,8 @@ import { publicUsersById } from '../users/repo';
 import { getBrain, registerBrain } from './brain';
 import { createBuiltinBrain, shutdownBuiltinBrain } from './builtinBrain';
 import { DEFAULT_KEEPER_TIMING, LobbyKeeper, type KeeperTiming } from './keeper';
-import { getHouseBot, isHouseBot, listHouseBots, seedRoster } from './roster';
-import { botsRouter } from './routes';
+import { getHouseBot, isHouseBot, listHouseBots, seedRoster, setLobbyBotsEnabled } from './roster';
+import { botsRouter, resetComputerGameLimits } from './routes';
 import { BotRunner, DEFAULT_RUNNER_TIMING, type RunnerTiming } from './runner';
 
 export interface BotsOptions {
@@ -36,7 +36,7 @@ let runner: BotRunner | null = null;
 let keeper: LobbyKeeper | null = null;
 let unsubscribers: (() => void)[] = [];
 
-/** Override timings for the next registerBots() (tests). Pass {} to reset. */
+/** Override timings for the next startBots() (tests: call before startTestServer()). Pass {} to reset. */
 export function configureBots(next: BotsTuning): void {
   tuning = next;
 }
@@ -48,12 +48,19 @@ function envPaceScale(): Partial<RunnerTiming> {
   return Number.isFinite(scale) && scale >= 0 ? { paceScale: scale } : {};
 }
 
-export async function registerBots(api: Router, opts: BotsOptions): Promise<void> {
+/** Seed the roster and mount the routes. The bots start playing with startBots(). */
+export async function registerBots(api: Router): Promise<void> {
   stopBots();
   registerBrain(createBuiltinBrain());
   await seedRoster();
   api.use(botsRouter());
+}
 
+/**
+ * Start the runner (bots play their games) and, with house bots on, the
+ * lobby keeper. Called once the active games are restored (server.ts).
+ */
+export async function startBots(opts: BotsOptions): Promise<void> {
   const botRunner = new BotRunner(
     {
       games: {
@@ -81,6 +88,7 @@ export async function registerBots(api: Router, opts: BotsOptions): Promise<void
     await withdrawBotCorrespondenceSeeks();
     return;
   }
+  setLobbyBotsEnabled(true);
 
   const lobbyKeeper = new LobbyKeeper(
     {
@@ -119,6 +127,8 @@ async function withdrawBotCorrespondenceSeeks(): Promise<void> {
 
 /** Clear all timers and abort pending thinks (tests / graceful shutdown). */
 export function stopBots(): void {
+  setLobbyBotsEnabled(false);
+  resetComputerGameLimits();
   for (const off of unsubscribers) off();
   unsubscribers = [];
   runner?.stop();

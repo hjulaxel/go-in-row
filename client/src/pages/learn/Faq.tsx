@@ -47,8 +47,8 @@ const GROUPS: { title: string; items: Qa[] }[] = [
           <>
             <p>
               Nothing, as long as you come back: the game keeps going and your clock keeps running in real-time games. If you stay away for 30
-              seconds in a blitz game (60 seconds in slower games), your opponent may claim the win. Correspondence and unlimited games simply
-              wait for your move until the deadline.
+              seconds in a blitz game (60 seconds in slower games, 2 minutes in unlimited games), your opponent may claim the win.
+              Correspondence games simply wait for your move until the deadline.
             </p>
             <p>If a game ends before both players have made a move, it is aborted and doesn’t count.</p>
           </>

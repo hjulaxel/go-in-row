@@ -8,18 +8,8 @@ import { api } from '../../lib/api';
 import { canNotify, requestNotificationPermission } from '../../lib/notify';
 import { socket } from '../../lib/socket';
 
-const BASE_TITLE = 'Go in Row';
-
-/** "Settings • Go in Row" while mounted; back to the plain title afterwards. */
-export function useDocumentTitle(title: string | null | undefined): void {
-  useEffect(() => {
-    if (!title) return;
-    document.title = `${title} • ${BASE_TITLE}`;
-    return () => {
-      document.title = BASE_TITLE;
-    };
-  }, [title]);
-}
+/** "Settings · Go in Row" while mounted; back to the plain title afterwards. */
+export { usePageTitle as useDocumentTitle } from '../../lib/title';
 
 export interface Resource<T> {
   data: T | null;

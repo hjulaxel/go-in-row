@@ -16,6 +16,8 @@ const DEFAULTS = {
   claimGraceBlitzMs: 30_000,
   /** Same for rapid and classical games. */
   claimGraceSlowMs: 60_000,
+  /** Same for unlimited games (no clock, so a little more patience). */
+  claimGraceUnlimitedMs: 120_000,
   /** How often correspondence deadlines and idle unlimited games are checked. */
   sweepIntervalMs: 60_000,
   /** Length of one "day" of a correspondence time control. */

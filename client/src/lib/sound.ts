@@ -8,21 +8,36 @@ export type SoundName = 'move' | 'capture' | 'start' | 'end' | 'notify' | 'lowTi
 
 let enabled = true;
 let ctx: AudioContext | null = null;
+let gestureSeen = false;
 
 export function setSoundEnabled(on: boolean): void {
   enabled = on;
 }
 
+/** Whether the page has had a user gesture, without which browsers refuse to start audio. */
+function mayPlay(): boolean {
+  if (gestureSeen) return true;
+  const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  return !!activation?.hasBeenActive;
+}
+
+/**
+ * The shared AudioContext, created (or resumed) only after a user gesture:
+ * before that the browser would refuse and log a warning for every sound —
+ * e.g. a spectator who never clicked gets one per move.
+ */
 function audio(): AudioContext | null {
   if (typeof window === 'undefined' || !('AudioContext' in window)) return null;
+  if (!mayPlay()) return null;
   if (!ctx) ctx = new AudioContext();
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
 }
 
-// Browsers only allow audio after a user gesture: unlock on first interaction.
+// Unlock on the first interaction.
 if (typeof window !== 'undefined') {
   const unlock = () => {
+    gestureSeen = true;
     audio();
     window.removeEventListener('pointerdown', unlock);
     window.removeEventListener('keydown', unlock);

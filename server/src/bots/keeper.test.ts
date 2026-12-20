@@ -286,6 +286,31 @@ describe('lobby keeper', () => {
     expect(keeper.showcaseGameIds()).toHaveLength(2);
   });
 
+  it('stops churning bot seeks while nobody is around, and resumes when someone comes', async () => {
+    let humans = 0;
+    const { keeper, lobby, advance } = setup({ humansOnline: () => humans });
+    await keeper.tick();
+    const before = lobby.listSeekRecords();
+    expect(botSeeks(lobby, 'live').length).toBeGreaterThanOrEqual(2);
+    let created = 0;
+    const createSeek = lobby.createSeek.bind(lobby);
+    lobby.createSeek = async (...args) => {
+      created++;
+      return createSeek(...args);
+    };
+
+    // Long past every seek's lifetime, but nobody online for a while: leave the lobby alone.
+    advance(DEFAULT_KEEPER_TIMING.idleAfterMs + 10 * 3600_000);
+    await keeper.tick();
+    expect(created).toBe(0);
+    expect(lobby.listSeekRecords()).toEqual(before);
+
+    humans = 1;
+    await keeper.tick();
+    expect(created).toBeGreaterThan(0);
+    expect(botSeeks(lobby, 'live').every((s) => !before.live.some((b) => b.id === s.id))).toBe(true);
+  });
+
   it('adopts showcase games that survived a restart', async () => {
     const { keeper, games } = setup();
     await games.createGame({ blackId: BOTS[0].id, whiteId: BOTS[1].id, timeControl: { kind: 'realtime', initial: 300, increment: 3 }, rated: false, source: 'house' });

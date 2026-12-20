@@ -263,6 +263,34 @@ describe('offers', () => {
     expect(messages.map((m) => m.text)).toEqual(['Black offers a draw', 'White declines the draw', 'Black offers a draw', 'White offers a draw']);
   });
 
+  it('limits offer-withdraw loops so they cannot flood the chat', async () => {
+    const alice = await registeredPlayer(srv);
+    const bob = await registeredPlayer(srv);
+    const game = await newGame(alice, bob);
+    await playOut(alice, bob, game.id, ['G7', 'H8']);
+    for (let i = 0; i < 2; i++) {
+      expect((await act(alice, game.id, 'drawOffer')).ok).toBe(true);
+      expect((await act(alice, game.id, 'drawDecline')).ok).toBe(true); // withdraw
+      expect((await act(alice, game.id, 'takebackOffer')).ok).toBe(true);
+      expect((await act(alice, game.id, 'takebackDecline')).ok).toBe(true);
+    }
+    expect(await act(alice, game.id, 'drawOffer')).toEqual({ ok: false, error: 'You have already offered a draw in this position.' });
+    expect(await act(alice, game.id, 'takebackOffer')).toEqual({ ok: false, error: 'You have already asked for a takeback in this position.' });
+    expect((await getChat(game.id, bob.id)).filter((m) => m.user === null)).toHaveLength(4);
+    // A new position brings a new allowance; the opponent has their own.
+    expect((await act(bob, game.id, 'drawOffer')).ok).toBe(true);
+    await playOut(alice, bob, game.id, ['G6'], 2);
+    expect((await act(alice, game.id, 'takebackOffer')).ok).toBe(true);
+
+    // After the game: a few rematch offers, not an endless stream.
+    expect((await act(bob, game.id, 'resign')).ok).toBe(true);
+    for (let i = 0; i < 3; i++) {
+      expect((await act(alice, game.id, 'rematchOffer')).ok).toBe(true);
+      expect((await act(alice, game.id, 'rematchDecline')).ok).toBe(true);
+    }
+    expect(await act(alice, game.id, 'rematchOffer')).toEqual({ ok: false, error: 'You have already offered a rematch.' });
+  });
+
   it('accepts a draw offer explicitly', async () => {
     const alice = await registeredPlayer(srv);
     const bob = await registeredPlayer(srv);
