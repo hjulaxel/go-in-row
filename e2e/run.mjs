@@ -959,6 +959,97 @@ async function clocks(s) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Scenario 8: premoves                                                */
+/* ------------------------------------------------------------------ */
+
+async function premoves(s) {
+  const [black, white] = await Promise.all(['pia', 'per'].map((n) => s.person(n)));
+  await Promise.all([black.page.goto('/'), white.page.goto('/')]);
+  await createSeek(black, { preset: '3+2', color: 'Black' });
+  await acceptSeekOf(white, 'Anonymous');
+  await Promise.all([onGamePage(black), onGamePage(white)]);
+
+  const label = (p) => gameBoard(p.page).getAttribute('aria-label').then((l) => l ?? '');
+  const premoveOf = async (p) => /premove ([A-N]\d+)/.exec(await label(p))?.[1] ?? null;
+  const ghost = (p) => gameBoard(p.page).locator('g[data-premove]');
+  const moveCell = (p, n, color, coord) => p.page.getByRole('button', { name: `Move ${n}, ${color} ${coord}`, exact: true });
+
+  await playMove(black, 'G7', { expectPly: 1 });
+  await waitForMoves(white, 1);
+
+  // White to move: black's clicks and typing set a premove instead of being refused.
+  const board = gameBoard(black.page);
+  await clickPoint(black.page, board, 'K10');
+  s.check((await premoveOf(black)) === 'K10', `a click during the opponent's turn sets a premove (label: ${await label(black)})`);
+  s.check((await ghost(black).count()) === 1, 'the premove is drawn as a ghost stone');
+  s.check(await black.page.getByRole('status').filter({ hasText: 'Premove K10' }).isVisible(), '"Premove K10" shows under the board');
+  await s.shot(black, 'premove-set');
+  await clickPoint(black.page, board, 'K10');
+  s.check((await premoveOf(black)) === null && (await ghost(black).count()) === 0, 'clicking the premove again cancels it');
+  await clickPoint(black.page, board, 'J9');
+  await clickPoint(black.page, board, 'C3');
+  s.check((await premoveOf(black)) === 'C3', 'clicking another point moves the premove there');
+  await black.page.keyboard.press('Escape');
+  s.check((await premoveOf(black)) === null, 'Escape cancels the premove');
+  const input = black.page.getByLabel('Type a move');
+  await input.fill('j9');
+  await input.press('Enter');
+  s.check((await premoveOf(black)) === 'J9', 'typing a move during the opponent\'s turn sets the premove');
+  const box = await board.boundingBox();
+  await black.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  s.check((await premoveOf(black)) === null, 'right-clicking the board cancels the premove');
+
+  // The premove is played the moment white's move arrives.
+  await clickPoint(black.page, board, 'H6');
+  await waitUntil(async () => /your turn/.test(await label(white)), { msg: 'white to move' });
+  const t0 = Date.now();
+  await clickPoint(white.page, gameBoard(white.page), 'H8');
+  const landed = await waitUntil(async () => (await shownMoves(white.page)) === 3, { timeout: 5000, interval: 20, msg: 'the premove to reach white' }).then(() => true, () => false);
+  s.check(landed && (await moveCell(white, 2, 'Black', 'H6').count()) === 1, 'white sees black\'s premove H6 as move 3');
+  s.note(`black's premove H6 was on white's board ${Date.now() - t0} ms after white clicked H8`);
+  s.check((await premoveOf(black)) === null && (await ghost(black).count()) === 0, 'the premove is gone once played');
+  s.check(!(await toastTexts(black.page)).some((t) => /not played/.test(t)), 'the premove was not refused (sent on the new ply)');
+
+  // A premove on the point white then takes is cancelled with a calm toast.
+  await waitUntil(async () => /your turn/.test(await label(white)), { msg: 'white to move' });
+  await clickPoint(black.page, board, 'J9');
+  await playMove(white, 'J9', { expectPly: 4 });
+  const toast = await waitUntil(async () => (await toastTexts(black.page)).find((t) => /Premove J9 cancelled/.test(t)), { timeout: 5000, msg: 'the cancel toast' }).catch(() => '');
+  s.check(/Your opponent played there/.test(toast), `black is told the premove was cancelled (got "${toast.replace(/\n/g, ' | ')}")`);
+  s.check(/your turn/.test(await label(black)) && (await shownMoves(black.page)) === 4, 'black is to move again, nothing was sent');
+  await s.shot(black, 'premove-cancelled');
+
+  // A takeback drops the premove instead of playing it on the restored position.
+  await playMove(black, 'D4', { expectPly: 5 });
+  await waitForMoves(white, 5);
+  await clickPoint(black.page, board, 'E5');
+  s.check((await premoveOf(black)) === 'E5', 'black premoves E5');
+  await black.page.getByRole('button', { name: 'Takeback' }).click();
+  const tb = white.page.getByRole('alert').filter({ hasText: 'asks to take back their last move.' });
+  await tb.waitFor({ timeout: 5000 });
+  await tb.getByRole('button', { name: 'Allow' }).click();
+  await waitUntil(async () => (await shownMoves(black.page)) === 4, { timeout: 5000, msg: 'the takeback' });
+  await sleep(800);
+  s.check((await shownMoves(black.page)) === 4 && (await shownMoves(white.page)) === 4, 'after the takeback the premove is not played');
+  s.check((await premoveOf(black)) === null && /your turn/.test(await label(black)), 'the takeback cleared the premove; black is to move');
+
+  // With premoves switched off in Settings, clicks during the opponent's turn do nothing.
+  const gameUrl = white.page.url();
+  await white.page.goto('/settings');
+  const toggle = white.page.getByRole('switch', { name: 'Premoves' });
+  s.check(await toggle.isChecked(), 'premoves are on by default');
+  await toggle.locator('xpath=..').click(); // the visible switch is the input's label
+  s.check(await white.page.getByText('✓ Saved').waitFor({ timeout: 5000 }).then(() => true, () => false), 'switching premoves off is saved');
+  s.check(!(await toggle.isChecked()), 'the premoves switch turns off');
+  await white.page.goto(gameUrl);
+  await gameBoard(white.page).waitFor();
+  await waitForMoves(white, 4);
+  await clickPoint(white.page, gameBoard(white.page), 'C3');
+  s.check((await premoveOf(white)) === null && (await ghost(white).count()) === 0, 'with premoves off, no premove is set');
+  s.check((await white.page.getByLabel('Type a move').getAttribute('placeholder')) === 'Waiting for your turn', 'with premoves off, the move box waits for the turn');
+}
+
+/* ------------------------------------------------------------------ */
 /* Runner                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -970,6 +1061,7 @@ const SCENARIOS = [
   { id: 5, title: 'Guest vs computer, then analysis board', env: { HOUSE_BOTS: 'false' }, run: guestVsComputer, timeout: 120_000 },
   { id: 6, title: 'Lobby liveliness (house bots) and watching', env: { HOUSE_BOTS: 'true' }, run: lobbyAndWatch, timeout: 120_000 },
   { id: 7, title: 'Clocks tick, first-move abort', env: { HOUSE_BOTS: 'false' }, run: clocks, timeout: 120_000 },
+  { id: 8, title: 'Premoves: set, cancel, played on the reply, dropped when illegal or taken back', env: { HOUSE_BOTS: 'false' }, run: premoves, timeout: 90_000 },
 ];
 
 function withTimeout(promise, ms, what) {
