@@ -74,6 +74,8 @@
  * Paper: five in a row on squared paper. Black draws crosses, White circles,
  * both in the same pen; the labels are handwritten (Caveat); the last move and the winning
  * row get highlighter. The points are the squares' centres (see Board.tsx).
+ * The sheet's creases are a photo: ambientCG "Paper 003" (CC0, ambientcg.com),
+ * brightened into a shading layer (assets/paper-creased.jpg).
  */
 .board[data-theme='paper'] {
   --board-bg: #fbf9f3;
@@ -81,7 +83,9 @@
   --board-ko: #d0442f;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.42 0 0 0 0 0.36 1 0 0 0 -0.43'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 220px 220px,
-    radial-gradient(ellipse 95% 85% at 40% 35%, #fefdf9, #f3efe4 85%, #ebe5d6);
+    url('../../assets/paper-creased.jpg') center / 100% 100%,
+    radial-gradient(ellipse 95% 85% at 40% 35%, #fffef9, #f6f2e7 85%, #eee8d9);
+  background-blend-mode: normal, multiply, normal;
 }
 .board[data-theme='paper'] .sheetLine {
   stroke: #8fb3d9;
