@@ -1,10 +1,14 @@
 /**
- * The sound effects of lib/sound.ts, synthesised sample by sample: no asset
- * files and no Web Audio graph. A render is plain arithmetic into a
+ * The synthesised sound effects of lib/sound.ts, rendered sample by sample:
+ * no asset files and no Web Audio graph. A render is plain arithmetic into a
  * Float32Array, so sound.ts renders each sound once and caches it, and tests
  * and offline previews render the very same sounds outside a browser.
  *
- * The stone sounds are modelled on recordings of real stones on a wooden
+ * A placed stone is normally a recording (assets/stones.wav, see sound.ts);
+ * the synthesised stone here stands in until that has loaded, or if it
+ * can't, and renderLid() gives a capture's clinks to play after it.
+ *
+ * The synthesised stones are modelled on recordings of real stones on a wooden
  * board. Placing a stone is a click whose energy sits around 3–6 kHz: a
  * sub-millisecond contact, then a cluster of inharmonic stone modes ringing
  * for 5–20 ms over a little woody body and a soft low thump, all gone within
@@ -34,7 +38,20 @@ export function seededRandom(seed: number): Random {
 
 /** Renders one take of a sound as mono samples in [-1, 1] at `sampleRate`. */
 export function renderSound(name: SoundName, sampleRate: number, random: Random = Math.random): Float32Array<ArrayBuffer> {
-  const spec = SOUNDS[name];
+  return render(SOUNDS[name], sampleRate, random);
+}
+
+/**
+ * Renders the second half of a capture on its own: the captured stones
+ * dropping into the lid, without the capturing stone. sound.ts plays it
+ * together with a recorded stone, so it starts with the stone's 0.1–0.15 s,
+ * silent here.
+ */
+export function renderLid(sampleRate: number, random: Random = Math.random): Float32Array<ArrayBuffer> {
+  return render(LID, sampleRate, random);
+}
+
+function render(spec: Spec, sampleRate: number, random: Random): Float32Array<ArrayBuffer> {
   const out: Out = { data: new Float64Array(Math.ceil(spec.seconds * sampleRate)), sr: sampleRate, rnd: random };
   spec.draw(out);
   return finish(out.data, spec.peak);
@@ -118,6 +135,14 @@ const SOUNDS: Record<SoundName, Spec> = {
   },
 };
 
+/**
+ * The lid alone. Its peak is the loudest clink's in a whole 'capture'
+ * (median 0.09 over 40 renders), so it sits under a stone as loud as the
+ * synthesised one (the recorded stones are matched to that) as it does in
+ * a 'capture'.
+ */
+const LID: Spec = { seconds: 0.9, peak: 0.09, draw: lid };
+
 /** Modes as [frequency Hz, level, decay time constant ms]. */
 type Modes = readonly (readonly [number, number, number])[];
 
@@ -187,8 +212,13 @@ function stone(o: Out, at: number, level: number): void {
 
 /** The capturing stone, then the captured stones dropping into the lid. */
 function capture(o: Out): void {
-  const { rnd } = o;
   stone(o, 0, 1);
+  lid(o);
+}
+
+/** The captured stones dropping into the lid, from 0.1–0.15 s after the capturing stone. */
+function lid(o: Out): void {
+  const { rnd } = o;
   const count = 3 + Math.floor(rnd() * 3);
   let t = 0.1 + rnd() * 0.05;
   for (let i = 0; i < count; i++) {

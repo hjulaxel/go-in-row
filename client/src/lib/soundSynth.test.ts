@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderSound, seededRandom, type SoundName } from './soundSynth';
+import { renderLid, renderSound, seededRandom, type SoundName } from './soundSynth';
 
 const NAMES: SoundName[] = ['move', 'capture', 'start', 'end', 'notify', 'lowTime', 'error', 'challenge'];
 
@@ -80,5 +80,18 @@ describe('renderSound', () => {
     let peakClick = 0;
     for (let i = 0; i < click; i++) peakClick = Math.max(peakClick, Math.abs(x[i]));
     expect(peakAfter).toBeLessThan(peakClick);
+  });
+
+  it('renders a capture\'s lid on its own, silent where the stone goes', () => {
+    const sr = 48000;
+    for (let seed = 1; seed <= 5; seed++) {
+      const x = renderLid(sr, seededRandom(seed));
+      const stone = Math.round(sr * 0.095);
+      expect(energy(x, 0, stone)).toBe(0);
+      let peak = 0;
+      for (const v of x) peak = Math.max(peak, Math.abs(v));
+      expect(peak).toBeCloseTo(0.09, 5);
+      expect(Math.abs(x[x.length - 1])).toBeLessThan(1e-3);
+    }
   });
 });
