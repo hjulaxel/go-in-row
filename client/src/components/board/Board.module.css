@@ -5,6 +5,7 @@
   --board-line-opacity: 0.85;
   --board-win: var(--accent);
   --board-ko: #b3362b;
+  --board-premove: var(--board-ink);
   display: block;
   width: 100%;
   height: auto;
@@ -208,6 +209,13 @@
   stroke-width: 0.08;
   stroke-dasharray: 0.25 0.15;
   animation: pulse 1s ease-in-out infinite;
+}
+.premoveRing {
+  fill: none;
+  stroke: var(--board-premove);
+  stroke-width: 0.06;
+  stroke-dasharray: 0.16 0.12;
+  opacity: 0.9;
 }
 .fading {
   animation: fadeOut 0.7s ease-in forwards;

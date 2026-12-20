@@ -6,9 +6,10 @@
  * controls, moves, info, chat.
  *
  * This component owns the view-only state — which move is being looked at,
- * the stone awaiting confirmation, the illegal-move hint — and wires keyboard
- * shortcuts (←/→/Home/End/↑/↓ through history, Enter/Escape to confirm or
- * cancel a pending move). Live game state comes from useGame().
+ * the stone awaiting confirmation, the premove, the illegal-move hint — and
+ * wires keyboard shortcuts (←/→/Home/End/↑/↓ through history, Enter/Escape to
+ * confirm or cancel a pending move, Escape to cancel a premove). Live game
+ * state comes from useGame().
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -23,6 +24,7 @@ import {
   type MyGamesResponse,
 } from '@gir/shared';
 import { Board } from '../../components/board/Board';
+import { useToast } from '../../components/ui/Toast';
 import { api } from '../../lib/api';
 import { resultSentence } from '../../lib/format';
 import { showDesktopNotification } from '../../lib/notify';
@@ -49,6 +51,7 @@ import { MoveInput, type MoveAttempt } from './MoveInput';
 import { MoveList } from './MoveList';
 import { OfferBanner } from './OfferBanner';
 import { PlayerCard } from './PlayerCard';
+import { canPremove, pickPremove, premoveCancelText, premoveStep, type Premove, type PremoveContext } from './premove';
 import { StatusNotices } from './StatusNotices';
 import { useGame } from './useGame';
 import styles from './GameScreen.module.css';
@@ -62,10 +65,12 @@ export function GameScreen({ gameId }: { gameId: string }) {
   const { me } = useSession();
   const prefs = usePreferences();
   const navigate = useNavigate();
+  const toast = useToast();
   const online = useConnectionStatus() === 'connected';
 
   const [viewPly, setViewPly] = useState<number | null>(null);
   const [pending, setPending] = useState<number | null>(null);
+  const [premove, setPremove] = useState<Premove | null>(null);
   const [notice, setNotice] = useState<{ text: string; key: number } | null>(null);
   const [nextGameId, setNextGameId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -85,6 +90,23 @@ export function GameScreen({ gameId }: { gameId: string }) {
     !!view && active && myColor !== null && online && optimisticPly === null && view.moves.length === latestPly && !livePos.outcome && livePos.toMove === myColor;
   const canClickBoard = myTurn && isLive;
   const confirmFirst = view ? needsConfirmation(prefs.confirmMoves, view.timeControl) : false;
+  const premoveContext = useMemo<PremoveContext | null>(
+    () =>
+      view
+        ? {
+            enabled: prefs.premoves,
+            timeControl: view.timeControl,
+            status: view.status,
+            me: myColor,
+            moves,
+            live: livePos,
+            viewingLive: isLive,
+          }
+        : null,
+    [view, prefs.premoves, myColor, moves, livePos, isLive],
+  );
+  /** Clicks and typed moves set a premove (the opponent is to move in a real-time game). */
+  const premoveMode = online && premoveContext !== null && canPremove(premoveContext);
 
   const select = useCallback(
     (ply: number) => {
@@ -120,14 +142,50 @@ export function GameScreen({ gameId }: { gameId: string }) {
     [myTurn, isLive, livePos, confirmFirst, pending, submitMove, showNotice],
   );
 
-  const onBoardPlay = useCallback((idx: number) => void attempt(idx), [attempt]);
-  const canPlay = useCallback((idx: number) => isLegal(livePos, idx), [livePos]);
+  /** Set, move or (on its own point) cancel the premove. */
+  const choosePremove = useCallback(
+    (idx: number) => {
+      if (!premoveContext) return;
+      setNotice(null);
+      setPremove((p) => pickPremove(p, idx, premoveContext));
+    },
+    [premoveContext],
+  );
+
+  /** A move typed during the opponent's turn: always sets the premove there (Escape cancels). */
+  const typedMove = useCallback(
+    (idx: number): MoveAttempt => {
+      if (!premoveMode) return attempt(idx);
+      if (livePos.board[idx] !== 0) {
+        showNotice(ILLEGAL_MESSAGES.occupied);
+        return 'rejected';
+      }
+      if (premove?.idx !== idx) choosePremove(idx);
+      return 'premoved';
+    },
+    [premoveMode, attempt, livePos, premove, choosePremove, showNotice],
+  );
+
+  const onBoardPlay = useCallback((idx: number) => (premoveMode ? choosePremove(idx) : void attempt(idx)), [premoveMode, choosePremove, attempt]);
+  // While premoving, every empty point is fine: legality is judged once the opponent has moved.
+  const canPlay = useCallback((idx: number) => (premoveMode ? livePos.board[idx] === 0 : isLegal(livePos, idx)), [premoveMode, livePos]);
   const confirmPending = useCallback(() => {
     if (pending !== null) attempt(pending);
   }, [pending, attempt]);
 
   // A pending stone only makes sense on the position it was placed on.
   useEffect(() => setPending(null), [latestPly, myTurn]);
+
+  // Play the premove the moment the opponent's move arrives (submitMove sends
+  // it on the new ply), or drop it: illegal now, takeback, game over, browsing…
+  useEffect(() => {
+    if (!premove || !premoveContext) return;
+    const step = premoveStep(premove, premoveContext);
+    if (step.kind === 'wait') return;
+    setPremove(null);
+    if (step.kind === 'play') void submitMove(step.coord);
+    else if (step.kind === 'cancel') toast({ kind: 'info', title: `Premove ${step.coord} cancelled`, body: premoveCancelText(step.reason) });
+  }, [premove, premoveContext, submitMove, toast]);
 
   useEffect(() => {
     if (!notice) return;
@@ -144,6 +202,10 @@ export function GameScreen({ gameId }: { gameId: string }) {
     const tag = el?.tagName ?? '';
     if (pending !== null && e.key === 'Escape') {
       setPending(null);
+      return;
+    }
+    if (premove !== null && e.key === 'Escape') {
+      setPremove(null);
       return;
     }
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
@@ -182,7 +244,9 @@ export function GameScreen({ gameId }: { gameId: string }) {
     const pos = positions[serverPly];
     const coord = view.moves[serverPly - 1];
     if (pos) setAnnouncement(moveAnnouncement(pos, coord));
-    if (myColor && view.status === 'active' && view.toMove === myColor && prefs.browserNotifications && view.timeControl.kind !== 'correspondence') {
+    // No "your turn" when a premove answers at once.
+    const premoveAnswers = !!premove && !!premoveContext && premoveStep(premove, premoveContext).kind === 'play';
+    if (myColor && view.status === 'active' && view.toMove === myColor && !premoveAnswers && prefs.browserNotifications && view.timeControl.kind !== 'correspondence') {
       showDesktopNotification('Your turn', `${displayName(view[opposite(myColor)].user)} played ${coord}`, { tag: `turn-${view.id}` });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -275,7 +339,7 @@ export function GameScreen({ gameId }: { gameId: string }) {
 
   const bottomColor: Color = myColor ?? 'black';
   const topColor = opposite(bottomColor);
-  const boardLabel = `Go in Row board, ${shownPly === 0 ? 'empty' : `after move ${shownPly}`}${isLive ? '' : ` of ${latestPly}`}${myTurn ? ', your turn' : ''}`;
+  const boardLabel = `Go in Row board, ${shownPly === 0 ? 'empty' : `after move ${shownPly}`}${isLive ? '' : ` of ${latestPly}`}${myTurn ? ', your turn' : ''}${premove ? `, premove ${toCoord(premove.idx)}` : ''}`;
 
   return (
     <div className={styles.game}>
@@ -292,7 +356,15 @@ export function GameScreen({ gameId }: { gameId: string }) {
         </div>
       </div>
 
-      <div className={styles.boardCol}>
+      <div
+        className={styles.boardCol}
+        onContextMenu={(e) => {
+          // Right-click cancels a premove, as on Lichess.
+          if (premove === null) return;
+          e.preventDefault();
+          setPremove(null);
+        }}
+      >
         <Board
           board={shownPos.board}
           lastMove={shownPos.lastMove}
@@ -300,10 +372,11 @@ export function GameScreen({ gameId }: { gameId: string }) {
           winLine={shownPos.outcome?.line ?? null}
           fading={fading}
           fadeKey={shownPly}
-          turn={canClickBoard && myColor ? stoneOf(myColor) : null}
+          turn={(canClickBoard || premoveMode) && myColor ? stoneOf(myColor) : null}
           canPlay={canPlay}
           onPlay={onBoardPlay}
           pending={canClickBoard ? pending : null}
+          premove={premove && myColor ? { idx: premove.idx, stone: stoneOf(myColor) } : null}
           coordinates={prefs.coordinates}
           theme={prefs.boardTheme}
           highlightLastMove={prefs.highlightLastMove}
@@ -332,7 +405,17 @@ export function GameScreen({ gameId }: { gameId: string }) {
             </button>
           </div>
         )}
-        {isPlayer && active && <MoveInput enabled={myTurn} onMove={attempt} className={styles.moveInput} />}
+        {premove && (
+          <div className={styles.premove} role="status">
+            <span>
+              Premove <strong>{toCoord(premove.idx)}</strong>
+            </span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPremove(null)} aria-label={`Cancel premove ${toCoord(premove.idx)}`}>
+              Cancel
+            </button>
+          </div>
+        )}
+        {isPlayer && active && <MoveInput enabled={myTurn || premoveMode} premove={premoveMode} onMove={typedMove} className={styles.moveInput} />}
       </div>
 
       <div className={styles.side}>

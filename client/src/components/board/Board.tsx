@@ -58,6 +58,8 @@ export interface BoardProps {
   canPlay?: (idx: number) => boolean;
   /** A move awaiting confirmation, drawn translucent with a pulsing ring. */
   pending?: number | null;
+  /** A premove (the player's next stone, chosen during the opponent's turn): see-through, with a still dashed ring. */
+  premove?: { idx: number; stone: 1 | 2 } | null;
   /** Move numbers drawn on stones: idx → number. */
   numbers?: ReadonlyMap<number, number> | null;
   coordinates?: boolean;
@@ -98,6 +100,7 @@ export const Board = memo(function Board(props: BoardProps) {
     onPlay,
     canPlay,
     pending = null,
+    premove = null,
     numbers,
     coordinates: showCoordinates = true,
     theme = 'wood',
@@ -212,7 +215,7 @@ export const Board = memo(function Board(props: BoardProps) {
     }
   };
 
-  const hoverIdx = interactive && hover !== null && hover !== pending && ghostAllowed(hover) ? hover : null;
+  const hoverIdx = interactive && hover !== null && hover !== pending && hover !== premove?.idx && ghostAllowed(hover) ? hover : null;
 
   return (
     <svg
@@ -343,6 +346,13 @@ export const Board = memo(function Board(props: BoardProps) {
         <g>
           {stone(pending, turn, { opacity: 0.65, key: 'pending' })}
           <circle cx={pos(pending)[0]} cy={pos(pending)[1]} r={0.47} className={styles.pendingRing} />
+        </g>
+      )}
+
+      {premove && board[premove.idx] === 0 && (
+        <g data-premove={premove.idx}>
+          {stone(premove.idx, premove.stone, { opacity: 0.5, key: 'premove' })}
+          <circle cx={pos(premove.idx)[0]} cy={pos(premove.idx)[1]} r={0.47} className={styles.premoveRing} />
         </g>
       )}
 
