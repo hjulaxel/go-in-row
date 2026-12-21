@@ -12,12 +12,15 @@ import type { Candidate } from './scan';
 export type Category = 'win1' | 'win2' | 'win3' | 'win4' | 'defend';
 
 /** Share of the set per category. */
-export const CATEGORY_SHARE: Record<Category, number> = { win1: 0.06, win2: 0.3, win3: 0.28, win4: 0.16, defend: 0.2 };
+export const CATEGORY_SHARE: Record<Category, number> = { win1: 0.04, win2: 0.24, win3: 0.28, win4: 0.24, defend: 0.2 };
 /** The capture-inside-your-own-line motif is everywhere in bot games: keep it from taking over. */
 const THEME_CAP: Partial<Record<string, number>> = { blockIsSuicide: 0.4 };
 /** Puzzles no bot level finds are proven but very hard: a few are a treat, many a wall. */
 const TOP_RATING = 2240;
 const TOP_RATING_SHARE = 0.08;
+/** Most candidates are easy for the bots (rated below 1200): keep room for harder ones, so the stream grows with the player. */
+const EASY_BELOW = 1200;
+const EASY_SHARE = 0.45;
 /** At most this many puzzles from one game. */
 const PER_GAME = 2;
 
@@ -106,12 +109,14 @@ export function selectPuzzles(candidates: Candidate[], target: number, seed: num
   const themeCount: Record<string, number> = {};
   const perGame = new Map<number, number>();
   let top = 0;
+  let easy = 0;
   const chosen: { c: Candidate; key: string }[] = [];
 
   const allowed = (c: Candidate, overQuota: boolean): boolean => {
     if ((perGame.get(c.seed) ?? 0) >= PER_GAME) return false;
     if (!overQuota && (count[categoryOf(c)] ?? 0) >= quota(categoryOf(c))) return false;
     if (c.rating >= TOP_RATING && top >= TOP_RATING_SHARE * target) return false;
+    if (c.rating < EASY_BELOW && easy >= EASY_SHARE * target) return false;
     for (const t of c.themes) {
       const cap = THEME_CAP[t];
       if (cap !== undefined && (themeCount[t] ?? 0) >= cap * target) return false;
@@ -125,6 +130,7 @@ export function selectPuzzles(candidates: Candidate[], target: number, seed: num
     for (const t of c.themes) themeCount[t] = (themeCount[t] ?? 0) + 1;
     perGame.set(c.seed, (perGame.get(c.seed) ?? 0) + 1);
     if (c.rating >= TOP_RATING) top++;
+    if (c.rating < EASY_BELOW) easy++;
   };
 
   const used = new Set<number>();
