@@ -464,11 +464,24 @@ the shallow score after it (the same horizon). The rules for marks (missed
 win, allowed five, ??, ?, ?!) are in `review.ts`. Finished reviews are kept in
 localStorage (last 20 games).
 
+**Puzzles** (`pages/Puzzles.tsx`, `features/puzzles/**`; the set is made by
+`tools/puzzles`, `npm run puzzles:generate`): `/puzzles` serves puzzles around
+the player's puzzle rating, `/puzzles/daily` the same puzzle for everyone each
+UTC day, `/puzzles/:id` one puzzle. `/puzzles/rush` is **puzzle rush**, after
+chess.com's (`rush.ts`, `Rush.tsx`): 3 minutes, 5 minutes or Survival (no
+clock); a run draws a few puzzles from each of ten difficulty bands in turn,
+so it starts easy and gets harder; a wrong move is a strike and moves on to
+the next puzzle, and the third strike ends the run. Everything is kept in the
+browser (localStorage: `progress.ts` for the rating and history,
+`rushRecords.ts` for each rush mode's best score, today's best and number of
+runs); nothing goes to the server, and a rush doesn't change the puzzle
+rating.
+
 Cross-area entry points are URLs, not imports:
 `/?create=1` (create-game dialog), `/?computer=1` or `/?computer=<botname>`,
 `/?challenge=<username>` (challenge a player), `/?friend=1` (play with a friend
 via link), `/analysis/<gameId>` (`?review=1` starts the game review), `/analysis?moves=G7,H8,…`, `/game/<id>`,
-`/@/<username>`, `/challenge/<id>`.
+`/@/<username>`, `/challenge/<id>`, `/puzzles`, `/puzzles/daily`, `/puzzles/rush`, `/puzzles/<id>`.
 
 Styling: component CSS modules + the global classes in `global.css`
 (`.page`, `.box`, `.box-pad`, `.btn btn-primary|btn-ghost|btn-danger|btn-sm`,

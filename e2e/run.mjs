@@ -1030,6 +1030,101 @@ async function puzzles(s) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Scenario 11: puzzle rush                                            */
+/* ------------------------------------------------------------------ */
+
+async function puzzleRush(s) {
+  const { puzzles: list } = JSON.parse(readFileSync(path.join(ROOT, 'client/src/features/puzzles/puzzles.json'), 'utf8'));
+  const byId = new Map(list.map((q) => [q.id, q]));
+  const board = (p) => p.page.locator('svg[role="img"][aria-label^="Puzzle rush board"]');
+  const current = async (p) => byId.get(await p.page.locator('[data-puzzle]').getAttribute('data-puzzle'));
+  const main = (p) => p.page.locator('main').innerText();
+  const records = (p) => p.page.evaluate(() => JSON.parse(localStorage.getItem('gir.puzzleRush.v1') ?? 'null'));
+  const solveCurrent = async (p) => {
+    const q = await current(p);
+    const line = q.line.split(' ');
+    await sleep(500); // the opponent's last move is played in
+    for (let i = 0; i < line.length; i += 2) {
+      await clickPoint(p.page, board(p), line[i]);
+      if (i + 1 < line.length) await sleep(550); // the reply
+    }
+    return q;
+  };
+  const missCurrent = async (p) => {
+    const q = await current(p);
+    const taken = new Set([...q.moves.split(' '), ...q.line.split(' ')]);
+    const wrong = ['A1', 'N1', 'A13', 'N13', 'B2', 'M12', 'B12', 'M2'].find((c) => !taken.has(c));
+    await sleep(500);
+    await clickPoint(p.page, board(p), wrong);
+    return { q, wrong };
+  };
+  const nextPuzzle = (p, prevId) => waitUntil(async () => (await current(p))?.id !== prevId, { timeout: 4000, msg: 'the next puzzle' });
+
+  // From the puzzle stream to the start screen.
+  const p = await s.person('rhea');
+  await p.page.goto('/puzzles');
+  await p.page.getByRole('link', { name: /^Puzzle rush/ }).first().click();
+  await p.page.waitForURL(/\/puzzles\/rush$/);
+  await p.page.getByRole('heading', { name: 'Puzzle rush' }).waitFor({ timeout: 10_000 });
+  s.check((await p.page.title()).startsWith('Puzzle rush'), `the tab says Puzzle rush (${await p.page.title()})`);
+  await s.shot(p, 'start');
+
+  // Three minutes: solve one, miss one, end the run.
+  await p.page.getByRole('button', { name: /^3 minutes/ }).click();
+  await p.page.getByRole('button', { name: 'Start' }).click();
+  await board(p).waitFor({ timeout: 5000 });
+  const first = await solveCurrent(p);
+  await waitUntil(async () => /Solved!/.test(await main(p)), { timeout: 3000, msg: '"Solved!"' });
+  await nextPuzzle(p, first.id);
+  const { q: second, wrong } = await missCurrent(p);
+  await waitUntil(async () => (await main(p)).includes(`${wrong} misses it`), { timeout: 3000, msg: 'the miss, with the right answer' });
+  s.check((await p.page.getByRole('img', { name: 'Mistakes: 1 of 3' }).count()) === 1, 'a miss is a strike');
+  const clock = await p.page.getByRole('timer').innerText();
+  s.check(/^2:5\d$/.test(clock), `the clock runs down from 3:00 (${clock})`);
+  await s.shot(p, 'run');
+  await nextPuzzle(p, second.id);
+  await p.page.getByRole('button', { name: 'End run' }).click();
+  await p.page.getByText('You ended the run.').waitFor({ timeout: 3000 });
+  const summary = await main(p);
+  s.check(/\b1\s*puzzle solved/.test(summary), 'the summary shows the score');
+  s.check(/New best!/.test(summary), 'the first score is a new best');
+  s.check((await p.page.getByRole('link', { name: /^Puzzle \d: (solved|missed)/ }).count()) === 2, 'the summary lists the two finished puzzles');
+  const href = await p.page.getByRole('link', { name: /^Puzzle 1: solved/ }).getAttribute('href');
+  s.check(href === `/puzzles/${first.id}`, `each links to its own page (${href})`);
+  const rec = await records(p);
+  s.check(rec?.modes?.['3min']?.best === 1 && rec.modes['3min'].runs === 1, `the best score is kept (${JSON.stringify(rec?.modes?.['3min'])})`);
+  await s.shot(p, 'summary');
+
+  // Survival: no clock, three mistakes and out.
+  await p.page.getByRole('button', { name: 'Change mode' }).click();
+  await p.page.getByRole('button', { name: /^Survival/ }).click();
+  await p.page.getByRole('button', { name: 'Start' }).click();
+  await board(p).waitFor({ timeout: 5000 });
+  s.check((await p.page.getByText('Time left').count()) === 0, 'Survival has no countdown');
+  for (let i = 0; i < 3; i++) {
+    const { q } = await missCurrent(p);
+    if (i < 2) await nextPuzzle(p, q.id);
+  }
+  await p.page.getByText('Three mistakes.').waitFor({ timeout: 5000 });
+  const rec2 = await records(p);
+  s.check(rec2?.modes?.survival?.runs === 1 && rec2.mode === 'survival', `the Survival run is counted (${JSON.stringify(rec2)})`);
+  await p.page.getByRole('button', { name: 'Change mode' }).click();
+  s.check((await p.page.getByRole('button', { name: /^Survival/ }).getAttribute('aria-pressed')) === 'true', 'the start screen offers the mode played last');
+  s.check(/Best 1/.test(await p.page.getByRole('button', { name: /^3 minutes/ }).innerText()), 'the start screen shows the best score per mode');
+
+  // The clock runs out (a fake clock jumps ahead).
+  const t = await s.person('tim');
+  await t.page.clock.install();
+  await t.page.goto('/puzzles/rush');
+  await t.page.getByRole('button', { name: 'Start' }).click();
+  await board(t).waitFor({ timeout: 10_000 });
+  await t.page.clock.fastForward('03:01');
+  await t.page.getByText('Time’s up!').first().waitFor({ timeout: 5000 });
+  await t.page.getByRole('button', { name: 'Play again' }).waitFor({ timeout: 5000 });
+  s.check(/\b0\s*puzzles solved/.test(await main(t)), 'a run that timed out shows its score');
+}
+
+/* ------------------------------------------------------------------ */
 /* Scenario 8: premoves                                                */
 /* ------------------------------------------------------------------ */
 
@@ -1134,6 +1229,7 @@ const SCENARIOS = [
   { id: 7, title: 'Clocks tick, first-move abort', env: { HOUSE_BOTS: 'false' }, run: clocks, timeout: 120_000 },
   { id: 8, title: 'Premoves: set, cancel, played on the reply, dropped when illegal or taken back', env: { HOUSE_BOTS: 'false' }, run: premoves, timeout: 90_000 },
   { id: 10, title: 'Puzzles: daily on home, wrong move, solve, rating, stream', env: { HOUSE_BOTS: 'false' }, run: puzzles, timeout: 90_000 },
+  { id: 11, title: 'Puzzle rush: modes, strikes, the clock, the summary and best scores', env: { HOUSE_BOTS: 'false' }, run: puzzleRush, timeout: 90_000 },
 ];
 
 function withTimeout(promise, ms, what) {

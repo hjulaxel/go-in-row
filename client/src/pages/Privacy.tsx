@@ -81,7 +81,7 @@ export default function Privacy() {
         </ul>
         <p>
           Your browser also remembers a few choices on your own device, such as light or dark mode, your tutorial progress, your puzzle
-          rating and the puzzles you have played, and the settings you last used for a new game. There are no analytics, advertising or third-party cookies, and the site loads nothing from other websites.
+          rating, the puzzles you have played and your puzzle rush scores, and the settings you last used for a new game. There are no analytics, advertising or third-party cookies, and the site loads nothing from other websites.
         </p>
 
         <h2>Network addresses</h2>

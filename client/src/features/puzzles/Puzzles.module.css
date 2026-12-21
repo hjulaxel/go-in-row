@@ -39,6 +39,11 @@
   letter-spacing: 0;
   font-size: 13px;
 }
+.kickerLinks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
 .prompt {
   display: flex;
   gap: 10px;
@@ -290,6 +295,32 @@
 }
 .linkButton:hover {
   text-decoration: underline;
+}
+
+/* A way into puzzle rush from the stream. */
+.rushLink {
+  display: block;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.rushLink:hover {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.rushLink strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-bright);
+}
+.rushLink span {
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 /* ---------------- loading / not found ---------------- */
