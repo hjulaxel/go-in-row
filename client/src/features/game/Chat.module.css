@@ -7,14 +7,24 @@
   box-shadow: var(--shadow);
   overflow: hidden;
 }
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 37px;
+  padding: 0 10px 0 12px;
+  border-bottom: 1px solid var(--border-soft);
+}
 .title {
   margin: 0;
-  padding: 8px 12px;
   font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--text);
-  border-bottom: 1px solid var(--border-soft);
+}
+.toggle {
+  display: inline-flex;
 }
 .list {
   flex: 1 1 auto;

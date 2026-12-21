@@ -25,7 +25,7 @@ import {
 } from '@gir/shared';
 import { Board } from '../../components/board/Board';
 import { useToast } from '../../components/ui/Toast';
-import { api } from '../../lib/api';
+import { api, errorMessage } from '../../lib/api';
 import { resultSentence } from '../../lib/format';
 import { showDesktopNotification } from '../../lib/notify';
 import { useConnectionStatus } from '../../lib/socket';
@@ -62,11 +62,17 @@ const BASE_TITLE = 'Go in Row';
 export function GameScreen({ gameId }: { gameId: string }) {
   const game = useGame(gameId);
   const { view, positions, moves, optimisticPly, act, submitMove, sendChat } = game;
-  const { me } = useSession();
+  const { me, updatePreferences } = useSession();
   const prefs = usePreferences();
   const navigate = useNavigate();
   const toast = useToast();
   const online = useConnectionStatus() === 'connected';
+  const toggleChat = useCallback(
+    (chat: boolean) => {
+      updatePreferences({ chat }).catch((err) => toast({ kind: 'error', title: 'Could not save the chat setting', body: errorMessage(err) }));
+    },
+    [updatePreferences, toast],
+  );
 
   const [viewPly, setViewPly] = useState<number | null>(null);
   const [pending, setPending] = useState<number | null>(null);
@@ -356,9 +362,11 @@ export function GameScreen({ gameId }: { gameId: string }) {
           <Chat
             messages={game.chat}
             canChat={isPlayer}
+            enabled={prefs.chat}
+            onToggle={toggleChat}
             send={sendChat}
             disabled={!online}
-            className={`${styles.chat} ${isPlayer ? '' : styles.chatNote}`}
+            className={`${styles.chat} ${isPlayer && prefs.chat ? '' : styles.chatNote}`}
           />
         </div>
       </div>

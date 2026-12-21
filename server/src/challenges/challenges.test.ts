@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AppNotification, Challenge, ChallengesResponse, CreateChallengeRequest, GameStartPayload } from '@gir/shared';
 import { db } from '../db';
 import { getGameView } from '../games/service';
-import { nextEvent, startTestServer, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
+import { nextEvent, startTestServer, testUsername, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
 import { expireDueChallenges, nextChallengeExpiryAt, scheduleChallengeExpiry } from './service';
 
 let srv: TestServer;
@@ -25,10 +25,9 @@ interface Browser {
   name: string;
 }
 
-let counter = 0;
 async function player(registered = true): Promise<Browser> {
   const client = await srv.client();
-  if (registered) await client.register(`ch${++counter}${Math.random().toString(36).slice(2, 6)}`);
+  if (registered) await client.register(testUsername('ch'));
   const socket = await client.socket();
   return { client, socket, id: client.me.id, name: client.me.username };
 }
