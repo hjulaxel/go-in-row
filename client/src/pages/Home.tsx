@@ -18,6 +18,7 @@ import { FriendsOnline } from '../features/lobby/FriendsOnline';
 import { GameCard } from '../features/lobby/GameCard';
 import { LobbyBox, type LobbyTab } from '../features/lobby/LobbyBox';
 import { useLobby } from '../features/lobby/lobbyStore';
+import { DailyPuzzleBox } from '../features/puzzles/DailyPuzzleBox';
 import { MyGames } from '../features/lobby/MyGames';
 import { SeekWaiting } from '../features/lobby/SeekWaiting';
 import { loadStored, saveStored } from '../features/lobby/settings';
@@ -94,6 +95,9 @@ export default function Home() {
             onFriend={() => setDialog({ kind: 'friend' })}
             onComputer={() => setDialog({ kind: 'computer' })}
           />
+        </div>
+        <div className={styles.puzzle}>
+          <DailyPuzzleBox />
         </div>
         <div className={styles.friends}>
           <FriendsOnline />

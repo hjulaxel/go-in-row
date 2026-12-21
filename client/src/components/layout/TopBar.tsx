@@ -12,6 +12,7 @@ const NAV = [
   { to: '/watch', label: 'Watch' },
   { to: '/analysis', label: 'Analysis' },
   { to: '/learn', label: 'Learn' },
+  { to: '/puzzles', label: 'Puzzles' },
   { to: '/leaderboard', label: 'Community' },
 ];
 

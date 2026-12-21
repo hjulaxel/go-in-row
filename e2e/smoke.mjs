@@ -10,6 +10,8 @@ const ROUTES = [
   ['/learn/rules', 'rules'],
   ['/learn/tutorial', 'tutorial'],
   ['/learn/faq', 'faq'],
+  ['/puzzles', 'puzzles'],
+  ['/puzzles/daily', 'puzzle-daily'],
   ['/about', 'about'],
   ['/login', 'login'],
   ['/signup', 'signup'],
