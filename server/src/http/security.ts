@@ -35,7 +35,7 @@ export function canonicalOrigin(publicUrl: string): URL | null {
 }
 
 /** A plain host[:port] (no spaces, commas or other header tricks), lower-cased; else null. */
-function cleanHost(value: string | string[] | undefined): string | null {
+export function cleanHost(value: string | string[] | undefined): string | null {
   const v = Array.isArray(value) ? value[0] : value;
   if (!v) return null;
   const host = v.trim().toLowerCase();

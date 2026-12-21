@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import express, { Router, type Express } from 'express';
+import express, { Router, type Express, type Request } from 'express';
 import { config } from '../config';
 import { loadUser } from '../auth/session';
 import { errorHandler, notFound } from '../lib/http';
@@ -30,6 +30,9 @@ export function createApp(security: SecurityOptions = defaultSecurity()): { app:
   return { app, api };
 }
 
+/** index.html as served for one request (og/ adds the page's link-preview tags). */
+export type PageHtml = (req: Request, indexHtml: string) => Promise<string>;
+
 /**
  * Mount the API, the built client (SPA fallback) and the error handler.
  *
@@ -37,10 +40,11 @@ export function createApp(security: SecurityOptions = defaultSecurity()): { app:
  *    a 404 (never index.html), so a tab left open across a deploy gets a
  *    clean chunk-load error instead of HTML served as JavaScript.
  *  - Other files in client/dist (favicon, sounds…) are cached for an hour.
- *  - Any other GET that wants HTML gets index.html, revalidated on every
- *    load so a deploy is picked up at once.
+ *  - Any other GET that wants HTML gets index.html (through `pageHtml` when
+ *    given; as it is if that fails), revalidated on every load (ETag) so a
+ *    deploy is picked up at once.
  */
-export function finishApp(app: Express, api: Router, clientDist: string = config.clientDist): void {
+export function finishApp(app: Express, api: Router, clientDist: string = config.clientDist, pageHtml?: PageHtml): void {
   api.use((_req, _res, next) => next(notFound('Unknown API endpoint')));
   app.use('/api', api);
 
@@ -51,7 +55,12 @@ export function finishApp(app: Express, api: Router, clientDist: string = config
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/socket.io/') || !req.accepts('html')) return next(notFound('Not found'));
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(indexHtml);
+      if (!pageHtml) return res.sendFile(indexHtml);
+      fs.promises
+        .readFile(indexHtml, 'utf8')
+        .then((html) => pageHtml(req, html).catch(() => html))
+        .then((html) => res.type('html').send(html))
+        .catch(next);
     });
   }
   app.use(errorHandler);

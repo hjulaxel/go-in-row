@@ -12,7 +12,7 @@ import { registerGames, startGames, stopGames } from './games';
 import { createApp, finishApp } from './http/app';
 import { bus } from './lib/bus';
 import { registerLobby, stopLobby } from './lobby';
-import { ogRouter } from './og';
+import { createPageHtml, ogRouter } from './og';
 import { createIo } from './realtime/io';
 import { registerSocial, stopSocial } from './social';
 
@@ -44,7 +44,7 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   await registerLobby(api);
   await registerBots(api);
   app.use(ogRouter());
-  finishApp(app, api);
+  finishApp(app, api, config.clientDist, createPageHtml());
 
   await new Promise<void>((resolve) => server.listen(opts.port ?? config.port, resolve));
   const port = (server.address() as AddressInfo).port;
