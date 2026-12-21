@@ -1,10 +1,10 @@
 /**
- * Worker-thread entry of the GoRowNet neural brain ('gorownet'): loads
- * `gorownet_main.onnx` via `onnxruntime-node` and runs PUCT MCTS off the main
- * event loop. Spawned lazily by `gorownetBrain.ts`.
+ * Worker-thread entry of the GoRowNet neural brains ('gorownet', 'gorownet-mini',
+ * 'gorownet-micro', 'gorownet-nano'): lazily loads checkpoint ONNX models via
+ * `onnxruntime-node` and runs PUCT MCTS off the main event loop.
  *
  * Production: `server/build.mjs` bundles this file to `dist/gorownet-worker.js`
- * and copies `models/gorownet_main.onnx` to `dist/models/gorownet_main.onnx`.
+ * and copies `models/gorownet_*.onnx` into `dist/models/`.
  * Development / tests: started from source via `--import tsx`.
  */
 import { existsSync } from 'node:fs';
@@ -15,6 +15,15 @@ import { BOARD_SIZE, fromCoord, type Position } from '@gir/shared';
 import { FEATURE_PLANES } from './gorownetFeatures';
 import { searchGorownetMove, type BoardEvaluator } from './gorownetMcts';
 
+export type GorownetModelKey = 'nano' | 'micro' | 'mini' | 'main';
+
+export const MODEL_FILES: Record<GorownetModelKey, string> = {
+  nano: 'gorownet_5k.onnx',
+  micro: 'gorownet_20k.onnx',
+  mini: 'gorownet_50k.onnx',
+  main: 'gorownet_main.onnx',
+};
+
 export interface GorownetThinkRequest {
   type: 'think';
   id: number;
@@ -22,6 +31,8 @@ export interface GorownetThinkRequest {
   moves: string[];
   level: number;
   timeMs: number;
+  modelKey: GorownetModelKey;
+  maxSims: number;
 }
 
 export type GorownetWorkerReply =
@@ -34,21 +45,15 @@ export interface GorownetWorkerInit {
   modelPath?: string;
 }
 
-/** Simulation cap by bot level (level 8 = full strength within time budget). */
-function maxSimsForLevel(level: number): number {
-  if (level >= 8) return 200;
-  if (level >= 7) return 80;
-  if (level >= 6) return 32;
-  return 0;
-}
-
-function resolveDefaultModelPath(): string {
-  if (process.env.GOROWNET_MODEL_PATH) return process.env.GOROWNET_MODEL_PATH;
+function resolveModelPath(modelKey: GorownetModelKey, override?: string): string {
+  if (override) return override;
+  if (modelKey === 'main' && process.env.GOROWNET_MODEL_PATH) return process.env.GOROWNET_MODEL_PATH;
+  const filename = MODEL_FILES[modelKey] ?? MODEL_FILES.main;
   const candidates = [
-    // Production bundle: dist/gorownet-worker.js -> dist/models/gorownet_main.onnx
-    fileURLToPath(new URL('./models/gorownet_main.onnx', import.meta.url)),
-    // Dev / vitest source: server/src/bots/gorownetWorker.ts -> server/models/gorownet_main.onnx
-    fileURLToPath(new URL('../../models/gorownet_main.onnx', import.meta.url)),
+    // Production bundle: dist/gorownet-worker.js -> dist/models/<file>
+    fileURLToPath(new URL(`./models/${filename}`, import.meta.url)),
+    // Dev / vitest source: server/src/bots/gorownetWorker.ts -> server/models/<file>
+    fileURLToPath(new URL(`../../models/${filename}`, import.meta.url)),
   ];
   for (const p of candidates) {
     if (existsSync(p)) return p;
@@ -69,6 +74,8 @@ function isThinkRequest(msg: unknown): msg is GorownetThinkRequest {
     Number.isInteger(m.id) &&
     typeof m.level === 'number' &&
     typeof m.timeMs === 'number' &&
+    typeof m.maxSims === 'number' &&
+    typeof m.modelKey === 'string' &&
     Array.isArray(m.moves) &&
     !!m.position &&
     typeof m.position === 'object' &&
@@ -82,34 +89,40 @@ if (!port) throw new Error('bots/gorownetWorker.ts must run inside a worker thre
 const init = workerData as Partial<GorownetWorkerInit> | undefined;
 const stopFlag = init?.stopFlag instanceof Int32Array ? init.stopFlag : null;
 const shouldStop = stopFlag ? () => Atomics.load(stopFlag, 0) !== 0 : undefined;
-const modelPath = init?.modelPath ?? resolveDefaultModelPath();
+const overridePath = init?.modelPath;
 
-let sessionPromise: Promise<ort.InferenceSession> | null = null;
-function getSession(): Promise<ort.InferenceSession> {
-  if (!sessionPromise) {
-    sessionPromise = ort.InferenceSession.create(modelPath, {
+const sessions = new Map<string, Promise<ort.InferenceSession>>();
+
+function getSession(modelKey: GorownetModelKey): Promise<ort.InferenceSession> {
+  const key = overridePath ? `override:${overridePath}` : modelKey;
+  let p = sessions.get(key);
+  if (!p) {
+    const path = resolveModelPath(modelKey, overridePath);
+    p = ort.InferenceSession.create(path, {
       executionProviders: ['cpu'],
       intraOpNumThreads: 1,
       interOpNumThreads: 1,
     });
+    sessions.set(key, p);
   }
-  return sessionPromise;
+  return p;
 }
 
-const evaluate: BoardEvaluator = async (planes) => {
-  const session = await getSession();
-  const input = new ort.Tensor('float32', planes, [1, FEATURE_PLANES, BOARD_SIZE, BOARD_SIZE]);
-  const outputs = await session.run({ board_planes: input });
-  const names = session.outputNames;
-  const polTensor = outputs[names[0]!]!;
-  const wdlTensor = outputs[names[1]!]!;
-  return {
-    policyLogits: polTensor.data as Float32Array,
-    wdlLogits: wdlTensor.data as Float32Array,
+function evaluatorFor(modelKey: GorownetModelKey): BoardEvaluator {
+  return async (planes) => {
+    const session = await getSession(modelKey);
+    const input = new ort.Tensor('float32', planes, [1, FEATURE_PLANES, BOARD_SIZE, BOARD_SIZE]);
+    const outputs = await session.run({ board_planes: input });
+    const names = session.outputNames;
+    const polTensor = outputs[names[0]!]!;
+    const wdlTensor = outputs[names[1]!]!;
+    return {
+      policyLogits: polTensor.data as Float32Array,
+      wdlLogits: wdlTensor.data as Float32Array,
+    };
   };
-};
+}
 
-// Serialize messages so each ONNX session only runs one search at a time.
 let chain: Promise<void> = Promise.resolve();
 
 port.on('message', (msg: unknown) => {
@@ -119,8 +132,8 @@ port.on('message', (msg: unknown) => {
     let reply: GorownetWorkerReply;
     try {
       const secondLastMove = secondLastMoveFromHistory(msg.moves, msg.position.size);
-      const move = await searchGorownetMove(msg.position, evaluate, {
-        maxSims: maxSimsForLevel(msg.level),
+      const move = await searchGorownetMove(msg.position, evaluatorFor(msg.modelKey), {
+        maxSims: msg.maxSims,
         timeMs: msg.timeMs,
         secondLastMove,
         shouldStop,
@@ -133,13 +146,4 @@ port.on('message', (msg: unknown) => {
   });
 });
 
-// Pre-warm ONNX session on worker start so ready signals a live model.
-void getSession()
-  .then(() => {
-    port.postMessage({ type: 'ready' } satisfies GorownetWorkerReply);
-  })
-  .catch((err) => {
-    // Still emit ready so queued requests receive the error and fall back cleanly.
-    console.error('[bots] gorownet failed to load model', modelPath, err);
-    port.postMessage({ type: 'ready' } satisfies GorownetWorkerReply);
-  });
+port.postMessage({ type: 'ready' } satisfies GorownetWorkerReply);

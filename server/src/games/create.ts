@@ -56,8 +56,8 @@ export async function createGame(opts: CreateGameOptions): Promise<GameView> {
   if (timeControl.kind === 'correspondence' && (black.is_guest || white.is_guest)) {
     throw badRequest('Correspondence games require an account.');
   }
-  // Rated needs two registered players (bots count); bot-vs-bot showcase games are always casual.
-  const rated = !!opts.rated && !black.is_guest && !white.is_guest && !(black.is_bot && white.is_bot) && opts.source !== 'house';
+  // Rated needs two registered players (bots count, including rated bot-vs-bot self-play calibration).
+  const rated = !!opts.rated && !black.is_guest && !white.is_guest;
 
   const now = Date.now();
   const state: GameState = {

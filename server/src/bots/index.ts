@@ -53,7 +53,10 @@ function envPaceScale(): Partial<RunnerTiming> {
 export async function registerBots(api: Router): Promise<void> {
   stopBots();
   registerBrain(createBuiltinBrain());
-  registerBrain(createGorownetBrain());
+  registerBrain(createGorownetBrain({ id: 'gorownet-nano', modelKey: 'nano', maxSims: 16 }));
+  registerBrain(createGorownetBrain({ id: 'gorownet-micro', modelKey: 'micro', maxSims: 32 }));
+  registerBrain(createGorownetBrain({ id: 'gorownet-mini', modelKey: 'mini', maxSims: 80 }));
+  registerBrain(createGorownetBrain({ id: 'gorownet', modelKey: 'main', maxSims: 200 }));
   await seedRoster();
   api.use(botsRouter());
 }

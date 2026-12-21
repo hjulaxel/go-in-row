@@ -171,7 +171,7 @@ describe('lobby keeper', () => {
       const players = showcase.flatMap((g) => [g.blackId, g.whiteId]);
       expect(new Set(players).size).toBe(4);
       for (const g of showcase) {
-        expect(g.rated).toBe(false);
+        expect(g.rated).toBe(true);
         expect(['300+3', '600+5']).toContain(g.timeControl.kind === 'realtime' ? `${g.timeControl.initial}+${g.timeControl.increment}` : '');
       }
       // Nobody plays a showcase game while advertising a real-time seek.

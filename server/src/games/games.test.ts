@@ -85,7 +85,7 @@ describe('creating games', () => {
     expect(vsBot.clock).toBeNull();
 
     const house = await newGame(bot, bot2, { rated: true, source: 'house' });
-    expect(house.rated).toBe(false);
+    expect(house.rated).toBe(true);
     expect(house.connected).toEqual({ black: true, white: true });
     expect(listLiveGames(50).some((g) => g.id === house.id)).toBe(true);
   });

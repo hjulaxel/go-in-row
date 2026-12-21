@@ -45,7 +45,7 @@ describe('house bots', () => {
     expect(snap.correspondence.filter((s) => s.user.isBot).length).toBeGreaterThanOrEqual(1);
     const showcase = snap.liveGames.filter((g) => g.source === 'house');
     for (const g of showcase) {
-      expect(g.rated).toBe(false);
+      expect(g.rated).toBe(true);
       expect(g.black.user.isBot && g.white.user.isBot).toBe(true);
     }
     // A bot never seeks while it plays a live game.

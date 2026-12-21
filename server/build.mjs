@@ -27,9 +27,10 @@ await build({
 });
 
 // Copy bundled ONNX models next to dist/gorownet-worker.js
-const modelSrc = new URL('./models/gorownet_main.onnx', import.meta.url);
-if (existsSync(modelSrc)) {
-  const modelDir = new URL('./dist/models/', import.meta.url);
-  mkdirSync(modelDir, { recursive: true });
-  copyFileSync(modelSrc, new URL('./gorownet_main.onnx', modelDir));
+const modelFiles = ['gorownet_5k.onnx', 'gorownet_20k.onnx', 'gorownet_50k.onnx', 'gorownet_main.onnx'];
+const modelDir = new URL('./dist/models/', import.meta.url);
+mkdirSync(modelDir, { recursive: true });
+for (const file of modelFiles) {
+  const src = new URL(`./models/${file}`, import.meta.url);
+  if (existsSync(src)) copyFileSync(src, new URL(`./${file}`, modelDir));
 }

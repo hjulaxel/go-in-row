@@ -349,7 +349,7 @@ export class LobbyKeeper {
     if (now < this.nextShowcaseAt || resting) return;
     const missing = this.timing.showcaseGames - this.showcase.size;
     for (let i = 0; i < missing && !this.stopped; i++) {
-      const pair = this.pickShowcasePair();
+      const pair = await this.pickShowcasePair();
       if (!pair) return;
       const [a, b] = pair;
       const black = this.random() < 0.5 ? a : b;
@@ -358,15 +358,15 @@ export class LobbyKeeper {
         blackId: black.id,
         whiteId: white.id,
         timeControl: SHOWCASE_TIME_CONTROLS[Math.floor(this.random() * SHOWCASE_TIME_CONTROLS.length)],
-        rated: false,
+        rated: true,
         source: 'house',
       });
       if (game.status === 'active') this.showcase.add(game.id);
     }
   }
 
-  /** Two idle bots, preferably of different but close levels (a lopsided game ends too fast to watch). */
-  private pickShowcasePair(): [HouseBot, HouseBot] | null {
+  /** Two idle bots of similar current rating so showcase self-play calibrates Elos naturally. */
+  private async pickShowcasePair(): Promise<[HouseBot, HouseBot] | null> {
     const { live } = this.deps.lobby.listSeekRecords();
     const seeking = new Set(live.filter((s) => s.owner.isBot).map((s) => s.ownerId));
     const idle = this.deps.bots().filter((b) => this.deps.games.currentLiveGameId(b.id) === null);
@@ -374,10 +374,19 @@ export class LobbyKeeper {
     const preferred = idle.filter((b) => !seeking.has(b.id));
     const pool = shuffle(preferred.length >= 2 ? preferred : idle, this.random);
     if (pool.length < 2) return null;
-    const first = pool[0];
+    const first = pool[0]!;
     const rest = pool.slice(1);
-    const close = rest.filter((b) => b.level !== first.level && Math.abs(b.level - first.level) <= 2);
-    return [first, close[0] ?? rest[0]];
+    const ratings = await this.deps.ratings(pool.map((b) => b.id));
+    const r0 = ratings.get(first.id);
+    if (r0 !== undefined) {
+      const close = rest.filter((b) => {
+        const rb = ratings.get(b.id);
+        return rb !== undefined && Math.abs(rb - r0) <= 350;
+      });
+      if (close.length) return [first, close[0]!];
+    }
+    const closeByLevel = rest.filter((b) => Math.abs(b.level - first.level) <= 2);
+    return [first, closeByLevel[0] ?? rest[0]!];
   }
 
   /* ---------------- helpers ---------------- */

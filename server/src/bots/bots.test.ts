@@ -37,11 +37,12 @@ async function player(registered = true): Promise<Browser> {
 const play = (p: Browser, bot: string, body: unknown) => p.client.request<{ gameId?: string; error?: string }>('POST', `/api/bots/${bot}/play`, body);
 
 describe('roster', () => {
-  it('lists eight house bots, weakest first, with established ratings', async () => {
+  it('lists all house bots, weakest first, with established ratings', async () => {
     const p = await player(false);
     const bots = await p.client.get<BotInfo[]>('/api/bots');
-    expect(bots.map((b) => b.user.username)).toEqual(HOUSE_BOT_PROFILES.map((b) => b.name));
-    expect(bots.map((b) => b.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const expected = [...HOUSE_BOT_PROFILES].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+    expect(bots.map((b) => b.user.username)).toEqual(expected.map((b) => b.name));
+    expect(bots.map((b) => b.level)).toEqual(expected.map((b) => b.level));
     for (const b of bots) {
       expect(b.user).toMatchObject({ isBot: true, isGuest: false, provisional: false, rating: botStartingRating(b.level) });
       expect(b.description.length).toBeGreaterThan(10);
@@ -55,7 +56,7 @@ describe('roster', () => {
     await seedRoster();
     expect(listHouseBots().map((b) => b.id)).toEqual(before);
     const rows = await db.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM users WHERE is_bot');
-    expect(rows[0].n).toBe(8);
+    expect(rows[0].n).toBe(HOUSE_BOT_PROFILES.length);
     const moss = await db.one<{ rating: number }>(`SELECT rating FROM users WHERE username_lower = 'moss'`);
     expect(moss!.rating).toBe(1234);
   });

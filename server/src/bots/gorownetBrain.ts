@@ -15,7 +15,7 @@ import { isLegal, legalMoves, type Position } from '@gir/shared';
 import { MAX_LEVEL, MIN_LEVEL } from '@gir/shared/ai';
 import type { BotBrain, MoveRequest } from './brain';
 import { fallbackMove, type PoolStats, type WorkerSpec } from './builtinBrain';
-import type { GorownetThinkRequest, GorownetWorkerInit, GorownetWorkerReply } from './gorownetWorker';
+import type { GorownetModelKey, GorownetThinkRequest, GorownetWorkerInit, GorownetWorkerReply } from './gorownetWorker';
 
 export const MAX_GOROWNET_WORKERS = 2;
 const TIMEOUT_GRACE_MS = 2500;
@@ -54,6 +54,8 @@ interface Job {
   moves: string[];
   level: number;
   timeMs: number;
+  modelKey: GorownetModelKey;
+  maxSims: number;
   signal: AbortSignal;
   onAbort: () => void;
   resolve: (move: number | null) => void;
@@ -107,7 +109,11 @@ export class GorownetWorkerPool {
     };
   }
 
-  run(req: MoveRequest, signal: AbortSignal): Promise<number | null> {
+  run(
+    req: MoveRequest,
+    signal: AbortSignal,
+    opts: { modelKey?: GorownetModelKey; maxSims?: number } = {},
+  ): Promise<number | null> {
     if (signal.aborted) return Promise.reject(abortReason(signal));
     if (this.closed) return Promise.reject(new Error('The GoRowNet brain has been shut down'));
     const position = req.position;
@@ -118,6 +124,8 @@ export class GorownetWorkerPool {
     const level = Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.round(Number(req.level) || MAX_LEVEL)));
     const budget = Number(req.timeBudgetMs);
     const timeMs = Math.min(MAX_BUDGET_MS, Math.max(MIN_BUDGET_MS, Number.isFinite(budget) ? budget : 1000));
+    const modelKey: GorownetModelKey = opts.modelKey ?? 'main';
+    const maxSims = opts.maxSims ?? 200;
 
     return new Promise<number | null>((resolve, reject) => {
       const job: Job = {
@@ -126,6 +134,8 @@ export class GorownetWorkerPool {
         moves: Array.isArray(req.moves) ? req.moves : [],
         level,
         timeMs,
+        modelKey,
+        maxSims,
         signal,
         onAbort: () => this.abort(job),
         resolve,
@@ -207,6 +217,8 @@ export class GorownetWorkerPool {
       moves: job.moves,
       level: job.level,
       timeMs: job.timeMs,
+      modelKey: job.modelKey,
+      maxSims: job.maxSims,
     };
     try {
       slot.worker.postMessage(msg);
@@ -355,11 +367,21 @@ function defaultPool(): GorownetWorkerPool {
   return sharedPool;
 }
 
-export function createGorownetBrain(opts: { pool?: GorownetWorkerPool } = {}): GorownetBrain {
+export interface CreateGorownetBrainOptions {
+  id?: string;
+  modelKey?: GorownetModelKey;
+  maxSims?: number;
+  pool?: GorownetWorkerPool;
+}
+
+export function createGorownetBrain(opts: CreateGorownetBrainOptions = {}): GorownetBrain {
   const pool = () => opts.pool ?? defaultPool();
+  const id = opts.id ?? 'gorownet';
+  const modelKey: GorownetModelKey = opts.modelKey ?? 'main';
+  const maxSims = opts.maxSims ?? 200;
   return {
-    id: 'gorownet',
-    chooseMove: (req, signal) => pool().run(req, signal),
+    id,
+    chooseMove: (req, signal) => pool().run(req, signal, { modelKey, maxSims }),
     stats: () => pool().stats(),
   };
 }
