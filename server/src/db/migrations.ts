@@ -228,4 +228,34 @@ WHERE (SELECT u.password_hash FROM users u WHERE u.id = i.user_id) IS NULL
     WHERE j.user_id = i.user_id AND (j.created_at, j.provider) < (i.created_at, i.provider));
 `,
   },
+  {
+    // Optional recovery e-mail (auth/email): the address counts once the link
+    // sent to it was clicked; until then it lives only in its email_tokens row.
+    // Not unique: someone may give one address to several accounts, and
+    // nobody can find out whether an address is in use. Like a provider, an
+    // address added to an existing account can reset the password only after
+    // a day; one given at sign-up at once (email_from_signup).
+    id: '007_recovery_email',
+    sql: `
+-- As typed, and lower-cased for lookups.
+ALTER TABLE users ADD COLUMN email TEXT;
+ALTER TABLE users ADD COLUMN email_lower TEXT;
+ALTER TABLE users ADD COLUMN email_confirmed_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN email_from_signup BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX users_email_lower_idx ON users (email_lower) WHERE email_lower IS NOT NULL;
+
+-- The links in e-mails: confirm an address, or reset the password. Single use.
+CREATE TABLE email_tokens (
+  id           TEXT PRIMARY KEY,                      -- sha256(token), hex
+  user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL,                         -- verify | reset
+  email        TEXT NOT NULL,                         -- verify: the address to confirm; reset: where it was sent
+  from_signup  BOOLEAN NOT NULL DEFAULT FALSE,        -- verify: given when the account was made
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at   TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX email_tokens_user_idx ON email_tokens (user_id, kind);
+CREATE INDEX email_tokens_expires_idx ON email_tokens (expires_at);
+`,
+  },
 ];

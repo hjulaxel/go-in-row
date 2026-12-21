@@ -84,6 +84,11 @@ export interface SessionResponse {
 export interface RegisterRequest {
   username: string;
   password: string;
+  /**
+   * Optional recovery e-mail (only when AuthProvidersResponse.email): a link
+   * to confirm it is sent there, and it can reset the password once clicked.
+   */
+  email?: string;
 }
 
 /** POST /api/auth/login */
@@ -103,6 +108,8 @@ export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['google', 'apple'];
 /** GET /api/auth/providers: the providers this server is set up for. */
 export interface AuthProvidersResponse {
   providers: OAuthProvider[];
+  /** The server can send e-mail: a recovery e-mail can be added, and forgotten passwords reset with it. */
+  email: boolean;
 }
 
 /**
@@ -175,6 +182,72 @@ export interface SignInMethods {
   verifiedWith: 'password' | OAuthProvider | null;
   /** For how many more seconds `verifiedWith` counts (by the server's clock, when it answered). */
   verifiedSecondsLeft: number | null;
+  /** The recovery e-mail (optional; see RecoveryEmail). */
+  email: RecoveryEmail;
+}
+
+/* Recovery e-mail (server/src/auth/email) */
+
+/**
+ * An optional address that can reset a forgotten password. It counts only
+ * once the link sent to it was clicked. Only the account's owner sees it.
+ */
+export interface RecoveryEmail {
+  /** The confirmed address, or null. */
+  address: string | null;
+  /** When it was confirmed. */
+  confirmedAt: string | null;
+  /**
+   * It can reset the password now. An address added to an existing account
+   * can only after NEW_PROVIDER_HOURS (like a provider); one given at sign-up
+   * at once.
+   */
+  canReset: boolean;
+  /** An address waiting for its link to be clicked (it replaces `address` then). */
+  pending: string | null;
+}
+
+export const EMAIL_MAX_LENGTH = 254;
+/** Plausible e-mail address: one "@", a dot in the domain, nothing that needs quoting. */
+export const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]{2,}$/;
+
+/**
+ * PUT /api/auth/email → SignInMethods (account; needs a recent "Confirm it's
+ * you"): sends a link to the address; it becomes the recovery e-mail once
+ * clicked. DELETE /api/auth/email → SignInMethods removes it (same rule).
+ */
+export interface SetEmailRequest {
+  email: string;
+}
+
+/** POST /api/auth/email/verify → VerifyEmailResponse: the link in that e-mail. */
+export interface VerifyEmailRequest {
+  token: string;
+}
+export interface VerifyEmailResponse {
+  username: string;
+  email: string;
+}
+
+/**
+ * POST /api/auth/password-reset/request → { ok: true }, whether or not an
+ * account has the address (nobody can find out which addresses are in use):
+ * each account whose recovery e-mail it is gets a link.
+ */
+export interface PasswordResetRequest {
+  email: string;
+}
+/** POST /api/auth/password-reset/check { token } → the account the link resets (410 when expired or used). */
+export interface PasswordResetCheckResponse {
+  username: string;
+}
+/**
+ * POST /api/auth/password-reset → SessionResponse: sets the new password,
+ * signs out every device of the account and signs this browser in.
+ */
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
 }
 
 /** POST /api/auth/confirm → SignInMethods: confirm with the password (verifiedWith = 'password'). */

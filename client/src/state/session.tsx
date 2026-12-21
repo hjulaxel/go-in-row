@@ -11,6 +11,8 @@ import {
   type OAuthCompleteRequest,
   type Preferences,
   type PreferencesPatch,
+  type RegisterRequest,
+  type ResetPasswordRequest,
   type SessionResponse,
 } from '@gir/shared';
 import { api } from '../lib/api';
@@ -23,7 +25,10 @@ interface SessionContextValue {
   isGuest: boolean;
   refresh(): Promise<void>;
   login(username: string, password: string): Promise<void>;
-  register(username: string, password: string): Promise<void>;
+  /** `email`: an optional recovery e-mail (a link to confirm it is sent there). */
+  register(username: string, password: string, email?: string): Promise<void>;
+  /** "Forgot password?" by e-mail: the new password, with the token from the link. Signs this browser in. */
+  resetPassword(token: string, newPassword: string): Promise<void>;
   /** After a first Google/Apple sign-in: create the account with this username. */
   completeOAuthSignup(username: string): Promise<void>;
   logout(): Promise<void>;
@@ -116,8 +121,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refresh,
       login: (username, password) =>
         switchIdentity(async () => (await api.post<SessionResponse>('/api/auth/login', { username, password })).user),
-      register: (username, password) =>
-        switchIdentity(async () => (await api.post<SessionResponse>('/api/auth/register', { username, password })).user),
+      register: (username, password, email) =>
+        switchIdentity(async () => {
+          const body: RegisterRequest = { username, password, ...(email ? { email } : {}) };
+          return (await api.post<SessionResponse>('/api/auth/register', body)).user;
+        }),
+      resetPassword: (token, newPassword) =>
+        switchIdentity(async () => {
+          const body: ResetPasswordRequest = { token, newPassword };
+          return (await api.post<SessionResponse>('/api/auth/password-reset', body)).user;
+        }),
       completeOAuthSignup: (username) =>
         switchIdentity(async () => {
           const body: OAuthCompleteRequest = { username };

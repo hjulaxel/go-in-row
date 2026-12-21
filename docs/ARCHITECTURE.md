@@ -61,8 +61,8 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   authorization code flow run by the server (state, nonce, PKCE for Google;
   the ID token's signature, issuer, audience, expiry and nonce are checked
   with node:crypto against the provider's published keys). Only the
-  provider's user id (`sub`) is kept, in `user_identities`; no e-mail, no
-  name. The first sign-in with a provider account asks for a username
+  provider's user id (`sub`) is kept, in `user_identities`; the provider
+  isn't asked for an e-mail address or a name. The first sign-in with a provider account asks for a username
   (`/signup/finish`) and upgrades the guest in place, like a password
   sign-up; later ones sign straight in. Signed-in players connect or
   disconnect providers in Settings; the last way to sign in can't be
@@ -80,7 +80,8 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   so a stolen session cookie alone can't change how the account signs in.
   Connecting or disconnecting a provider needs a confirmation (any kind);
   setting a password without the current one needs one made with a provider
-  (the way to reset a forgotten password: no e-mail is kept). A provider
+  (one way to reset a forgotten password; the other is the recovery
+  e-mail below). A provider
   connected to an existing account can confirm only after `NEW_PROVIDER_HOURS`
   (24), counted at the moment it confirms; the one the account was made with
   (`user_identities.from_signup`) can at once. Password checks on
@@ -111,6 +112,26 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   sign-in and logout. A login racing a password change, or a Google/Apple
   sign-in racing that provider's disconnection, fails rather than outliving
   it.
+- **Recovery e-mail** (`src/auth/email/`, `src/mail/`, migration 007):
+  optional, given at sign-up (`RegisterRequest.email`) or in Settings
+  (`PUT/DELETE /api/auth/email`, which need "Confirm it's you"). It counts
+  once the link mailed to it is clicked (`/verify-email#<token>`); until then
+  it is only an `email_tokens` row (`SignInMethods.email.pending`) and the old
+  address stays. "Forgot password?" by e-mail
+  (`POST /api/auth/password-reset/request`) answers the same whether or not
+  an account has the address, and mails each account with it (at most 5) a
+  link to `/reset-password#<token>`; the new password ends every session of
+  the account and signs that browser in (not a confirmation). Like a
+  provider, an address added to an existing account can reset only after
+  `NEW_PROVIDER_HOURS` (`users.email_from_signup` exempts one given at
+  sign-up), and asking sooner mails a note saying when. Tokens: random, only
+  the SHA-256 stored, single use, 24 hours (confirm) or 1 hour (reset); a new
+  confirmation link ends the earlier one, and confirming a new address ends
+  reset links sent to the old one and mails the old one a notice. Not unique
+  per account, so nobody can find out whether an address is in use. Mail
+  goes through Resend (`mail/mailer.ts`, docs/HOSTING.md section 8); without
+  `RESEND_API_KEY` the feature is off (`AuthProvidersResponse.email`). Tests
+  use `testing/fakeMailer.ts`.
 - **Known limit:** whoever can use a browser that is signed in to the
   owner's Google or Apple account can confirm with it in one click (the
   providers offer no reliable way to force signing in again), and so reset
@@ -220,10 +241,11 @@ the remaining timers only touch memory, so Railway's app sleeping works.
 | `src/http/*` | foundation | Express app, static client, security headers, canonical host, same-origin checks (docs/HOSTING.md) |
 | `src/db/*` | foundation | `db.query/one/tx`, migrations (append-only) |
 | `src/lib/*` | foundation | `bus` (typed events), `route()`/`HttpError`/`UserError`, ids |
-| `src/auth/*` | foundation | sessions, password hashing, `/api/session`, `/api/auth/*`, sign in with Google/Apple (`auth/oauth/`) |
+| `src/auth/*` | foundation | sessions, password hashing, `/api/session`, `/api/auth/*`, sign in with Google/Apple (`auth/oauth/`), recovery e-mail (`auth/email/`) |
+| `src/mail/*` | foundation | sending e-mail (Resend; off without `RESEND_API_KEY`) |
 | `src/users/repo.ts` | foundation | `UserRow`, `toPublicUser`, `toMe`, lookups |
 | `src/realtime/io.ts` | foundation | Socket.IO, cookie auth, presence, rooms, `emitToUser`, `safeHandler` |
-| `src/testing/harness.ts`, `fakeOAuthProvider.ts` | foundation | `startTestServer()`, `TestClient`, `nextEvent`; a fake OpenID provider |
+| `src/testing/harness.ts`, `fakeOAuthProvider.ts`, `fakeMailer.ts` | foundation | `startTestServer()`, `TestClient`, `nextEvent`; a fake OpenID provider; a fake mailer |
 | `src/social/**`, `src/notifications/**` | accounts & social | profiles, search, leaderboard, `/api/me/*`, friends, notifications, friend presence |
 | `src/games/**` | games | game lifecycle, clocks, ratings, chat, game routes + socket handlers |
 | `src/lobby/**`, `src/challenges/**` | lobby & challenges | seeks, lobby snapshots, counts, challenges |
@@ -261,17 +283,23 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 | Method & path | Body → Response | Owner |
 | --- | --- | --- |
 | `GET /api/session` | → `SessionResponse` (creates guest + cookie if needed; 409 for a token replaced in the last 20 seconds: retry; 429 after 300 new guests per IP per hour) | foundation |
-| `POST /api/auth/register` | `RegisterRequest` → `SessionResponse` (409 name taken, also when two register it at once; 429 after 30 sign-ups per IP per hour) | foundation |
+| `POST /api/auth/register` | `RegisterRequest` → `SessionResponse` (409 name taken, also when two register it at once; 429 after 30 sign-ups per IP per hour; with `email`, a confirmation link goes there in the background) | foundation |
 | `POST /api/auth/login` | `LoginRequest` → `SessionResponse` (401 wrong; 429 after 10 wrong per IP per 10 min; doesn't count as confirming it's you) | foundation |
 | `POST /api/auth/logout` | → `{ok}` (also closes the session's sockets and drops its sign-ins in progress, a sign-up waiting for its username included) | foundation |
 | `POST /api/auth/sign-out-others` | → `SignOutOthersResponse` (account; 403 without a recent confirmation; 429 after 10 per account per 10 min; ends every other session of the user and closes their sockets; a new token here) | foundation |
-| `GET /api/auth/providers` | → `AuthProvidersResponse` (the providers set up on this server) | foundation |
+| `GET /api/auth/providers` | → `AuthProvidersResponse` (the providers set up on this server, and whether it can send e-mail) | foundation |
 | `POST /api/auth/oauth/:provider/start` | `OAuthStartRequest` → `OAuthStartResponse` (`{url}` of the provider's sign-in page; `link` and `confirm` need an account; `link`: 409 already linked, 403 without a recent confirmation; `confirm`: 409 provider not connected or connected less than 24 hours ago; `recover` lands on `/login?oauth=not-connected` when the provider account belongs to no account; 429 after 60 starts per IP per 10 min) | foundation |
 | `GET /api/auth/oauth/:provider/callback` | the provider's redirect → `303` to `next`, `/signup/finish?next=…`, or `/login?oauth=<OAuthOutcome>&provider=…` (`/settings?…` for `link` and `confirm`; a wrong `state` changes nothing) | foundation |
 | `GET /api/auth/oauth/pending` | → `OAuthPendingResponse` (a first sign-in waiting for its username, for the session that started it; 404 none) | foundation |
 | `POST /api/auth/oauth/complete` | `OAuthCompleteRequest` → `SessionResponse` (creates the account, upgrading the guest and rotating its session; 409 name taken or provider account already has one; 410 expired; counts as a sign-up for the IP limit) | foundation |
 | `GET /api/auth/identities` | → `SignInMethods` (account) | foundation |
 | `DELETE /api/auth/identities/:provider` | → `SignInMethods` (account; 403 without a recent confirmation; 409 when it is the last way to sign in; a new session token here, every other session signed out and disconnected) | foundation |
+| `PUT /api/auth/email` | `SetEmailRequest` → `SignInMethods` (account; 403 without a recent confirmation; mails a link to confirm the address; 404 when the server can't send e-mail; 429 after 5 an hour; 503 the mail couldn't be sent) | foundation |
+| `DELETE /api/auth/email` | → `SignInMethods` (account; 403 without a recent confirmation; the old address is told) | foundation |
+| `POST /api/auth/email/verify` | `VerifyEmailRequest` → `VerifyEmailResponse` (signed in or not; 410 expired, used or not the newest link) | foundation |
+| `POST /api/auth/password-reset/request` | `PasswordResetRequest` → `{ok}` (always, whether or not an account has the address; 429 after 10 per IP per hour) | foundation |
+| `POST /api/auth/password-reset/check` | `{token}` → `PasswordResetCheckResponse` (410 expired or used) | foundation |
+| `POST /api/auth/password-reset` | `ResetPasswordRequest` → `SessionResponse` (every session of the account ends; this browser is signed in; 410 expired, used, or the address changed since) | foundation |
 | `POST /api/auth/confirm` | `ConfirmPasswordRequest` → `SignInMethods` (account; confirms it's you and gives the browser a new session token; 400 wrong or no password; 409 the password changed meanwhile; 429 past `ACCOUNT_PASSWORD_LIMITS`, shared with `/api/me/password`) | foundation |
 | `PATCH /api/me/preferences` | `PreferencesPatch` → `SessionResponse` (guests too) | social |
 | `PATCH /api/me/profile` | `ProfilePatch` → `UserProfile` (account) | social |
@@ -406,7 +434,7 @@ client/src/
 | Home/lobby, watch, challenges, notifications UI | home & lobby UI | `pages/Home.tsx`, `pages/Watch.tsx`, `pages/Challenge.tsx`, `features/lobby/**`, `features/notifications/**` |
 | Game page | game UI | `pages/Game.tsx`, `features/game/**` |
 | Analysis board & learning pages | analysis & learn UI | `pages/Analysis.tsx`, `pages/learn/**`, `features/analysis/**`, `features/learn/**` |
-| Sign in/up (also with Google/Apple), profile, friends, leaderboard, settings | accounts UI | `pages/{Login,Signup,SignupFinish,Profile,Friends,Leaderboard,Settings}.tsx`, `features/account/**` |
+| Sign in/up (also with Google/Apple), recovery e-mail and password reset, profile, friends, leaderboard, settings | accounts UI | `pages/{Login,Signup,SignupFinish,VerifyEmail,ResetPassword,Profile,Friends,Leaderboard,Settings}.tsx`, `features/account/**` |
 
 Bot-related UI (the play-with-the-computer dialog, bot rows in the lobby, bot
 profiles, the analysis board's engine) follows the bot contract that the bot

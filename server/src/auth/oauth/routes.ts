@@ -70,6 +70,7 @@ import { disconnectSessionsAfter } from '../../realtime/io';
 import { RateLimiter } from '../../social/rateLimit';
 import { findUserById, findUserByUsername, isUniqueViolation, toMe } from '../../users/repo';
 import { openAccount } from '../accounts';
+import { emailReady, recoveryEmail } from '../email/store';
 import { checkAccountPassword, spendIpAllowance } from '../limits';
 import {
   createSession,
@@ -227,7 +228,8 @@ async function exchangeCode(provider: ProviderConfig, flow: FlowRow, code: strin
   return verifyIdToken(data.id_token, { jwks: provider.jwks, issuers: provider.issuers, audience: provider.clientId, nonce: flow.nonce });
 }
 
-async function signInMethods(req: Request): Promise<SignInMethods> {
+/** The account's ways to sign in and recover it, as its owner sees them (GET /api/auth/identities). */
+export async function signInMethods(req: Request): Promise<SignInMethods> {
   const userId = requireAccount(req).id;
   const user = await db.one<{ password_hash: string | null }>('SELECT password_hash FROM users WHERE id = $1', [userId]);
   const rows = await db.query<{ provider: OAuthProvider; created_at: Date; can_confirm: boolean }>(
@@ -240,6 +242,7 @@ async function signInMethods(req: Request): Promise<SignInMethods> {
     identities: rows.map((r) => ({ provider: r.provider, linkedAt: r.created_at.toISOString(), canConfirm: r.can_confirm })),
     verifiedWith: verified?.by ?? null,
     verifiedSecondsLeft: verified?.secondsLeft ?? null,
+    email: await recoveryEmail(userId),
   };
 }
 
@@ -251,7 +254,7 @@ export function oauthRoutes(r: Router, deps: { spendRegistration(ip: string | un
 
   r.get(
     '/auth/providers',
-    route((): AuthProvidersResponse => ({ providers: oauthReady() ? oauthProviders().map((p) => p.id) : [] })),
+    route((): AuthProvidersResponse => ({ providers: oauthReady() ? oauthProviders().map((p) => p.id) : [], email: emailReady() })),
   );
 
   r.post(

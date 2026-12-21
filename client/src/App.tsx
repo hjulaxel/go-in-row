@@ -15,6 +15,8 @@ const Tutorial = lazy(() => import('./pages/learn/Tutorial'));
 const Faq = lazy(() => import('./pages/learn/Faq'));
 const About = lazy(() => import('./pages/learn/About'));
 const Privacy = lazy(() => import('./pages/Privacy'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
 const SignupFinish = lazy(() => import('./pages/SignupFinish'));
@@ -48,6 +50,8 @@ const router = createBrowserRouter([
       { path: '/login', element: <Login /> },
       { path: '/signup', element: <Signup /> },
       { path: '/signup/finish', element: <SignupFinish /> },
+      { path: '/verify-email', element: <VerifyEmail /> },
+      { path: '/reset-password', element: <ResetPassword /> },
       { path: '/@/:username', element: <Profile /> },
       { path: '/friends', element: <Friends /> },
       { path: '/leaderboard', element: <Leaderboard /> },

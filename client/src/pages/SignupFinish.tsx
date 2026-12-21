@@ -187,7 +187,7 @@ export default function SignupFinish() {
                 This makes a new account, separate from <UserLink user={me} />.{' '}
               </>
             )}
-            You’ll sign in with {provider}, so there’s no password to remember. We keep no e-mail address.
+            You’ll sign in with {provider}, so there’s no password to remember. We don’t ask {provider} for your e-mail address.
           </p>
 
           <button type="submit" className={`btn btn-primary btn-lg btn-block ${styles.submit}`} disabled={submitting}>

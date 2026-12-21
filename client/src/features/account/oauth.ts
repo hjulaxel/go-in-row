@@ -26,26 +26,31 @@ export const PROVIDER_LABEL: Record<OAuthProvider, string> = { google: 'Google',
 
 const isProvider = (v: string | null): v is OAuthProvider => !!v && (OAUTH_PROVIDERS as readonly string[]).includes(v);
 
-let providersRequest: Promise<OAuthProvider[]> | null = null;
+let optionsRequest: Promise<AuthProvidersResponse> | null = null;
 
-/** The providers the server is set up for (loaded once per page load); null while loading. */
-export function useAuthProviders(): OAuthProvider[] | null {
-  const [providers, setProviders] = useState<OAuthProvider[] | null>(null);
+/** What the server offers for signing in and recovering accounts (loaded once per page load); null while loading. */
+export function useAuthOptions(): AuthProvidersResponse | null {
+  const [options, setOptions] = useState<AuthProvidersResponse | null>(null);
   useEffect(() => {
     let cancelled = false;
-    providersRequest ??= api
+    optionsRequest ??= api
       .get<AuthProvidersResponse>('/api/auth/providers')
-      .then((r) => r.providers.filter(isProvider))
+      .then((r) => ({ providers: r.providers.filter(isProvider), email: r.email === true }))
       .catch(() => {
-        providersRequest = null; // try again next time
-        return [];
+        optionsRequest = null; // try again next time
+        return { providers: [], email: false };
       });
-    void providersRequest.then((p) => !cancelled && setProviders(p));
+    void optionsRequest.then((o) => !cancelled && setOptions(o));
     return () => {
       cancelled = true;
     };
   }, []);
-  return providers;
+  return options;
+}
+
+/** The providers the server is set up for (loaded once per page load); null while loading. */
+export function useAuthProviders(): OAuthProvider[] | null {
+  return useAuthOptions()?.providers ?? null;
 }
 
 /** Leave for the provider's sign-in page. Resolves only if it fails (throws ApiError). */

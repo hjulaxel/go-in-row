@@ -35,9 +35,12 @@ domain) is not in use.
 | CNAME | `www` | `jnlmt73r.up.railway.app` | redirects to goinrow.com |
 | TXT | `_railway-verify` | `railway-verify=0ccc…e666f` | Railway ownership check |
 | TXT | `_railway-verify.www` | `railway-verify=eb18…3768` | Railway ownership check |
-| TXT | `goinrow.com` | `v=spf1 -all` | no mail is sent from the domain |
+| TXT | `goinrow.com` | `v=spf1 -all` | no server sends mail with the domain itself as envelope sender |
 | TXT | `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` | reject mail spoofing it |
 | MX | `goinrow.com` | `.` (priority 0) | null MX: the domain receives no mail |
+| TXT | `resend._domainkey` | `p=MIGfMA0…AQAB` | Resend's DKIM key: signs the site's mail as goinrow.com (section 8) |
+| CNAME | `send` | `send.forge.rmta.net` | Resend's return path (its own SPF and MX for bounces) |
+| CNAME | `rsend` | `rsend-euw1.forge.rmta.net` | Resend sending, Ireland (eu-west-1) |
 
 Step 3 below is done too: `PUBLIC_URL=https://goinrow.com` (seen
 2026-12-20: the Railway address answers `301` to goinrow.com). The sections
@@ -116,8 +119,9 @@ gets a new guest identity (their old guest games stay in the database).
 
 ## 4. Domain records against e-mail spoofing
 
-The game sends no e-mail. Publishing that stops others from sending mail
-that claims to come from `@goinrow.com`:
+The game itself receives no e-mail, and sends it only through Resend
+(section 8). Publishing this stops others from sending mail that claims to
+come from `@goinrow.com`:
 
 | Type | Name | Value |
 | --- | --- | --- |
@@ -125,8 +129,10 @@ that claims to come from `@goinrow.com`:
 | TXT | `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` |
 | MX | `@` | `.` with priority `0` (a "null MX": this domain receives no mail) |
 
-Skip these if you later set up mail on the domain; that provider gives its
-own records.
+They stay when the site sends mail through Resend: its DKIM signature for
+goinrow.com passes DMARC's strict alignment, and its return path is the
+`send` subdomain with its own SPF record. A provider for receiving mail
+would need these records changed.
 
 Optional, a **CAA** record limits which certificate authorities may issue
 certificates for the domain. Railway's certificates come from Let's Encrypt,
@@ -255,6 +261,39 @@ Treat the Google client secret and the Apple key like passwords: they let
 whoever holds them pose as this site to Google and Apple. Revoke and
 replace them in the consoles if they leak.
 
+## 8. E-mail (recovery e-mail)
+
+Players may give an e-mail address, at sign-up or in Settings, that can
+reset a forgotten password (docs/ARCHITECTURE.md, "Recovery e-mail"). The
+site sends its mail through **Resend** (resend.com, free plan: 100 a day,
+3,000 a month) over its HTTP API. Without `RESEND_API_KEY` nothing is
+offered: no e-mail field, no "send link" under Forgot password.
+
+Set up on 2026-12-21 (Resend account axel.hagerud@gmail.com):
+
+1. Domain `goinrow.com` added in Resend, region **Ireland (eu-west-1)**,
+   return path `send`, click and open tracking **off**. Its DNS records
+   (table above) were added in Cloudflare by hand, DNS only; Resend shows
+   the domain as Verified.
+2. API key "Onboarding" with **Sending access** only (it can't read or change
+   the Resend account).
+3. Railway variable on the `go-i-rad` service: `RESEND_API_KEY`. Optional:
+   `MAIL_FROM` (default `Go in Row <no-reply@goinrow.com>`) and
+   `MAIL_DAILY_LIMIT` (default 90 a day; past it, mails are dropped and
+   logged, so a flood of requests can't use up the free plan).
+
+Links in mails point at `PUBLIC_URL`; in production without it, e-mail stays
+off. The key's value is only in Railway and Resend: if it leaks, delete it in
+Resend (API keys) and make a new one. For development, `MAIL_LOG=1` prints
+mails to the server log instead of sending them.
+
+### Check
+
+https://goinrow.com/api/auth/providers says `"email":true`. Sign up with an
+address you read, click the link, then use "Forgot password?" with it. A
+mail that couldn't be sent is logged as `[mail] "…" not sent: Resend answered …`
+(addresses are never logged); Resend's Logs page shows each mail it took.
+
 ## What the server does
 
 `server/src/http/security.ts`, wired up in `http/app.ts` and `realtime/io.ts`:
@@ -272,6 +311,7 @@ replace them in the consoles if they leak.
 | Google / Apple sign-in | `server/src/auth/oauth/`: the server runs the authorization code flow itself. A random `state` tied to the browser by an HttpOnly cookie (stops sign-in CSRF), single-use flows that expire in 10 minutes, PKCE (Google), a `nonce`, and the ID token checked (RS256 signature against the provider's published keys, issuer, audience, expiry). Return paths are checked to stay on this site. |
 | Changing how an account signs in | Connecting or disconnecting Google/Apple, and a new password without the old one, need "Confirm it's you" in that browser in the last 10 minutes: the password, or Google/Apple already connected (only a provider for a new password). Just being signed in doesn't count, so a stolen session cookie alone can't change how the account signs in. A provider connected to an existing account can't confirm for its first 24 hours: someone who briefly has a signed-in, confirmed browser and connects their own Google can't use it at once, and the owner has a day to notice it under Sign-in methods and disconnect it. Password checks (confirming and changing the password together) are limited to 5 wrong per browser session, and 30 wrong per address and account, per 10 minutes; failed logins to 10 per address per 10 minutes (an IPv6 address counts by its /64 network). All are counted before the check, so parallel guesses get no more. |
 | Sessions | The browser gets a new session token, and the old one stops working, when a guest becomes an account, when it confirms it's you, and on a password change, disconnecting a provider or "Sign out other devices" (these three also sign out every other device; "Sign out other devices" needs "Confirm it's you", so a copied cookie can't keep signing the owner out). A copy of the cookie taken before a confirmation never shares it, and those steps end it. A request that started before its session ended can't bring it back. A Google/Apple sign-in in progress belongs to the session that started it and is dropped on logout. A login racing a password change, or a Google/Apple sign-in racing that provider's disconnection, doesn't outlive it. |
+| Recovery e-mail | `server/src/auth/email/`: confirmation and reset links carry a random token after `#` (never sent to a server, taken off the address bar at once); only its SHA-256 is stored; each works once (confirm: 24 hours, reset: 1 hour). Asking for a reset answers the same whether or not an account has the address, and sends in the background, so its timing tells nothing either; at most 3 reset mails per address and 10 requests per network address an hour. Adding, changing or removing the address needs "Confirm it's you"; one added to an existing account can reset the password only after 24 hours (like a new provider), and the address it replaces is told. A reset ends every session of the account. |
 | Known limit | Anyone who can use a browser signed in to the owner's Google or Apple account can confirm with it in one click, and so reset the password: Google and Apple offer no reliable way to make the person sign in again. This is the same for any site that signs in with Google or Apple; players should lock their devices. |
 
 Already in place before: session tokens stored only as SHA-256 hashes,
