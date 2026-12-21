@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Ack, CreateSeekRequest, GameStartPayload, LobbyCounts, LobbySnapshot } from '@gir/shared';
 import { db } from '../db';
 import { getGameView } from '../games/service';
-import { nextEvent, sleep, startTestServer, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
+import { nextEvent, sleep, startTestServer, testUsername, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
 
 let srv: TestServer;
 beforeAll(async () => {
@@ -24,10 +24,9 @@ interface Browser {
   id: string;
 }
 
-let counter = 0;
 async function player(registered = true): Promise<Browser> {
   const client = await srv.client();
-  if (registered) await client.register(`lob${++counter}${Math.random().toString(36).slice(2, 6)}`);
+  if (registered) await client.register(testUsername('lob'));
   const socket = await client.socket();
   return { client, socket, id: client.me.id };
 }
