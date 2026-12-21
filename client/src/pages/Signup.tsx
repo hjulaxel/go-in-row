@@ -5,20 +5,20 @@
  */
 import { useRef, useState, type FocusEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { PASSWORD_MIN_LENGTH } from '@gir/shared';
+import { EMAIL_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@gir/shared';
 import { useToast } from '../components/ui/Toast';
 import { ApiError, errorMessage } from '../lib/api';
 import { useSession } from '../state/session';
 import { useDocumentTitle } from '../features/account/hooks';
 import { OAuthButtons } from '../features/account/OAuthButtons';
-import { PROVIDER_LABEL, useAuthProviders } from '../features/account/oauth';
+import { PROVIDER_LABEL, useAuthOptions } from '../features/account/oauth';
 import { PasswordInput } from '../features/account/PasswordInput';
 import { SignedInNotice } from '../features/account/SignedInNotice';
 import { FieldMessage, useUsernameAvailability } from '../features/account/UsernameField';
-import { confirmPasswordError, newPasswordError, safeNextPath, usernameError, USERNAME_MAX_LENGTH } from '../features/account/validation';
+import { confirmPasswordError, emailError, newPasswordError, safeNextPath, usernameError, USERNAME_MAX_LENGTH } from '../features/account/validation';
 import styles from '../features/account/Auth.module.css';
 
-type Field = 'username' | 'password' | 'confirm';
+type Field = 'username' | 'password' | 'confirm' | 'email';
 
 export default function Signup() {
   useDocumentTitle('Sign up');
@@ -27,16 +27,25 @@ export default function Signup() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNextPath(params.get('next'));
-  const providers = useAuthProviders();
+  const options = useAuthOptions();
+  const providers = options?.providers ?? null;
+  /** The server can send e-mail: an optional recovery e-mail. */
+  const emailOn = !!options?.email;
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [touched, setTouched] = useState<Record<Field, boolean>>({ username: false, password: false, confirm: false });
+  const [email, setEmail] = useState('');
+  const [touched, setTouched] = useState<Record<Field, boolean>>({ username: false, password: false, confirm: false, email: false });
   const [serverFieldError, setServerFieldError] = useState<{ field: Field; value: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const refs = { username: useRef<HTMLInputElement>(null), password: useRef<HTMLInputElement>(null), confirm: useRef<HTMLInputElement>(null) };
+  const refs = {
+    username: useRef<HTMLInputElement>(null),
+    password: useRef<HTMLInputElement>(null),
+    confirm: useRef<HTMLInputElement>(null),
+    email: useRef<HTMLInputElement>(null),
+  };
   const registering = useRef(false);
 
   const name = username.trim();
@@ -52,6 +61,8 @@ export default function Signup() {
     username: usernameError(name) ?? takenMessage,
     password: newPasswordError(password, name),
     confirm: confirmPasswordError(password, confirm),
+    // Optional: only checked when something was typed.
+    email: emailOn && email.trim() ? emailError(email) : null,
   };
   // Format problems wait until the field was left once; "taken" shows right away.
   const shown = (f: Field) => (touched[f] ? errors[f] : f === 'username' ? takenMessage : null);
@@ -63,8 +74,8 @@ export default function Signup() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    setTouched({ username: true, password: true, confirm: true });
-    const firstBad = (['username', 'password', 'confirm'] as const).find((f) => errors[f]);
+    setTouched({ username: true, password: true, confirm: true, email: true });
+    const firstBad = (['username', 'password', 'confirm', 'email'] as const).find((f) => errors[f]);
     if (firstBad) {
       refs[firstBad].current?.focus();
       return;
@@ -73,10 +84,13 @@ export default function Signup() {
     setError(null);
     registering.current = true;
     try {
-      await register(name, password);
+      const recovery = emailOn ? email.trim() : '';
+      await register(name, password, recovery || undefined);
       toast({
         title: `Welcome to Go in Row, ${name}!`,
-        body: 'Rated games, correspondence, friends and challenges are unlocked.',
+        body: recovery
+          ? `We sent a link to ${recovery}: click it to make it your recovery e-mail.`
+          : 'Rated games, correspondence, friends and challenges are unlocked.',
         kind: 'success',
       });
       navigate(next, { replace: true });
@@ -89,6 +103,9 @@ export default function Signup() {
       } else if (err instanceof ApiError && err.status === 400 && /password/i.test(message)) {
         setServerFieldError({ field: 'password', value: password, message });
         refs.password.current?.focus();
+      } else if (err instanceof ApiError && err.status === 400 && /e-mail/i.test(message)) {
+        setServerFieldError({ field: 'email', value: email, message });
+        refs.email.current?.focus();
       } else {
         setError(message);
       }
@@ -97,6 +114,7 @@ export default function Signup() {
   };
 
   const passwordServerError = serverFieldError?.field === 'password' && serverFieldError.value === password ? serverFieldError.message : null;
+  const emailServerError = serverFieldError?.field === 'email' && serverFieldError.value === email ? serverFieldError.message : null;
   const loginHref = next !== '/' ? `/login?next=${encodeURIComponent(next)}` : '/login';
   /**
    * Check a field once it is left — but not when focus moves to the submit
@@ -184,11 +202,40 @@ export default function Signup() {
               <FieldMessage id="signup-confirm-msg" error={shown('confirm')} ok={confirm && confirm === password ? 'Passwords match' : null} />
             </div>
 
-            <p className={styles.note}>
-              {providers?.length
-                ? `We don’t ask for an e-mail address. To be able to reset a forgotten password, connect ${providers.map((p) => PROVIDER_LABEL[p]).join(' or ')} in Settings later.`
-                : 'We don’t ask for an e-mail address, so there is no password reset. Pick a password you’ll remember.'}
-            </p>
+            {emailOn ? (
+              <div className={styles.field}>
+                <label htmlFor="signup-email" className="form-label">
+                  E-mail <span className="muted">(optional)</span>
+                </label>
+                <input
+                  ref={refs.email}
+                  id="signup-email"
+                  name="email"
+                  type="email"
+                  inputMode="email"
+                  className="form-control"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={EMAIL_MAX_LENGTH + 10}
+                  value={email}
+                  aria-invalid={!!(shown('email') || emailServerError) || undefined}
+                  aria-describedby="signup-email-msg"
+                  onChange={(e) => setEmail(e.target.value)}
+                  onBlur={touchOnBlur('email')}
+                />
+                <FieldMessage id="signup-email-msg" error={shown('email') ?? emailServerError}>
+                  Only to reset a forgotten password. Never shown to anyone, never used for anything else.
+                </FieldMessage>
+              </div>
+            ) : (
+              <p className={styles.note}>
+                {providers?.length
+                  ? `We don’t ask for an e-mail address. To be able to reset a forgotten password, connect ${providers.map((p) => PROVIDER_LABEL[p]).join(' or ')} in Settings later.`
+                  : 'We don’t ask for an e-mail address, so there is no password reset. Pick a password you’ll remember.'}
+              </p>
+            )}
 
             <button type="submit" className={`btn btn-primary btn-lg btn-block ${styles.submit}`} disabled={submitting}>
               {submitting ? 'Creating account…' : 'Create account'}
@@ -218,7 +265,7 @@ export default function Signup() {
               Know when it’s your turn or someone wants a game.
             </Perk>
           </ul>
-          <p className={styles.perksFoot}>Free, no email needed. Guests can keep playing casual games.</p>
+          <p className={styles.perksFoot}>Free, no e-mail needed. Guests can keep playing casual games.</p>
         </aside>
       </div>
     </div>

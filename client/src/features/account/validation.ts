@@ -5,7 +5,7 @@
  * server/src/auth/routes.ts — so people get instant, specific feedback. The
  * server stays the authority: its error messages are shown as they come.
  */
-import { PASSWORD_MIN_LENGTH, USERNAME_RE } from '@gir/shared';
+import { EMAIL_MAX_LENGTH, EMAIL_RE, PASSWORD_MIN_LENGTH, USERNAME_RE } from '@gir/shared';
 
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 20;
@@ -41,6 +41,14 @@ export function newPasswordError(password: string, username?: string): string | 
   if (username && password.trim().toLowerCase() === username.trim().toLowerCase()) {
     return 'Don’t use your username as your password.';
   }
+  return null;
+}
+
+/** Why `raw` can't be a recovery e-mail, or null when it can (an empty one is the caller's call). */
+export function emailError(raw: string): string | null {
+  const email = raw.trim();
+  if (!email) return 'Enter your e-mail address.';
+  if (email.length > EMAIL_MAX_LENGTH || !EMAIL_RE.test(email)) return 'That doesn’t look like an e-mail address.';
   return null;
 }
 

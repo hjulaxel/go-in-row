@@ -18,6 +18,7 @@ import { NotificationSettings } from '../features/account/NotificationSettings';
 import { ConfirmIdentityModal } from '../features/account/ConfirmIdentityModal';
 import { oauthResultMessage, useOAuthResult, useRecentlyVerified } from '../features/account/oauth';
 import { PasswordSettings } from '../features/account/PasswordSettings';
+import { RecoveryEmailSettings } from '../features/account/RecoveryEmailSettings';
 import { SignInMethodsSettings } from '../features/account/SignInMethodsSettings';
 import { BoardPreview, SaveIndicator, SettingRow, Switch, ThemePicker } from '../features/account/SettingsControls';
 import { usePreferenceSaver } from '../features/account/usePreferenceSaver';
@@ -260,6 +261,8 @@ function AccountSettings({ me }: { me: Me }) {
           </div>
         )}
       </div>
+
+      {methods.data && <RecoveryEmailSettings username={me.username} methods={methods.data} onChange={(m) => methods.setData(m)} />}
 
       {methods.data && (
         <div className={styles.subsection} id="password">

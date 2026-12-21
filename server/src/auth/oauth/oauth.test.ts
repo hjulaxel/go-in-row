@@ -98,7 +98,7 @@ async function signOut(c: TestClient) {
 describe('sign in with Google / Apple', () => {
   it('lists the providers that are set up', async () => {
     const c = await srv.client();
-    expect(await c.get<AuthProvidersResponse>('/api/auth/providers')).toEqual({ providers: ['google', 'apple'] });
+    expect(await c.get<AuthProvidersResponse>('/api/auth/providers')).toEqual({ providers: ['google', 'apple'], email: false });
   });
 
   it('sends a complete authorization request and binds it to the browser', async () => {
@@ -333,7 +333,13 @@ describe('sign in with Google / Apple', () => {
     const c = await srv.client();
     await c.register('Paula');
     // Signing up (or in) is not a confirmation.
-    expect(await c.get<SignInMethods>('/api/auth/identities')).toEqual({ hasPassword: true, identities: [], verifiedWith: null, verifiedSecondsLeft: null });
+    expect(await c.get<SignInMethods>('/api/auth/identities')).toEqual({
+      hasPassword: true,
+      identities: [],
+      verifiedWith: null,
+      verifiedSecondsLeft: null,
+      email: { address: null, confirmedAt: null, canReset: false, pending: null },
+    });
     expect((await browse(c, 'POST', '/api/auth/oauth/apple/start', { intent: 'link' })).status).toBe(403);
     await confirmPassword(c);
 

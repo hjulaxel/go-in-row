@@ -1,11 +1,13 @@
 import { Router } from 'express';
-import type { SessionResponse } from '@gir/shared';
+import { EMAIL_MAX_LENGTH, type SessionResponse } from '@gir/shared';
 import { db } from '../db';
 import { conflict, HttpError, route, str, unauthorized } from '../lib/http';
 import { disconnectSessions, disconnectSessionsAfter } from '../realtime/io';
 import { RateLimiter } from '../social/rateLimit';
 import { createGuestUser, findUserByUsername, isUniqueViolation, toMe, type UserRow } from '../users/repo';
 import { openAccount } from './accounts';
+import { emailRoutes } from './email/routes';
+import { emailReady, parseEmail, sendVerifyLink, siteOrigin } from './email/store';
 import { ipKey, spendIpAllowance } from './limits';
 import { forgetOAuthFlows, oauthRoutes } from './oauth/routes';
 import { hashPassword, verifyPassword } from './password';
@@ -63,6 +65,9 @@ export function authRouter(): Router {
       const password = str(req.body, 'password', { max: 300 });
       validateNewUsername(username);
       validateNewPassword(password);
+      // Optional recovery e-mail (only offered when the server can send e-mail).
+      const rawEmail = str(req.body, 'email', { optional: true, max: EMAIL_MAX_LENGTH + 50 }).trim();
+      const email = rawEmail && emailReady() ? parseEmail(rawEmail).email : null;
       if (await findUserByUsername(username)) throw conflict('That username is taken.');
       spendRegistration(req.ip);
       const hash = await hashPassword(password);
@@ -82,6 +87,14 @@ export function authRouter(): Router {
       } else {
         if (req.user) disconnectSessionsAfter(res, [await destroySession(req, res)]);
         await createSession(req, res, opened.user.id);
+      }
+      // A link to confirm it, in the background: the account exists either way. Given at sign-up, it
+      // can reset the password as soon as it's confirmed.
+      const origin = email ? siteOrigin(req) : null;
+      if (email && origin) {
+        void sendVerifyLink(opened.user, email, { fromSignup: true, origin }).catch((err) =>
+          console.error('[auth] sign-up e-mail link failed:', err),
+        );
       }
       return { user: toMe(opened.user) };
     }),
@@ -124,5 +137,6 @@ export function authRouter(): Router {
   );
 
   oauthRoutes(r, { spendRegistration });
+  emailRoutes(r);
   return r;
 }

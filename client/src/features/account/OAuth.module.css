@@ -162,6 +162,27 @@
 .forgot .inlineButtons {
   margin: 0 0 10px;
 }
+.forgotForm {
+  margin: 0 0 14px;
+}
+.forgotForm:last-child {
+  margin-bottom: 0;
+}
+.forgotRow {
+  display: flex;
+  gap: 8px;
+}
+.forgotRow .form-control,
+.forgotRow input {
+  flex: 1;
+  min-width: 0;
+}
+.forgot :global(.alert) {
+  margin: 0 0 14px;
+}
+.forgot :global(.alert):last-child {
+  margin-bottom: 0;
+}
 .linkButton {
   padding: 0;
   border: 0;

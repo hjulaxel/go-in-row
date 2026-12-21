@@ -39,17 +39,33 @@ export default function Privacy() {
           <li>
             <strong>Your settings:</strong> things like sound and board theme.
           </li>
+          <li>
+            <strong>A recovery e-mail, only if you give one:</strong> see below.
+          </li>
         </ul>
         <p>
-          Your username, profile, ratings and games are public, as on other game servers. The site doesn’t ask for or keep your e-mail
-          address, real name, phone number or location.
+          Your username, profile, ratings and games are public, as on other game servers. The site doesn’t ask for your real name, phone
+          number or location, and an e-mail address is optional.
+        </p>
+
+        <h2>Recovery e-mail</h2>
+        <p>
+          When you sign up, or later in <Link to="/settings">Settings</Link>, you can add an e-mail address so that a forgotten password can be
+          reset. The site uses it only to send you a link to confirm the address, a link to choose a new password when you ask for one, and a
+          note when the address is changed or removed. It is never shown to anyone, and there is no newsletter or marketing. You can change or
+          remove it in Settings at any time.
+        </p>
+        <p>
+          These e-mails are sent through <a href="https://resend.com" target="_blank" rel="noreferrer">Resend</a>, from its servers in
+          Ireland. Resend receives the address and the e-mail itself in order to deliver it, and keeps a delivery log. The e-mails contain no
+          tracking: no tracking pixels, and links aren’t rewritten.
         </p>
 
         <h2>Signing in with Google or Apple</h2>
         <p>
           If you sign in with Google or Apple, the site asks them only to confirm who you are. It keeps the account id they send, so it can
-          recognize you next time. It does not receive or keep your e-mail address, name or picture from them, and it
-          doesn’t use your Google or Apple account for anything else. You can disconnect either one under{' '}
+          recognize you next time. It does not ask them for your e-mail address, name or picture, and it doesn’t use your
+          Google or Apple account for anything else. You can disconnect either one under{' '}
           <Link to="/settings">Settings</Link>.
         </p>
 
@@ -84,7 +100,7 @@ export default function Privacy() {
         <h2>Deleting your data</h2>
         <p>
           To delete your account, e-mail <a href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a> with your username. Your account, profile,
-          picture, friends, notifications and Google or Apple connection will be deleted. Finished games are also part of your opponents’
+          picture, recovery e-mail, friends, notifications and Google or Apple connection will be deleted. Finished games are also part of your opponents’
           history, so they may be kept without your name. You can ask the same address what is stored about you, or ask any other question
           about this page.
         </p>
