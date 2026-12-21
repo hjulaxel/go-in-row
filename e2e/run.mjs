@@ -393,12 +393,13 @@ async function ratedGame(s) {
   const history = await carol.page.locator('main, body').getByText(/resign/i).count();
   s.check(history > 0, 'the finished game appears in the profile game history');
 
-  // The leaderboard lists members once they have finished two games.
+  // Both appear on the leaderboard.
   await carol.page.goto('/leaderboard');
-  await carol.page.locator('table tbody tr').first().waitFor({ timeout: 5000 }).catch(() => undefined);
+  await carol.page.getByRole('link', { name: /carol/ }).first().waitFor({ timeout: 5000 }).catch(() => undefined);
   const board = await carol.page.locator('table').first().innerText().catch(() => '');
-  s.check(board.length > 0 && !/carol|dave/.test(board), 'the leaderboard leaves out carol and dave after a single game');
-  s.check((await carol.page.getByText('Finish two games to appear').count()) === 1, 'the leaderboard tells carol how to get listed');
+  s.check(/carol/.test(board) && /dave/.test(board), 'the leaderboard lists carol and dave after their rated game');
+  const carolLine = (await carol.page.locator('tr', { hasText: 'carol' }).first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+  s.check(carolLine.includes(String(results.carol?.rating)), `the leaderboard shows carol's new rating (line: "${carolLine.trim()}")`);
 
   // Sign out and back in: the account keeps its rating.
   await carol.page.getByRole('button', { name: 'carol' }).click();

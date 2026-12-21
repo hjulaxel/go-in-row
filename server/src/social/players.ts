@@ -3,7 +3,7 @@
  *
  *   GET /api/users?search=al     → PublicUser[]        (≤10, registered + bots)
  *   GET /api/users/:username     → UserProfile         (guests are anonymous: 404)
- *   GET /api/leaderboard         → LeaderboardEntry[]  (every member with 2+ games)
+ *   GET /api/leaderboard         → LeaderboardEntry[]  (every member with a finished game)
  */
 import { Router } from 'express';
 import type { LeaderboardEntry, PublicUser, RatingPoint, UserProfile } from '@gir/shared';
@@ -16,7 +16,7 @@ import { normalizeSearchTerm } from './validation';
 
 export const SEARCH_LIMIT = 10;
 /** Finished games (rated or casual) a member needs to be listed. */
-export const LEADERBOARD_MIN_GAMES = 2;
+export const LEADERBOARD_MIN_GAMES = 1;
 /** Most recent rating points sent with a profile. */
 export const RATING_HISTORY_LIMIT = 500;
 
@@ -77,7 +77,7 @@ export async function searchUsers(term: string): Promise<PublicUser[]> {
 }
 
 /**
- * Every member with at least LEADERBOARD_MIN_GAMES finished games, plus the
+ * Every member with at least LEADERBOARD_MIN_GAMES finished game, plus the
  * house bots. Players with a rated game are ranked by rating; those who only
  * played casual games follow, unranked, the most active first.
  */

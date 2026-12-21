@@ -45,9 +45,9 @@ export default function Leaderboard() {
           </div>
         ) : data.length === 0 ? (
           <div className="empty-state">
-            <p>Nobody has played two games yet.</p>
+            <p>Nobody has finished a game yet.</p>
             <p className="small">
-              Play two games to be the first — <Link to="/">find one in the lobby</Link>.
+              Play a game to be the first — <Link to="/">find one in the lobby</Link>.
             </p>
           </div>
         ) : (
@@ -124,8 +124,8 @@ export default function Leaderboard() {
             A <strong className="bright">?</strong> after a rating means it’s still provisional: it settles after a few rated games. Casual games
             never change your rating.
           </p>
-          <p>Everyone with at least two finished games is listed. A – instead of a rank means no rated games yet.</p>
-          {me && !me.isGuest && !mine && data && <p className="muted small">Finish two games to appear on the leaderboard.</p>}
+          <p>Everyone who has finished a game is listed. A – instead of a rank means no rated games yet.</p>
+          {me && !me.isGuest && !mine && data && <p className="muted small">Finish a game to appear on the leaderboard.</p>}
           <Link to="/learn/faq">More in the FAQ</Link>
         </section>
       </aside>

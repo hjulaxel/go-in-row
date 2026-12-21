@@ -322,7 +322,7 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 | `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account; without `currentPassword` only after a recent confirmation with a connected provider, else 403; 429 shares the wrong-password limit with `/api/auth/confirm`; a new session token here, every other session signed out and disconnected) | social |
 | `GET /api/users?search=al` | → `PublicUser[]` (≤10, registered users + bots, prefix match) | social |
 | `GET /api/users/:username` | → `UserProfile` | social |
-| `GET /api/leaderboard` | → `LeaderboardEntry[]` (members with ≥2 finished games, plus house bots; casual-only members come last with `rank: null`) | social |
+| `GET /api/leaderboard` | → `LeaderboardEntry[]` (members with ≥1 finished game, plus house bots; casual-only members come last with `rank: null`) | social |
 | `GET /api/friends` | → `FriendsResponse` (account) | social |
 | `POST /api/friends/requests` | `{username}` → `{ok}` (auto-accepts if they already asked you) | social |
 | `POST /api/friends/requests/:userId/accept` · `/decline` | → `{ok}` | social |
