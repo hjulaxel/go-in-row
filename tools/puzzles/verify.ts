@@ -15,13 +15,16 @@
  * Defend puzzles ("White to play: stop Black's attack"):
  *  - the opponent, if it were to move, would force five within 3;
  *  - the side to move has no forced five of its own within the horizon;
- *  - after exactly one move the opponent has no forced five within the
- *    horizon (4 moves) and the engine sees none either; after every other
- *    legal move the solver proves a forced five.
+ *  - after every legal move but one the solver proves a forced five within
+ *    4 moves; after that one move (the save) the solver proves there is no
+ *    forced five within SAVE_DEPTH (6) moves, and a 4-second engine search
+ *    finds none at any depth (defenceHolds). A save that only delays the
+ *    loss is no save: when in doubt (search limit, engine sees a win), the
+ *    position is dropped.
  */
 import { play, type Position } from '@gir/shared';
 import { analyze, forcedWinIn } from '@gir/shared/ai';
-import { CELLS, Solver, SolverBoard } from './solver';
+import { CELLS, SearchLimit, Solver, SolverBoard } from './solver';
 
 export type Theme = 'capture' | 'fiveBeatsSuicide' | 'doubleThreat' | 'quietMove' | 'defend' | 'counterThreat' | 'blockIsSuicide';
 
@@ -217,7 +220,31 @@ export function verifyWin(pos: Position, opts: VerifyOptions = {}): Verdict {
   return { ok: true, puzzle: { kind: 'win', winIn: n, line: built.line, themes: [...built.themes].sort(), nodes: s.nodes } };
 }
 
-export function verifyDefend(pos: Position, opts: { horizon?: number; maxNodes?: number } = {}): Verdict {
+/** How far the solver proves that a save really saves (attacker moves). */
+export const SAVE_DEPTH = 6;
+/** The engine's look after the save: time-limited, no depth cap (it reaches 7–12 plies). */
+export const SAVE_ENGINE_MS = 4000;
+
+/**
+ * After a save, with the attacker to move: null if the attacker has no
+ * forced five within SAVE_DEPTH (proved by the solver) and the engine finds
+ * none either; otherwise why the save doesn't count.
+ */
+export function defenceHolds(after: Position, opts: { maxNodes?: number; engineMs?: number } = {}): string | null {
+  const s = new Solver(SolverBoard.fromPosition(after), { maxNodes: opts.maxNodes ?? 40_000_000 });
+  try {
+    for (let k = 1; k <= SAVE_DEPTH; k++) if (s.win(k)) return 'the save only delays the loss';
+  } catch (e) {
+    if (e instanceof SearchLimit) return 'the save is unproven (search limit)';
+    throw e;
+  }
+  const a = analyze(after, { timeMs: opts.engineMs ?? SAVE_ENGINE_MS, multiPv: 1 });
+  const fw = forcedWinIn(a.score);
+  if (fw !== null && fw > 0) return 'engine still wins after the defence';
+  return null;
+}
+
+export function verifyDefend(pos: Position, opts: { horizon?: number; maxNodes?: number; saveNodes?: number } = {}): Verdict {
   const horizon = opts.horizon ?? 4;
   const maxNodes = opts.maxNodes ?? 6_000_000;
   const b = SolverBoard.fromPosition(pos);
@@ -251,10 +278,9 @@ export function verifyDefend(pos: Position, opts: { horizon?: number; maxNodes?:
   if (threat === 1 && b.makesFive(save, me === 1 ? 2 : 1)) return { ok: false, reason: 'plain block' };
   const after = play(pos, save);
   if (!after.ok) throw new Error('solver and engine disagree on legality');
-  // The engine, searching deeper in its own way, must not find a forced five either.
-  const a = analyze(after.position, { timeMs: 120_000, maxDepth: 6, multiPv: 1 });
-  const fw = forcedWinIn(a.score);
-  if (fw !== null && fw > 0) return { ok: false, reason: 'engine still wins after the defence' };
+  // The save must hold well past the horizon, not just delay the five.
+  const why = defenceHolds(after.position, { maxNodes: opts.saveNodes });
+  if (why) return { ok: false, reason: why };
 
   const themes: Theme[] = ['defend'];
   b.play(save);

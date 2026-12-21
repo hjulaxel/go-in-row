@@ -9,13 +9,15 @@
  *    remaining moves;
  *  - for short wins (2 moves) every alternative first move is refuted;
  *  - a defend puzzle's threat is real, and after the saving move the
- *    attacker has no quick forced five.
+ *    attacker has no forced five within 4 moves (with PUZZLES_DEEP=1: within
+ *    SAVE_DEPTH, 6, as the generator proved; that takes several minutes).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fromCoord, replay } from '@gir/shared';
 import type { PuzzleFile } from '../../client/src/features/puzzles/types';
 import { CELLS, Solver, SolverBoard } from './solver';
+import { SAVE_DEPTH } from './verify';
 
 const file = JSON.parse(readFileSync(new URL('../../client/src/features/puzzles/puzzles.json', import.meta.url), 'utf8')) as PuzzleFile;
 
@@ -59,14 +61,15 @@ describe('stored puzzles, proved again', () => {
     }
   });
 
-  it('defend puzzles: the threat is real and the defence holds', () => {
+  it('defend puzzles: the threat is real and the defence holds', { timeout: DEEP ? 3_600_000 : 60_000 }, () => {
     for (const p of file.puzzles.filter((q) => q.kind === 'defend')) {
       const b = boardOf(p.moves);
       const threat = b.clone();
       threat.passTurn();
       expect(new Solver(threat).win(p.winIn), `${p.id}: threat in ${p.winIn}`).toBe(true);
       expect(b.play(fromCoord(p.line)!)).toBe(1);
-      expect(new Solver(b).win(2), `${p.id}: holds`).toBe(false);
+      const depth = DEEP ? SAVE_DEPTH : 4;
+      expect(new Solver(b, { maxNodes: 100_000_000 }).winIn(depth), `${p.id}: holds for ${depth} moves`).toBeNull();
     }
   });
 });

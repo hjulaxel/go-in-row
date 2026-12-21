@@ -69,7 +69,21 @@ function onLine(a: Candidate, b: Candidate): boolean {
   return true;
 }
 
+/**
+ * Up to `target` puzzles. When there aren't enough candidates to fill the
+ * quotas, selects again for the number it could fill, so the caps (easy
+ * share, theme share) hold for the set as it is, not for the target.
+ */
 export function selectPuzzles(candidates: Candidate[], target: number, seed: number): PuzzleRecord[] {
+  let out = selectOnce(candidates, target, seed);
+  for (let t = target; out.length < t; ) {
+    t = out.length;
+    out = selectOnce(candidates, t, seed);
+  }
+  return out;
+}
+
+function selectOnce(candidates: Candidate[], target: number, seed: number): PuzzleRecord[] {
   // 1. Exact and symmetric duplicates: keep the first (lowest seed, earliest ply).
   const sorted = [...candidates].sort((a, b) => a.seed - b.seed || a.moves.length - b.moves.length || a.kind.localeCompare(b.kind));
   const keyed: { c: Candidate; key: string }[] = [];

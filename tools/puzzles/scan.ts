@@ -1,7 +1,9 @@
 /**
  * One seed → one self-play game → every position checked for a win puzzle
  * and a defend puzzle (verify.ts), each found puzzle rated (rate.ts).
- * Deterministic: the same seed always gives the same result.
+ * Deterministic (the same seed gives the same result), except for the
+ * time-limited engine look that defenceHolds takes after a save: on a much
+ * slower machine it may miss a win it would otherwise drop a puzzle for.
  */
 import { toCoord } from '@gir/shared';
 import { playGame } from './selfplay';

@@ -6,8 +6,10 @@
  *   npm run puzzles:generate -- [--games 600] [--seed 1] [--target 260] [--workers 9] [--rescan]
  *
  * Writes client/src/features/puzzles/puzzles.json. Scans are cached in
- * tools/puzzles/.cache/ (one file per seed range), so changing only the
- * selection reruns in seconds; --rescan ignores the cache.
+ * tools/puzzles/.cache/ (one file per seed range and scan version), so
+ * changing only the selection reruns in seconds; --rescan ignores the cache.
+ * A cache from an older scan version is upgraded by re-checking what the
+ * newer version checks more strictly.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -37,52 +39,103 @@ const target = arg('target', 260);
 const workers = Math.max(1, arg('workers', Math.max(1, os.cpus().length - 1)));
 const rescan = process.argv.includes('--rescan');
 
-async function scanAll(): Promise<GameScan[]> {
-  mkdirSync(CACHE, { recursive: true });
-  const cacheFile = path.join(CACHE, `scans-${seed0}-${games}.json`);
-  if (!rescan && existsSync(cacheFile)) {
-    console.log(`Using cached scans: ${path.relative(ROOT, cacheFile)}`);
-    return JSON.parse(readFileSync(cacheFile, 'utf8')) as GameScan[];
-  }
-  const seeds = Array.from({ length: games }, (_, i) => seed0 + i);
-  const results = new Map<number, GameScan>();
-  const started = Date.now();
+/** Bump when verification gets stricter; older caches are upgraded (see upgrade()). */
+const SCAN_VERSION = 2;
+const cacheName = (v: number) => path.join(CACHE, v === 1 ? `scans-${seed0}-${games}.json` : `scans-v${v}-${seed0}-${games}.json`);
+
+/** Run jobs on worker threads; `done` gets each reply. */
+async function pool<J>(jobs: J[], message: (j: J) => unknown, done: (reply: Record<string, unknown>) => void): Promise<void> {
   let next = 0;
-  let found = 0;
   await new Promise<void>((resolve, reject) => {
     let live = 0;
     const spawn = () => {
       const w = new Worker(new URL('./worker.ts', import.meta.url), { execArgv: ['--import', 'tsx'] });
       live++;
       const feed = () => {
-        if (next < seeds.length) w.postMessage({ seed: seeds[next++] });
+        if (next < jobs.length) w.postMessage(message(jobs[next++]));
         else {
           void w.terminate();
           if (--live === 0) resolve();
         }
       };
-      w.on('message', (m: { seed: number; scan?: GameScan; error?: string }) => {
+      w.on('message', (m: Record<string, unknown>) => {
         if (m.error) {
-          reject(new Error(`seed ${m.seed}: ${m.error}`));
+          reject(new Error(`${String(m.seed ?? m.key)}: ${String(m.error)}`));
           return;
         }
-        results.set(m.seed, m.scan!);
-        found += m.scan!.candidates.length;
-        if (results.size % 20 === 0 || results.size === seeds.length) {
-          const secs = (Date.now() - started) / 1000;
-          const eta = (secs / results.size) * (seeds.length - results.size);
-          console.log(`${results.size}/${seeds.length} games, ${found} candidates, ${secs.toFixed(0)} s (about ${eta.toFixed(0)} s left)`);
-        }
+        done(m);
         feed();
       });
       w.on('error', reject);
       feed();
     };
-    for (let i = 0; i < Math.min(workers, seeds.length); i++) spawn();
+    if (!jobs.length) resolve();
+    for (let i = 0; i < Math.min(workers, jobs.length); i++) spawn();
   });
+}
+
+async function scanAll(): Promise<GameScan[]> {
+  mkdirSync(CACHE, { recursive: true });
+  const cacheFile = cacheName(SCAN_VERSION);
+  if (!rescan && existsSync(cacheFile)) {
+    console.log(`Using cached scans: ${path.relative(ROOT, cacheFile)}`);
+    return JSON.parse(readFileSync(cacheFile, 'utf8')) as GameScan[];
+  }
+  if (!rescan && existsSync(cacheName(1))) {
+    const scans = await upgrade(JSON.parse(readFileSync(cacheName(1), 'utf8')) as GameScan[]);
+    writeFileSync(cacheFile, JSON.stringify(scans));
+    return scans;
+  }
+  const seeds = Array.from({ length: games }, (_, i) => seed0 + i);
+  const results = new Map<number, GameScan>();
+  const started = Date.now();
+  let found = 0;
+  await pool(
+    seeds,
+    (seed) => ({ seed }),
+    (m) => {
+      const scan = m.scan as GameScan;
+      results.set(m.seed as number, scan);
+      found += scan.candidates.length;
+      if (results.size % 20 === 0 || results.size === seeds.length) {
+        const secs = (Date.now() - started) / 1000;
+        const eta = (secs / results.size) * (seeds.length - results.size);
+        console.log(`${results.size}/${seeds.length} games, ${found} candidates, ${secs.toFixed(0)} s (about ${eta.toFixed(0)} s left)`);
+      }
+    },
+  );
   const scans = seeds.map((s) => results.get(s)!);
   writeFileSync(cacheFile, JSON.stringify(scans));
   return scans;
+}
+
+/**
+ * Version 1 scans proved a save only 4 moves deep: re-check every cached
+ * defend candidate with defenceHolds and drop those whose save only delays
+ * the loss (or can't be proved to hold).
+ */
+async function upgrade(scans: GameScan[]): Promise<GameScan[]> {
+  const jobs = scans.flatMap((s) => s.candidates.filter((c) => c.kind === 'defend').map((c) => ({ key: `${c.seed}|${c.moves.join(' ')}`, c })));
+  console.log(`Upgrading ${path.relative(ROOT, cacheName(1))}: re-checking ${jobs.length} defend candidates`);
+  const verdicts = new Map<string, string | null>();
+  const started = Date.now();
+  await pool(
+    jobs,
+    (j) => ({ key: j.key, recheck: j.c }),
+    (m) => {
+      verdicts.set(m.key as string, (m.reason as string | null) ?? null);
+      if (verdicts.size % 20 === 0 || verdicts.size === jobs.length) console.log(`${verdicts.size}/${jobs.length} re-checked, ${((Date.now() - started) / 1000).toFixed(0)} s`);
+    },
+  );
+  return scans.map((s) => {
+    const rejected = { ...s.rejected };
+    const candidates = s.candidates.filter((c) => {
+      const reason = c.kind === 'defend' ? verdicts.get(`${c.seed}|${c.moves.join(' ')}`) : null;
+      if (reason) rejected[`defend: ${reason}`] = (rejected[`defend: ${reason}`] ?? 0) + 1;
+      return !reason;
+    });
+    return { ...s, candidates, rejected };
+  });
 }
 
 function tally<T>(items: T[], key: (t: T) => string | string[]): string {
