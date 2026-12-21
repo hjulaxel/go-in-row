@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { fromCoord, isLegal, play, positionFromSetup, type Position } from '@gir/shared';
+import { fromCoord, isLegal, play, positionFromSetup, replay, type Position } from '@gir/shared';
 import { seededRandom } from '@gir/shared/ai';
-import { CELLS, Solver, SolverBoard } from './solver';
+import { CELLS, SearchLimit, Solver, SolverBoard } from './solver';
 
 const c = (s: string) => fromCoord(s)!;
 const pts = (s: string) => s.split(/\s+/).filter(Boolean).map(c);
@@ -105,5 +105,24 @@ describe('Solver', () => {
     new Solver(b).win(3);
     expect([...b.cells]).toEqual([...cells]);
     expect([b.h1, b.h2, b.h3]).toEqual(h);
+  });
+
+  it('keeps its transposition table bounded and still answers right', () => {
+    // A defend puzzle's position after the save: a search of a few hundred thousand nodes.
+    const { positions } = replay('K9 M7 M8 L6 J8 N8 J4 G6 J9 J7 K8 K7 L8'.split(' '));
+    const pos = positions[positions.length - 1];
+    const free = new Solver(SolverBoard.fromPosition(pos));
+    const small = new Solver(SolverBoard.fromPosition(pos), { maxEntries: 50 });
+    for (let k = 1; k <= 6; k++) {
+      expect(small.win(k)).toBe(free.win(k));
+      expect(small.entries).toBeLessThanOrEqual(50);
+    }
+    expect(free.entries).toBeGreaterThan(200);
+  });
+
+  it('stops with SearchLimit when the node budget runs out', () => {
+    const { positions } = replay('K9 M7 M8 L6 J8 N8 J4 G6 J9 J7 K8 K7 L8'.split(' '));
+    const s = new Solver(SolverBoard.fromPosition(positions[positions.length - 1]), { maxNodes: 1000 });
+    expect(() => s.winIn(6)).toThrow(SearchLimit);
   });
 });

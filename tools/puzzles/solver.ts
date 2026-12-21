@@ -503,6 +503,12 @@ interface TTEntry {
 export interface SolverOptions {
   /** Abort with SearchLimit after this many nodes (default 20 million). */
   maxNodes?: number;
+  /**
+   * Transposition entries kept (default 3 million, a few hundred MB). The
+   * table is a cache: when full it is emptied and the search goes on, so a
+   * deep search ends in SearchLimit rather than running out of memory.
+   */
+  maxEntries?: number;
 }
 
 /**
@@ -516,6 +522,7 @@ export class Solver {
   readonly b: SolverBoard;
   nodes = 0;
   readonly maxNodes: number;
+  readonly maxEntries: number;
   private readonly tt = new Map<number, TTEntry>();
   /** Defender refutations that worked recently, per board depth. */
   private readonly killers: number[][] = [];
@@ -523,6 +530,12 @@ export class Solver {
   constructor(board: SolverBoard, opts: SolverOptions = {}) {
     this.b = board;
     this.maxNodes = opts.maxNodes ?? 20_000_000;
+    this.maxEntries = opts.maxEntries ?? 3_000_000;
+  }
+
+  /** Transposition entries held now (at most maxEntries). */
+  get entries(): number {
+    return this.tt.size;
   }
 
   private key(): number {
@@ -563,6 +576,7 @@ export class Solver {
       entry.win = Math.min(entry.win, k);
       entry.move = winning;
     } else entry.loss = Math.max(entry.loss, k);
+    if (!e && this.tt.size >= this.maxEntries) this.tt.clear();
     this.tt.set(key, entry);
     return winning >= 0;
   }
