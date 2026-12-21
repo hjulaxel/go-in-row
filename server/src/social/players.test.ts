@@ -172,7 +172,7 @@ describe('GET /api/users/:username', () => {
 });
 
 describe('GET /api/leaderboard', () => {
-  it('ranks rated humans and bots by rating, skipping unrated players and guests', async () => {
+  it('ranks rated members and bots by rating, then lists casual-only members, skipping guests and members with one game', async () => {
     // Fresh names so other tests' players (no rating history) don't interfere.
     const top = await account('LbTop');
     const mid = await account('LbMid');
@@ -186,7 +186,7 @@ describe('GET /api/leaderboard', () => {
 
     // A rated finished game also qualifies.
     const viaGame = await account('LbViaGame');
-    await setStats(viaGame.me.id, { rating: 1550, games: 1 });
+    await setStats(viaGame.me.id, { rating: 1550, games: 2 });
     await db.query(
       `INSERT INTO games (id, status, rated, source, tc_kind, tc_initial, tc_increment, black_id, white_id, black_rating, white_rating)
        VALUES ('lbgame01', 'finished', TRUE, 'lobby', 'realtime', 300, 3, $1, $2, 1500, 1650)`,
@@ -201,15 +201,23 @@ describe('GET /api/leaderboard', () => {
     await addRatingPoint(tieA.me.id, 1400, new Date());
     await addRatingPoint(tieB.me.id, 1400, new Date());
 
+    // One game isn't enough, rated or not.
+    const once = await account('LbOnce');
+    await setStats(once.me.id, { rating: 1650, games: 1 });
+    await addRatingPoint(once.me.id, 1650, new Date());
+
     await top.socket();
     await sleep(50);
 
     const board = await (await srv.client()).get<LeaderboardEntry[]>('/api/leaderboard');
     const names = board.map((e) => e.user.username);
-    expect(names.filter((n) => n.startsWith('Lb'))).toEqual(['LbTop', 'LbBot', 'LbMid', 'LbViaGame', 'LbTieB', 'LbTieA']);
-    expect(names).not.toContain('LbUnrated');
+    expect(names.filter((n) => n.startsWith('Lb'))).toEqual(['LbTop', 'LbBot', 'LbMid', 'LbViaGame', 'LbTieB', 'LbTieA', 'LbUnrated']);
     expect(board.every((e) => !e.user.isGuest)).toBe(true);
-    board.forEach((e, i) => expect(e.rank).toBe(i + 1));
+    const ranked = board.filter((e) => e.rank !== null);
+    ranked.forEach((e, i) => expect(e.rank).toBe(i + 1));
+    // Casual games only: listed last, without a rank, whatever the rating.
+    expect(board.slice(ranked.length).map((e) => e.user.username)).toContain('LbUnrated');
+    expect(board.slice(ranked.length).every((e) => e.rank === null)).toBe(true);
 
     const topEntry = board.find((e) => e.user.username === 'LbTop')!;
     expect(topEntry).toMatchObject({ games: 12, online: true, user: { rating: 1720, provisional: false } });

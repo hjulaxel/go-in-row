@@ -51,7 +51,8 @@ export function LearnCard() {
 
 export function TopPlayers() {
   const { data } = useApiResource<LeaderboardEntry[]>('/api/leaderboard');
-  if (!data || data.length === 0) return null;
+  const top = (data ?? []).flatMap((e) => (e.rank === null ? [] : [{ ...e, rank: e.rank }])).slice(0, TOP_SHOWN);
+  if (top.length === 0) return null;
   return (
     <section className={styles.box} aria-labelledby="home-top-title">
       <div className={styles.header}>
@@ -63,7 +64,7 @@ export function TopPlayers() {
         </Link>
       </div>
       <ol className={styles.list}>
-        {data.slice(0, TOP_SHOWN).map((e) => (
+        {top.map((e) => (
           <li key={e.user.id} className={styles.row}>
             <span className={`${styles.rank} ${e.rank <= 3 ? `${styles.medal} ${styles[MEDAL[e.rank - 1]]}` : ''}`}>{e.rank}</span>
             <span className={styles.player}>
