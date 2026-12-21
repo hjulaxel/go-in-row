@@ -415,7 +415,7 @@ agent defines in docs/BOTS.md, and adapts when it changes.
 Cross-area entry points are URLs, not imports:
 `/?create=1` (create-game dialog), `/?computer=1` or `/?computer=<botname>`,
 `/?challenge=<username>` (challenge a player), `/?friend=1` (play with a friend
-via link), `/analysis/<gameId>`, `/analysis?moves=G7,H8,…`, `/game/<id>`,
+via link), `/analysis/<gameId>` (`?review=1` starts the game review), `/analysis?moves=G7,H8,…`, `/game/<id>`,
 `/@/<username>`, `/challenge/<id>`.
 
 Styling: component CSS modules + the global classes in `global.css`
