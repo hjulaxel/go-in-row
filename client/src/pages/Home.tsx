@@ -16,6 +16,7 @@ import { CreateGameDialog } from '../features/lobby/CreateGameDialog';
 import { FriendGameDialog } from '../features/lobby/FriendGameDialog';
 import { FriendsOnline } from '../features/lobby/FriendsOnline';
 import { GameCard } from '../features/lobby/GameCard';
+import { LearnCard, TopPlayers } from '../features/lobby/HomeExtras';
 import { LobbyBox, type LobbyTab } from '../features/lobby/LobbyBox';
 import { useLobby } from '../features/lobby/lobbyStore';
 import { DailyPuzzleBox } from '../features/puzzles/DailyPuzzleBox';
@@ -102,6 +103,9 @@ export default function Home() {
         <div className={styles.friends}>
           <FriendsOnline />
         </div>
+        <div className={styles.learn}>
+          <LearnCard />
+        </div>
       </div>
 
       <div className={styles.center}>
@@ -115,6 +119,9 @@ export default function Home() {
         </div>
         <div className={styles.live}>
           <LiveGames games={lobby.liveGames} ready={lobby.ready} />
+        </div>
+        <div className={styles.top}>
+          <TopPlayers />
         </div>
       </div>
 

@@ -1,0 +1,110 @@
+/* The home page's newcomer and top-players boxes. */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.art {
+  width: 96px;
+  align-self: center;
+  margin-bottom: 4px;
+}
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-bright);
+}
+.text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.cta {
+  margin-top: 4px;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.more {
+  font-size: 12.5px;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  font-size: 14px;
+}
+.rank {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.player {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rating {
+  flex: none;
+  color: var(--text-bright);
+  font-variant-numeric: tabular-nums;
+}
+/* Same medals as the leaderboard. */
+.medal {
+  display: inline-grid;
+  place-items: center;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2b2306;
+  box-shadow:
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.first {
+  background: radial-gradient(circle at 35% 30%, #fff0b8, #e0b030 60%, #b8860b);
+}
+.second {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c4cfd3 60%, #8d9aa0);
+}
+.third {
+  color: #2b1608;
+  background: radial-gradient(circle at 35% 30%, #ffd7b0, #c98a4e 60%, #985a28);
+}
