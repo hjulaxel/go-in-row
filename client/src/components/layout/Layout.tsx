@@ -1,7 +1,7 @@
 import { Suspense, useEffect } from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { GlobalListeners } from '../../features/notifications/GlobalListeners';
-import { useConnectionStatus } from '../../lib/socket';
+import { useConnectionProblem } from '../../lib/socket';
 import { usePreferences } from '../../state/session';
 import { TopBar } from './TopBar';
 import styles from './Layout.module.css';
@@ -43,14 +43,21 @@ export function Layout() {
   );
 }
 
+const PROBLEM_TEXT = {
+  connecting: 'Connecting to the server…',
+  reconnecting: 'Reconnecting…',
+  offline: 'Disconnected from the server.',
+} as const;
+
+/** Shown only once the connection has been down for a few seconds; brief drops pass silently. */
 function ConnectionBanner() {
-  const status = useConnectionStatus();
-  if (status === 'connected') return null;
+  const problem = useConnectionProblem();
+  if (!problem) return null;
   return (
     <div className={styles.banner} role="status">
       <span className={styles.bannerDot} />
-      {status === 'connecting' ? 'Reconnecting…' : 'Disconnected from the server.'}
-      {status === 'offline' && (
+      {PROBLEM_TEXT[problem]}
+      {problem === 'offline' && (
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => window.location.reload()}>
           Reload
         </button>

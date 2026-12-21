@@ -73,15 +73,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // reconnect after that, so load the session again: apply() reconnects as the
   // new identity (usually a fresh guest). The short first wait lets a logout in
   // another tab of this browser finish, so this tab picks up the same guest.
+  // The server also closes every socket when it shuts down for a deploy, so
+  // keep trying (every 10 s at most) until it is back: giving up would leave
+  // the tab saying "Reconnecting…" for good.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const attempt = (n: number) => {
       timer = setTimeout(
         () => {
           if (switching.current > 0 || socket.connected) return;
-          refresh().catch(() => {
-            if (n < 5) attempt(n + 1);
-          });
+          refresh().catch(() => attempt(Math.min(n + 1, 5)));
         },
         n === 0 ? 600 : 2000 * n,
       );

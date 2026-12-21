@@ -8,6 +8,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from '@gir/shared';
+import { createConnectionNotice } from './connectionNotice';
 
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -70,24 +71,50 @@ export function useOnConnect(fn: () => void, deps: unknown[] = []): void {
 
 export type ConnectionStatus = 'connected' | 'connecting' | 'offline';
 let status: ConnectionStatus = 'connecting';
+let everConnected = false;
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+const subscribe = (cb: () => void) => {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+};
+
+/** Whether the connection has been down long enough to tell the user (see connectionNotice.ts). */
+let noticeShown = false;
+const pageVisible = () => typeof document === 'undefined' || document.visibilityState === 'visible';
+const notice = createConnectionNotice({ connected: false, visible: pageVisible() }, (show) => {
+  noticeShown = show;
+  notify();
+});
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => notice.setVisible(pageVisible()));
+
 const setStatus = (s: ConnectionStatus) => {
+  if (s === 'connected') everConnected = true;
   status = s;
-  listeners.forEach((l) => l());
+  notice.setConnected(s === 'connected');
+  notify();
 };
 socket.on('connect', () => setStatus('connected'));
 socket.on('disconnect', () => setStatus('connecting'));
 socket.io.on('reconnect_failed', () => setStatus('offline'));
 socket.on('connect_error', () => setStatus(socket.active ? 'connecting' : 'offline'));
 
+/** The live status, for disabling what needs the server. Flickers on every brief drop. */
 export function useConnectionStatus(): ConnectionStatus {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
-    },
-    () => status,
-  );
+  return useSyncExternalStore(subscribe, () => status);
+}
+
+export type ConnectionProblem = 'connecting' | 'reconnecting' | 'offline';
+
+/** What to tell the user about the connection: null unless it has been down for a while. */
+export function useConnectionProblem(): ConnectionProblem | null {
+  return useSyncExternalStore(subscribe, () => {
+    if (!noticeShown || status === 'connected') return null;
+    if (status === 'offline') return 'offline';
+    return everConnected ? 'reconnecting' : 'connecting';
+  });
 }
 
 /** Estimated (serverNow - clientNow) in ms, refined from every GameView.serverNow. */
