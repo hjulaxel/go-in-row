@@ -23,7 +23,6 @@ npm test             # vitest: shared + server (integration tests use in-memory 
 npm run typecheck    # tsc for all three workspaces
 npm run build        # bundles server/dist (esbuild) and client/dist (Vite)
 npm start            # production: node server/dist/index.js serves API + socket + client
-npm run seed:demo    # local database only: 100 fictional players with a few games each (--remove deletes them); stop the server first
 ```
 
 Environment (all optional): `DATABASE_URL` (Postgres; otherwise PGlite stored
