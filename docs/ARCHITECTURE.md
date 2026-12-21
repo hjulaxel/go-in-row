@@ -228,6 +228,7 @@ the remaining timers only touch memory, so Railway's app sleeping works.
 | `src/games/**` | games | game lifecycle, clocks, ratings, chat, game routes + socket handlers |
 | `src/lobby/**`, `src/challenges/**` | lobby & challenges | seeks, lobby snapshots, counts, challenges |
 | `src/bots/**`, `shared/src/ai/**` | **bot agent** (in charge of the bot architecture, see docs/BOTS.md) | house bots, brains and where engines run, play-the-computer, search engine, strength levels |
+| `src/og/**` | link previews | each page's title, description and Open Graph tags in index.html; board pictures at `/og/*.png` (see "Link previews") |
 
 **Bots are the bot agent's call.** The agent implementing the bot engine owns
 the bot architecture, including the bot interfaces in `src/bots/brain.ts` and
@@ -300,6 +301,34 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 | `POST /api/challenges/:id/decline` · `/cancel` | → `{ok}` | lobby |
 | `GET /api/bots` | → `BotInfo[]` | lobby & bots |
 | `POST /api/bots/:username/play` | `PlayComputerRequest` → `{gameId}` | lobby & bots |
+
+## Link previews (server/src/og)
+
+When a link to the site is shared, chat apps and social sites read the page's
+`<head>`. The server puts each page's own tags into index.html, between the
+`<!-- page-meta -->` comments (client/index.html holds the site defaults,
+also what the Vite dev server shows): the tab title the app would set, a
+description, Open Graph tags (`og:title`, `og:image` 1200 × 630, …) and an X
+large card. Pages: `/game/:id` and `/analysis/:gameId` (players, time
+control, "Live now · move 23" or the result; the current or final position),
+`/analysis?moves=…` (the shared position, read strictly: anything but a valid
+link gets the defaults), `/challenge/:id` (open links only: a direct challenge
+is private, as in the API), `/@/:username` (rating, games played); everything
+else, unknown ids and lookups slower than 1.5 s get the defaults. Everything
+injected is escaped. Addresses are absolute: `PUBLIC_URL`, or the request's
+host when it is unset.
+
+The pictures are drawn by the server itself, no native dependencies: a small
+anti-aliased rasterizer (`raster.ts`) paints the Wood board as Board.tsx does
+(`board.ts`) and `png.ts` encodes it with node:zlib. The empty board and one
+sprite per stone colour are drawn once; a picture is then a copy plus a stamp
+per stone (about 10–25 ms with encoding). `GET /og/game/:id/:ply.png` (the
+page links the current ply, so a preview shared later shows a later
+position; 60 s cache while the game is on, 30 days once over),
+`/og/analysis.png?moves=…` (30 days), `/og/board.png` and `/og/default.png`
+(a day). Rendered pictures are kept in an LRU (300 pictures, 24 MB) keyed by
+the position; fresh renders are limited to 60 per address and 300 in total
+per minute (429). Responses carry `Server-Timing: render;dur=…` when drawn.
 
 ## Socket.IO
 
