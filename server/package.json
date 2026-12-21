@@ -12,6 +12,7 @@
     "cookie": "^2.0.2",
     "express": "^4.22.3",
     "obscenity": "^0.4.6",
+    "onnxruntime-node": "^1.21.0",
     "pg": "^8.23.1",
     "socket.io": "^4.8.4"
   },
