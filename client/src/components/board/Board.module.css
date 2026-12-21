@@ -1,6 +1,6 @@
 .board {
   /* Wood unless a theme below says otherwise (also an unknown theme name). */
-  --board-bg: #dcb35c; /* the surface's mid tone: labels on empty points sit on it */
+  --board-bg: #e0b866; /* the surface's mid tone: labels on empty points sit on it */
   --board-ink: #2b2116; /* lines, star points, coordinates */
   --board-line-opacity: 0.85;
   --board-win: var(--accent);
@@ -12,8 +12,9 @@
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  border-radius: 3px;
-  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
+  /* Rounder on a big board than on a thumbnail. */
+  border-radius: clamp(5px, 2.4%, 14px);
+  box-shadow: var(--board-shadow);
   /* The svg box itself carries the board colour, so its rounded corners and
      anti-aliased edges never let the page show through (textured themes
      replace this with their own background below). */
@@ -25,7 +26,12 @@
  * ones paint the svg's own background and leave the rect transparent. The
  * textures are vector (gradients, SVG noise) so they scale with the board.
  */
-.board[data-theme='wood'] { --board-bg: #dcb35c; --board-ink: #2b2116; }
+.board[data-theme='wood'] {
+  --board-bg: #e0b866;
+  --board-ink: #2b2116;
+  /* A soft warm glow, lighter towards the top left. */
+  background: radial-gradient(ellipse 85% 75% at 40% 30%, #ecca80, #d9ad5a);
+}
 .board[data-theme='kaya'] { --board-bg: #ecca8c; --board-ink: #3a2c18; }
 
 /* Walnut: dark, figured wood with pale inlaid lines. */
@@ -158,6 +164,7 @@
 .surface {
   fill: var(--board-bg);
 }
+.board[data-theme='wood'] .surface,
 .board[data-theme='walnut'] .surface,
 .board[data-theme='sakura'] .surface,
 .board[data-theme='diagram'] .surface,
