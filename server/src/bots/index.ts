@@ -18,7 +18,7 @@ import { getBrain, registerBrain } from './brain';
 import { createBuiltinBrain, shutdownBuiltinBrain } from './builtinBrain';
 import { createGorownetBrain, shutdownGorownetBrain } from './gorownetBrain';
 import { DEFAULT_KEEPER_TIMING, LobbyKeeper, type KeeperTiming } from './keeper';
-import { getHouseBot, isHouseBot, listHouseBots, seedRoster, setLobbyBotsEnabled } from './roster';
+import { countShowcaseGames, getHouseBot, isHouseBot, listHouseBots, listRivalries, seedRoster, setLobbyBotsEnabled } from './roster';
 import { botsRouter, resetComputerGameLimits } from './routes';
 import { BotRunner, DEFAULT_RUNNER_TIMING, type RunnerTiming } from './runner';
 
@@ -100,6 +100,8 @@ export async function startBots(opts: BotsOptions): Promise<void> {
       lobby: { listSeekRecords, createSeek, cancelSeek, acceptSeek },
       games: { createGame: games.createGame, currentLiveGameId: games.currentLiveGameId, listLiveGames: games.listLiveGames },
       bots: () => listHouseBots(),
+      rivalries: listRivalries,
+      countShowcaseGames,
       ratings: async (ids) => {
         const users = await publicUsersById(ids);
         return new Map([...users].map(([id, u]) => [id, u.rating]));
