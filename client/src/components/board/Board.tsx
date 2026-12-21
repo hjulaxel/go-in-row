@@ -255,7 +255,7 @@ export const Board = memo(function Board(props: BoardProps) {
         </radialGradient>
       </defs>
 
-      <rect x={0} y={0} width={W} height={W} rx={0.18} className={styles.surface} />
+      <rect x={0} y={0} width={W} height={W} className={styles.surface} />
       <g className={styles.lines}>{lines}</g>
       {!sheet && hoshi(size).map((i) => {
         const [cx, cy] = pos(i);
