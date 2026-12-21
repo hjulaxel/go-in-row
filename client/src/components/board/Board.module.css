@@ -14,6 +14,10 @@
   touch-action: manipulation;
   border-radius: 3px;
   box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
+  /* The svg box itself carries the board colour, so its rounded corners and
+     anti-aliased edges never let the page show through (textured themes
+     replace this with their own background below). */
+  background-color: var(--board-bg);
 }
 
 /*
