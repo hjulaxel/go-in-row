@@ -1,7 +1,9 @@
 /**
- * Play (home page), Lichess layout: actions + friends on the left, the lobby
- * in the middle, your games and games in progress on the right. Stacks on
- * phones (actions, your games, lobby, games in progress, friends).
+ * Play (home page): actions, the newcomers' box and friends on the left; the
+ * lobby with the games in progress under it in the middle; your games, the
+ * puzzle of the day and the top players on the right. Stacks on phones
+ * (actions, your games, lobby, games in progress, puzzle, newcomers, friends,
+ * top players).
  *
  * URL entry points (used by other pages): ?create=1, ?computer=1|<bot>,
  * ?challenge=<username>, ?friend=1 open the matching dialog; the parameter
@@ -97,28 +99,28 @@ export default function Home() {
             onComputer={() => setDialog({ kind: 'computer' })}
           />
         </div>
-        <div className={styles.puzzle}>
-          <DailyPuzzleBox />
+        <div className={styles.learn}>
+          <LearnCard />
         </div>
         <div className={styles.friends}>
           <FriendsOnline />
-        </div>
-        <div className={styles.learn}>
-          <LearnCard />
         </div>
       </div>
 
       <div className={styles.center}>
         <SeekWaiting seeks={mySeeks} />
         <LobbyBox lobby={lobby} tab={tab} onTab={setTab} onCreate={() => setDialog({ kind: 'create' })} />
+        <div className={styles.live}>
+          <LiveGames games={lobby.liveGames} ready={lobby.ready} />
+        </div>
       </div>
 
       <div className={styles.aside}>
         <div className={styles.mine}>
           <MyGames />
         </div>
-        <div className={styles.live}>
-          <LiveGames games={lobby.liveGames} ready={lobby.ready} />
+        <div className={styles.puzzle}>
+          <DailyPuzzleBox />
         </div>
         <div className={styles.top}>
           <TopPlayers />
