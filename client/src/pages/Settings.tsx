@@ -121,6 +121,13 @@ export default function Settings() {
           >
             <Switch id="pref-premoves" checked={prefs.premoves} describedBy="pref-premoves-help" onChange={(premoves) => save({ premoves })} />
           </SettingRow>
+          <SettingRow
+            id="pref-chat"
+            label="Chat in games"
+            help="Show the chat with your opponent. When it’s off, their messages are hidden and you can’t send any. You can also switch it in the chat box during a game."
+          >
+            <Switch id="pref-chat" checked={prefs.chat} describedBy="pref-chat-help" onChange={(chat) => save({ chat })} />
+          </SettingRow>
         </div>
       </section>
 

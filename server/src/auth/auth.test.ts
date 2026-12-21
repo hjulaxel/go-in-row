@@ -36,6 +36,9 @@ describe('auth & sessions', () => {
     expect((await c.request('POST', '/api/auth/register', { username: 'guest-77', password: 'secret123' })).status).toBe(400);
     expect((await c.request('POST', '/api/auth/register', { username: 'x', password: 'secret123' })).status).toBe(400);
     expect((await c.request('POST', '/api/auth/register', { username: 'bobby', password: '123' })).status).toBe(400);
+    const rude = await c.request<{ error: string }>('POST', '/api/auth/register', { username: 'Big_Ass', password: 'secret123' });
+    expect(rude.status).toBe(400);
+    expect(rude.data.error).toMatch(/isn’t allowed/);
   });
 
   it('logs in, logs out and gets a fresh guest afterwards', async () => {

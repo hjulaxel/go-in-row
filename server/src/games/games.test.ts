@@ -433,6 +433,17 @@ describe('chat', () => {
     expect(await getChat(game.id, null)).toEqual([]);
   });
 
+  it('censors rude words before delivering and storing a message', async () => {
+    const alice = await registeredPlayer(srv);
+    const bob = await registeredPlayer(srv);
+    const game = await newGame(alice, bob);
+    await watch(bob, game.id);
+    const toBob = nextEvent(bob.socket, 'game:chat');
+    expect(await chat(alice, game.id, 'fuck this, din fitta')).toEqual({ ok: true });
+    expect(await toBob).toMatchObject({ text: '**** this, din *****' });
+    expect((await getChat(game.id, bob.id)).map((m) => m.text)).toEqual(['**** this, din *****']);
+  });
+
   it('rate-limits chat and keeps it open after the game', async () => {
     const alice = await registeredPlayer(srv);
     const bob = await registeredPlayer(srv);
