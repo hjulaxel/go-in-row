@@ -2,10 +2,11 @@
  * Puzzles.
  *   /puzzles          a stream of puzzles around your puzzle rating
  *   /puzzles/daily    the puzzle of the day: the same for everyone (by UTC date)
+ *   /puzzles/rush     puzzle rush: as many as you can, three mistakes and out
  *   /puzzles/:id      one puzzle, for sharing
  *
  * Progress (rating, streak, history) lives in localStorage: see
- * features/puzzles/progress.ts.
+ * features/puzzles/progress.ts (rush scores: rushRecords.ts).
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -14,6 +15,7 @@ import { usePageTitle } from '../lib/title';
 import { availableFilters, dailyPuzzle, loadPuzzles, pickNext } from '../features/puzzles/data';
 import { PuzzleView } from '../features/puzzles/PuzzleView';
 import { historyEntry, setPuzzleFilter, usePuzzleProgress, type PuzzleProgress } from '../features/puzzles/progress';
+import { PuzzleRush } from '../features/puzzles/Rush';
 import { filterLabel, matchesFilter, type Puzzle, type PuzzleFilter } from '../features/puzzles/types';
 import styles from '../features/puzzles/Puzzles.module.css';
 
@@ -41,7 +43,7 @@ function usePuzzleList(): { load: Load; retry: () => void } {
 export default function Puzzles() {
   const { id } = useParams();
   const { load, retry } = usePuzzleList();
-  usePageTitle(id === 'daily' ? 'Puzzle of the day' : 'Puzzles');
+  usePageTitle(id === 'daily' ? 'Puzzle of the day' : id === 'rush' ? 'Puzzle rush' : 'Puzzles');
 
   if (load.kind === 'loading') {
     return (
@@ -63,6 +65,13 @@ export default function Puzzles() {
   const list = load.puzzles;
   if (!id) return <PuzzleStream list={list} />;
   if (id === 'daily') return <DailyPuzzle list={list} />;
+  if (id === 'rush') {
+    return (
+      <div className="page">
+        <PuzzleRush list={list} />
+      </div>
+    );
+  }
   const puzzle = list.find((p) => p.id === id);
   if (!puzzle) {
     return (
@@ -161,11 +170,14 @@ function PuzzleStream({ list }: { list: Puzzle[] }) {
         kicker={
           <>
             <span>Puzzles</span>
-            <Link to="/puzzles/daily">Puzzle of the day</Link>
+            <span className={styles.kickerLinks}>
+              <Link to="/puzzles/daily">Puzzle of the day</Link>
+              <Link to="/puzzles/rush">Puzzle rush</Link>
+            </span>
           </>
         }
         next={
-                <button type="button" className="btn btn-primary" onClick={next} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={next} autoFocus>
             Next puzzle
           </button>
         }
@@ -183,6 +195,10 @@ function PuzzleStream({ list }: { list: Puzzle[] }) {
               </select>
             </div>
             <ShareLinks puzzle={current} onSkip={next} />
+            <Link to="/puzzles/rush" className={styles.rushLink}>
+              <strong>Puzzle rush</strong>
+              <span>How many can you solve before your third mistake?</span>
+            </Link>
           </>
         }
       />
