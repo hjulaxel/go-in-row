@@ -79,7 +79,8 @@ takeback, the end — aborts the pending request through its `AbortSignal`.
 A move the server refuses (e.g. the database is restarting) is retried with
 backoff (0.5 s, 1 s, 2 s, … up to 30 s) for as long as the position stays
 the same, so a bot never freezes after an outage.
-The runner also answers draw/takeback/rematch offers, claims victory when a
+The runner also answers draw/takeback offers, always accepts a rematch
+offered by a human, claims victory when a
 human abandons a real-time or unlimited game (so an abandoned computer game
 frees its bot within minutes) and says "good luck" / "good game".
 

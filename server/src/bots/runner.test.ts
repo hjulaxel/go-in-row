@@ -367,8 +367,7 @@ describe('offers and courtesy', () => {
     await waitFor(() => games.actions.some((a) => a.action === 'claimVictory'));
   });
 
-  it('answers rematch offers (accept with the configured chance)', async () => {
-    const { games, runner } = setup({ bots: [bot('kestrel', 6)], random: () => 0.1 });
+  it('always accepts rematch offers from humans', async () => {
     const ended = makeView('human', 'kestrel', new Set(['kestrel']), {
       status: 'finished',
       winner: 'black',
@@ -377,12 +376,12 @@ describe('offers and courtesy', () => {
       endedAt: new Date().toISOString(),
       rematchOffer: 'black',
     });
-    runner.handleGame(games.put(ended));
-    await waitFor(() => games.actions.some((a) => a.action === 'rematchAccept'));
-
-    const decliner = setup({ bots: [bot('kestrel', 6)], random: () => 0.9 });
-    decliner.runner.handleGame(decliner.games.put({ ...ended }));
-    await waitFor(() => decliner.games.actions.some((a) => a.action === 'rematchDecline'));
+    for (const roll of [0, 0.5, 0.999]) {
+      const { games, runner } = setup({ bots: [bot('kestrel', 6)], random: () => roll });
+      runner.handleGame(games.put({ ...ended }));
+      await waitFor(() => games.actions.some((a) => a.action === 'rematchAccept'));
+      expect(games.actions.some((a) => a.action === 'rematchDecline')).toBe(false);
+    }
   });
 
   it('greets at the start and says good game at the end of games against humans', async () => {

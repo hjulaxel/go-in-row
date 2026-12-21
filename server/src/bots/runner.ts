@@ -9,7 +9,7 @@
  * the end) aborts the pending think.
  *
  * Bots also answer offers (draws only in very long games, takebacks in
- * casual games, most rematches), claim victory when a human abandons, and
+ * casual games, rematches always), claim victory when a human abandons, and
  * occasionally say "Good luck" / "Good game".
  *
  * All dependencies are injected so the runner can be tested without a server.
@@ -74,7 +74,6 @@ export interface RunnerTiming {
   sweepIntervalMs: number;
   /** Bots accept a draw offer only from this many moves on. */
   drawAcceptPly: number;
-  rematchAcceptChance: number;
   greetChance: number;
   farewellChance: number;
   /** How long state of a finished game is kept (rematch offers). */
@@ -94,7 +93,6 @@ export const DEFAULT_RUNNER_TIMING: RunnerTiming = {
   showcasePaceScale: 1.5,
   sweepIntervalMs: 30_000,
   drawAcceptPly: 140,
-  rematchAcceptChance: 0.75,
   greetChance: 0.35,
   farewellChance: 0.6,
   endedStateTtlMs: 10 * 60_000,
@@ -132,7 +130,6 @@ interface GameState {
   done: Set<string>;
   ended: boolean;
   rematchRound: number;
-  rematchDecision: boolean | null;
   cleanup: NodeJS.Timeout | null;
 }
 
@@ -541,11 +538,11 @@ export class BotRunner {
       if (st.done.has(tag)) st.rematchRound++;
       return;
     }
+    // House bots always accept a rematch against a human.
     this.once(st, tag, this.humanDelay(this.timing.rematchReplyMs), async () => {
       const fresh = await this.deps.games.getGameView(view.id);
       if (!fresh || fresh.rematchOffer !== humanColor || fresh.rematchGameId) return;
-      if (st.rematchDecision === null) st.rematchDecision = this.random() < this.timing.rematchAcceptChance;
-      await this.act(view.id, bot, st.rematchDecision ? 'rematchAccept' : 'rematchDecline');
+      await this.act(view.id, bot, 'rematchAccept');
     });
   }
 
@@ -605,7 +602,6 @@ export class BotRunner {
         done: new Set(),
         ended: false,
         rematchRound: 0,
-        rematchDecision: null,
         cleanup: null,
       };
       this.states.set(gameId, st);
