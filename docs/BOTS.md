@@ -235,16 +235,6 @@ table lives as long as the worker, so the longer budgets build on the
 shorter ones. To stop a search early either terminate the worker (what the
 page does) or pass `shouldStop`.
 
-The game review (Review button after a game, or `/analysis/<gameId>?review=1`)
-runs in a second worker (review.worker.ts), so it never competes with the
-live engine for one. For each position of the game it runs two searches:
-depth 7 and depth 6 (`multiPv: 1`, capped at 1.5 s and 0.7 s). Scores swing
-with the side to move at the leaves, so a move is judged by comparing the
-deep score before it with the shallow score after it (the same horizon).
-The rules for marks (missed win, allowed five, ??, ?, ?!) are in
-client/src/features/analysis/review.ts; finished reviews are kept in
-localStorage (last 20 games).
-
 ## Plugging in another engine
 
 Pick whichever fits the engine; all three end in the same two steps:
