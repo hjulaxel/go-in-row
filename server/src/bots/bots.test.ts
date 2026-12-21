@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fromCoord, isLegal, positionAfter, type Ack, type BotInfo, type GameStartPayload, type GameView } from '@gir/shared';
 import { db } from '../db';
-import { nextEvent, startTestServer, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
+import { nextEvent, startTestServer, testUsername, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
 import { configureBots } from '.';
 import { botStartingRating, HOUSE_BOT_PROFILES, listHouseBots, seedRoster } from './roster';
 import { BOT_CORRESPONDENCE_LIMIT_MESSAGE, MAX_CORRESPONDENCE_GAMES_VS_BOTS } from './routes';
@@ -27,10 +27,9 @@ interface Browser {
   id: string;
 }
 
-let counter = 0;
 async function player(registered = true): Promise<Browser> {
   const client = await srv.client();
-  if (registered) await client.register(`hb${++counter}${Math.random().toString(36).slice(2, 6)}`);
+  if (registered) await client.register(testUsername('hb'));
   const socket = await client.socket();
   return { client, socket, id: client.me.id };
 }

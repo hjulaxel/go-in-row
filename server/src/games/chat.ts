@@ -2,10 +2,12 @@
  * In-game chat between the two players. Spectators never see it: messages
  * go to the players' `user:<id>` rooms, not to the game room, and the history
  * is only returned to players. System lines ("White offers a draw") have a
- * null user.
+ * null user. Words players may not use are censored (lib/wordFilter.ts)
+ * before a message is stored, so its history stays clean too.
  */
 import { CHAT_MAX_LENGTH, type Ack, type ChatMessage } from '@gir/shared';
 import { UserError } from '../lib/http';
+import { censorBadWords } from '../lib/wordFilter';
 import { emitToUser } from '../realtime/io';
 import { asAck, getLive, isGameId, loadStored, onSweep } from './core';
 import { gameSettings } from './settings';
@@ -78,7 +80,7 @@ export function postChat(gameId: string, userId: string, text: string): Promise<
     if (!p) throw new UserError('Game not found.');
     if (!colorOfUser(p, userId)) throw new UserError('Only the players can chat in this game.');
     checkRate(`${gameId}:${userId}`, Date.now());
-    const row = await insertChat(gameId, userId, body);
+    const row = await insertChat(gameId, userId, censorBadWords(body));
     deliver(p, toMessage(row, p));
     return {};
   });

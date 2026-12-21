@@ -11,6 +11,7 @@
  */
 import { io as ioClient, type Socket } from 'socket.io-client';
 import type { ClientToServerEvents, Me, ServerToClientEvents, SessionResponse } from '@gir/shared';
+import { isBadUsername } from '../lib/wordFilter';
 import { startServer, type RunningServer } from '../server';
 
 export type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -157,3 +158,16 @@ export function nextEvent<E extends keyof ServerToClientEvents>(
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+let nameCounter = 0;
+/**
+ * A unique username the server accepts: prefix, a counter and 4 random
+ * characters ("p12x7qa"). Names the word filter refuses are skipped ("p155…"
+ * reads as "piss"), so registering with one never fails by chance.
+ */
+export function testUsername(prefix: string): string {
+  for (;;) {
+    const name = `${prefix}${++nameCounter}${Math.random().toString(36).slice(2, 6)}`;
+    if (!isBadUsername(name)) return name;
+  }
+}

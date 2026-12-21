@@ -4,7 +4,7 @@
  */
 import type { Ack, ChatMessage, GameView, TimeControl } from '@gir/shared';
 import { createUser } from '../users/repo';
-import { nextEvent, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
+import { nextEvent, testUsername, type TestClient, type TestServer, type TestSocket } from '../testing/harness';
 import { createGame, type CreateGameOptions } from './service';
 
 export interface Player {
@@ -14,9 +14,8 @@ export interface Player {
   username: string;
 }
 
-let counter = 0;
-/** Unique valid username per test run ("p1a", "p2a", …). */
-export const uniqueName = (prefix = 'p') => `${prefix}${++counter}${Math.random().toString(36).slice(2, 6)}`;
+/** Unique valid username per test run ("p1a7xq", "p2k0zd", …). */
+export const uniqueName = (prefix = 'p') => testUsername(prefix);
 
 export async function registeredPlayer(srv: TestServer, name = uniqueName()): Promise<Player> {
   const client = await srv.client();

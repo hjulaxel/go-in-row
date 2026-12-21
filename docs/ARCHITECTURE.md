@@ -163,6 +163,19 @@ Moves travel as coordinate strings; positions are rebuilt with `replay()`.
   (a squared notebook page: crosses and circles in ballpoint ink, a won
   row struck through, never coordinates; the colour icons become ✕/○), Diagram (a printed Go diagram) and
   Midnight. A stored theme that no longer exists reads as the default.
+- **Word filter** (`src/lib/wordFilter.ts`, the `obscenity` package's
+  English list plus a short Swedish one): chat messages are censored before
+  they are stored (each word with a match becomes asterisks), new usernames
+  and bios with such a word are refused with a 400. Existing usernames are
+  left alone. A few English entries are dropped because they are everyday
+  Swedish words ("sex", "slut", "prick"); Swedish patterns are written in the
+  folded form the matcher compares (`fita` for "fitta", `rovhal` for
+  "rövhål"). Tests make usernames with `testUsername()` (harness), which
+  skips names the filter refuses.
+- **Chat off** (`preferences.chat`, on by default): a switch in the chat
+  box's header and in Settings → Gameplay. Off hides the messages (they are
+  kept and come back when it's switched on) and the input; the opponent isn't
+  told. Client only: the server still delivers and stores messages.
 
 ## Gameplay timing (server/src/games)
 
@@ -240,7 +253,7 @@ the remaining timers only touch memory, so Railway's app sleeping works.
 | `src/server.ts`, `index.ts`, `config.ts` | foundation | assembly, boot |
 | `src/http/*` | foundation | Express app, static client, security headers, canonical host, same-origin checks (docs/HOSTING.md) |
 | `src/db/*` | foundation | `db.query/one/tx`, migrations (append-only) |
-| `src/lib/*` | foundation | `bus` (typed events), `route()`/`HttpError`/`UserError`, ids |
+| `src/lib/*` | foundation | `bus` (typed events), `route()`/`HttpError`/`UserError`, ids, `wordFilter` (rude words in chat, usernames, bios) |
 | `src/auth/*` | foundation | sessions, password hashing, `/api/session`, `/api/auth/*`, sign in with Google/Apple (`auth/oauth/`), recovery e-mail (`auth/email/`) |
 | `src/mail/*` | foundation | sending e-mail (Resend; off without `RESEND_API_KEY`) |
 | `src/users/repo.ts` | foundation | `UserRow`, `toPublicUser`, `toMe`, lookups |
@@ -376,7 +389,7 @@ reconnects.
 | `game:watch` (ack `{game, chat}`) / `game:unwatch` | C→S | games |
 | `game:move` (`ply` = moves already played) / `game:action` / `game:chat` | C→S (ack) | games |
 | `game:state` | S→C to `game:<id>` | games |
-| `game:chat` | S→C to both players' `user:<id>` rooms (spectators don't see player chat; system lines have `user: null`) | games |
+| `game:chat` | S→C to both players' `user:<id>` rooms (spectators don't see player chat; system lines have `user: null`; rude words already censored) | games |
 | `user:gameStart` | S→C to both players when any game is created | games |
 | `user:notification` | S→C | social (via `notify()`) |
 | `user:challenge` | S→C to recipient and sender | lobby |
@@ -440,10 +453,21 @@ Bot-related UI (the play-with-the-computer dialog, bot rows in the lobby, bot
 profiles, the analysis board's engine) follows the bot contract that the bot
 agent defines in docs/BOTS.md, and adapts when it changes.
 
+**Game review** (`features/analysis/review*.ts`, `useReview.ts`,
+`ReviewPanel.tsx`): the Review button after a game, or
+`/analysis/<gameId>?review=1`, runs the engine's public `analyze()` over every
+position in a second worker (`review.worker.ts`), so it never competes with
+the live engine panel. Each position gets two searches, depth 7 and depth 6
+(`multiPv: 1`, capped at 1.5 s and 0.7 s). Scores swing with the side to move
+at the leaves, so a move is judged by comparing the deep score before it with
+the shallow score after it (the same horizon). The rules for marks (missed
+win, allowed five, ??, ?, ?!) are in `review.ts`. Finished reviews are kept in
+localStorage (last 20 games).
+
 Cross-area entry points are URLs, not imports:
 `/?create=1` (create-game dialog), `/?computer=1` or `/?computer=<botname>`,
 `/?challenge=<username>` (challenge a player), `/?friend=1` (play with a friend
-via link), `/analysis/<gameId>`, `/analysis?moves=G7,H8,…`, `/game/<id>`,
+via link), `/analysis/<gameId>` (`?review=1` starts the game review), `/analysis?moves=G7,H8,…`, `/game/<id>`,
 `/@/<username>`, `/challenge/<id>`.
 
 Styling: component CSS modules + the global classes in `global.css`

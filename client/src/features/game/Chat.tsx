@@ -2,11 +2,14 @@
  * In-game chat (players only). System messages ("White offers a draw") are
  * styled apart, bots carry their BOT tag via UserLink. Enter sends; preset
  * quick messages for the usual courtesies. Spectators see a short note — chat
- * is private to the players.
+ * is private to the players. A switch in the header turns chat off for all
+ * your games (`preferences.chat`, also in Settings): the messages are hidden,
+ * not deleted. The server censors rude words before anyone sees them.
  */
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { CHAT_MAX_LENGTH, type ChatMessage } from '@gir/shared';
 import { UserLink } from '../../components/ui/UserLink';
+import { Switch } from '../account/SettingsControls';
 import { useMountedRef } from './useMountedRef';
 import styles from './Chat.module.css';
 
@@ -16,12 +19,16 @@ export function Chat(props: {
   messages: readonly ChatMessage[];
   /** Players may read and write; spectators get a note instead. */
   canChat: boolean;
+  /** The player's chat preference: off shows a note instead of the messages. */
+  enabled: boolean;
+  onToggle(on: boolean): void;
   send(text: string): Promise<string | null>;
   disabled?: boolean;
   className?: string;
 }) {
-  const { messages, canChat, send, disabled, className } = props;
+  const { messages, canChat, enabled, onToggle, send, disabled, className } = props;
   const inputId = useId();
+  const switchId = useId();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +40,7 @@ export function Chat(props: {
   useLayoutEffect(() => {
     const el = listRef.current;
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [messages, canChat]);
+  }, [messages, canChat, enabled]);
 
   const submit = async (raw: string, fromInput: boolean) => {
     const msg = raw.trim();
@@ -64,9 +71,21 @@ export function Chat(props: {
 
   return (
     <section className={`${styles.chat} ${className ?? ''}`} aria-label="Chat">
-      <h2 className={styles.title}>Chat</h2>
+      <div className={styles.head}>
+        <h2 className={styles.title}>Chat</h2>
+        {canChat && (
+          <span className={styles.toggle} title={enabled ? 'Turn chat off in your games' : 'Turn chat on'}>
+            <label className="visually-hidden" htmlFor={switchId}>
+              Show chat
+            </label>
+            <Switch id={switchId} checked={enabled} onChange={onToggle} />
+          </span>
+        )}
+      </div>
       {!canChat ? (
         <p className={styles.note}>Chat is only visible to the players.</p>
+      ) : !enabled ? (
+        <p className={styles.note}>Chat is off. Messages in your games are hidden until you turn it back on.</p>
       ) : (
         <>
           <ol

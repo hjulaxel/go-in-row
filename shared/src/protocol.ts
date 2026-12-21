@@ -57,6 +57,8 @@ export interface Preferences {
   highlightLastMove: boolean;
   /** Real-time games: pick your next move while the opponent is to move; it is played as soon as they move. */
   premoves: boolean;
+  /** Show the players' chat in your games. Off hides every message (they're kept) and the input. */
+  chat: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -67,6 +69,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   browserNotifications: true,
   highlightLastMove: true,
   premoves: true,
+  chat: true,
 };
 
 /** The signed-in (or guest) user, as seen by themselves. */

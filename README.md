@@ -33,6 +33,8 @@ lessons — with a Lichess-style look.
 - **Analysis board** — variations, threat overlay (winning points, stones in
   atari), local engine evaluation in a Web Worker, import/export, shareable
   links.
+- **Game review** — after a game the engine checks every move, marks missed
+  wins, allowed fives and blunders, and shows a graph of the game.
 - **Learn** — complete illustrated rules, an interactive tutorial, FAQ.
 
 ## Rules in short

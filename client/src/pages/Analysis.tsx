@@ -3,6 +3,7 @@
  *   /analysis                    empty board
  *   /analysis?moves=G7,H8&ply=1  a line from a share link (optional setup: black=, white=, turn=)
  *   /analysis/:gameId            a finished game, loaded from GET /api/games/:id
+ *   /analysis/:gameId?review=1   …with the game review starting by itself
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -16,7 +17,7 @@ import styles from '../features/analysis/Analysis.module.css';
 export default function Analysis() {
   const { gameId } = useParams();
   const { search } = useLocation();
-  if (gameId) return <GameAnalysis key={gameId} gameId={gameId} />;
+  if (gameId) return <GameAnalysis key={gameId} gameId={gameId} autoReview={new URLSearchParams(search).get('review') === '1'} />;
   return <LinkAnalysis key={search} search={search} />;
 }
 
@@ -27,7 +28,7 @@ function LinkAnalysis({ search }: { search: string }) {
 
 type LoadState = { kind: 'loading' } | { kind: 'error'; message: string; notFound: boolean } | { kind: 'ready'; game: GameView };
 
-function GameAnalysis({ gameId }: { gameId: string }) {
+function GameAnalysis({ gameId, autoReview }: { gameId: string; autoReview: boolean }) {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
@@ -84,10 +85,10 @@ function GameAnalysis({ gameId }: { gameId: string }) {
       </Problem>
     );
   }
-  return <ReadyGame game={game} />;
+  return <ReadyGame game={game} autoReview={autoReview} />;
 }
 
-function ReadyGame({ game }: { game: GameView }) {
+function ReadyGame({ game, autoReview }: { game: GameView; autoReview: boolean }) {
   const initial = useMemo<AnalysisStart>(() => {
     // Finished games are always legal; keep the legal prefix just in case.
     const { error } = replay(game.moves);
@@ -100,7 +101,7 @@ function ReadyGame({ game }: { game: GameView }) {
       warning: error ? `Move ${error.ply + 1} (${error.move}) of this game could not be replayed.` : null,
     };
   }, [game]);
-  return <AnalysisBoard initial={initial} game={game} />;
+  return <AnalysisBoard initial={initial} game={game} autoReview={autoReview} />;
 }
 
 function Problem({ title, text, children }: { title: string; text: string; children: ReactNode }) {

@@ -23,6 +23,7 @@ describe('parsePreferencesPatch', () => {
       browserNotifications: false,
       highlightLastMove: false,
       premoves: false,
+      chat: false,
     };
     expect(parsePreferencesPatch(patch)).toEqual(patch);
     expect(parsePreferencesPatch({})).toEqual({});

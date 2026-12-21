@@ -4,6 +4,7 @@
  */
 import { BIO_MAX_LENGTH, isBoardTheme, type ConfirmMoves, type Preferences, type PreferencesPatch } from '@gir/shared';
 import { badRequest, notFound } from '../lib/http';
+import { hasBadWords } from '../lib/wordFilter';
 
 const CONFIRM_MOVES: readonly ConfirmMoves[] = ['never', 'correspondence', 'always'];
 
@@ -25,6 +26,7 @@ const PREFERENCE_VALIDATORS: { [K in keyof Preferences]-?: (v: unknown) => v is 
   browserNotifications: isBoolean,
   highlightLastMove: isBoolean,
   premoves: isBoolean,
+  chat: isBoolean,
 };
 
 /** Validate a PATCH /api/me/preferences body. Unknown keys and wrong types are rejected. */
@@ -42,7 +44,8 @@ export function parsePreferencesPatch(body: unknown): PreferencesPatch {
 
 /**
  * Normalize a bio: unify line endings, drop control characters, collapse runs
- * of blank lines and trim. Rejects non-strings and texts over BIO_MAX_LENGTH.
+ * of blank lines and trim. Rejects non-strings, texts over BIO_MAX_LENGTH and
+ * texts with a word players may not use (lib/wordFilter.ts).
  */
 export function normalizeBio(raw: unknown): string {
   if (typeof raw !== 'string') throw badRequest('The bio must be text.');
@@ -54,6 +57,7 @@ export function normalizeBio(raw: unknown): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   if (text.length > BIO_MAX_LENGTH) throw badRequest(`Your bio can be at most ${BIO_MAX_LENGTH} characters.`);
+  if (hasBadWords(text)) throw badRequest('Your bio contains a word that isn’t allowed here.');
   return text;
 }
 

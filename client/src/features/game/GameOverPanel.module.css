@@ -94,6 +94,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* An odd one out at the end takes the whole row. */
+.links > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 @keyframes appear {
   from {
     opacity: 0;

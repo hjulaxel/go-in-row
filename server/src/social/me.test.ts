@@ -87,6 +87,16 @@ describe('PATCH /api/me/preferences', () => {
     expect((await c.session()).preferences).toMatchObject({ sound: false, confirmMoves: 'always', premoves: false });
   });
 
+  it('reads chat as on for rows stored before the setting existed, and saves it', async () => {
+    const c = await srv.client();
+    await db.query(`UPDATE users SET preferences = '{"premoves":false}'::jsonb WHERE id = $1`, [c.me.id]);
+    expect((await c.session()).preferences).toEqual({ ...DEFAULT_PREFERENCES, premoves: false, chat: true });
+    const res = await c.patch<SessionResponse>('/api/me/preferences', { chat: false });
+    expect(res.user.preferences.chat).toBe(false);
+    expect((await c.session()).preferences).toMatchObject({ premoves: false, chat: false });
+    expect((await c.request('PATCH', '/api/me/preferences', { chat: 'off' })).status).toBe(400);
+  });
+
   it('requires a session', async () => {
     const anon = new TestClient(srv.url);
     expect((await anon.request('PATCH', '/api/me/preferences', { sound: false })).status).toBe(401);
@@ -117,6 +127,15 @@ describe('PATCH /api/me/profile', () => {
     expect((await c.request('PATCH', '/api/me/profile', { bio: 'x'.repeat(BIO_MAX_LENGTH + 1) })).status).toBe(400);
     expect((await c.request('PATCH', '/api/me/profile', { bio: 12 })).status).toBe(400);
     expect((await c.patch<UserProfile>('/api/me/profile', { bio: 'y'.repeat(BIO_MAX_LENGTH) })).bio).toHaveLength(BIO_MAX_LENGTH);
+  });
+
+  it('rejects bios with a rude word and keeps the old one', async () => {
+    const c = await account('BioRude');
+    await c.patch('/api/me/profile', { bio: 'Gå i rad since 2020.' });
+    const res = await c.request<{ error: string }>('PATCH', '/api/me/profile', { bio: 'I play like shit' });
+    expect(res.status).toBe(400);
+    expect(res.data.error).toMatch(/isn’t allowed/);
+    expect((await (await srv.client()).get<UserProfile>('/api/users/BioRude')).bio).toBe('Gå i rad since 2020.');
   });
 
   it('is forbidden for guests', async () => {

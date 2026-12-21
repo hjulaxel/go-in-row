@@ -1,14 +1,14 @@
 /**
  * Result panel shown once the game has ended: score and result sentence, the
  * viewer's rating change, and what to do next — rematch (offer, or accept the
- * opponent's offer), new opponent, play the computer again, analyse, download
- * the game record.
+ * opponent's offer), new opponent, play the computer again, review or analyse
+ * the game, download the game record.
  */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { opposite, type Ack, type Color, type GameAction, type GameView } from '@gir/shared';
 import { scoreLine } from '../../lib/format';
-import { IconArrowRight, IconCheck, IconClose, IconCpu, IconDownload, IconEye, IconPlus, IconRepeat, IconSearch } from './icons';
+import { IconArrowRight, IconChart, IconCheck, IconClose, IconCpu, IconDownload, IconEye, IconPlus, IconRepeat, IconSearch } from './icons';
 import { displayName, personalOutcome, ratingDiffLabel, resultDetail } from './logic';
 import { useMountedRef } from './useMountedRef';
 import styles from './GameOverPanel.module.css';
@@ -127,6 +127,11 @@ export function GameOverPanel(props: {
         {oppUser?.isBot && (
           <Link to={`/?computer=${encodeURIComponent(oppUser.username)}`} className="btn btn-ghost btn-sm">
             <IconCpu /> Play the computer
+          </Link>
+        )}
+        {view.moves.length > 1 && (
+          <Link to={`/analysis/${view.id}?review=1`} className="btn btn-ghost btn-sm" title="The engine checks every move of the game">
+            <IconChart /> Review
           </Link>
         )}
         {view.moves.length > 0 && (
