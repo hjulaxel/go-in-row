@@ -108,10 +108,9 @@
   font-variant-numeric: tabular-nums;
 }
 .ratingLabel {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.01em;
 }
 .actions {
   display: flex;
@@ -177,10 +176,9 @@
   margin: 0 0 18px;
 }
 .statGrid dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.01em;
 }
 .statGrid dd {
   margin: 0;

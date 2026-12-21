@@ -188,9 +188,8 @@
 }
 .toc h2 {
   margin: 0 16px 8px;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
   color: var(--text-muted);
 }
 .toc ol {
@@ -404,9 +403,8 @@
 }
 .kicker {
   margin: 0 0 4px;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.01em;
   color: var(--text-muted);
 }
 .steps {

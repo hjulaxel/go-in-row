@@ -94,9 +94,8 @@
 }
 .result {
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 12px;
+  letter-spacing: 0.01em;
+  font-size: 13px;
 }
 .win {
   color: var(--good-text);
