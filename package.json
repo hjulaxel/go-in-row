@@ -16,8 +16,9 @@
     "build": "npm run build -w server && npm run build -w client",
     "start": "node server/dist/index.js",
     "test": "vitest run",
-    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p client --noEmit",
-    "e2e": "node e2e/run.mjs"
+    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p client --noEmit && tsc -p tools --noEmit",
+    "e2e": "node e2e/run.mjs",
+    "puzzles:generate": "tsx tools/puzzles/generate.ts"
   },
   "engines": {
     "node": "22.x"
