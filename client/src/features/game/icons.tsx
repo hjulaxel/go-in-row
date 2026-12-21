@@ -115,3 +115,10 @@ export const IconInfinity = (p: IconProps) => (
     <path d="M8 8c-1.5-2-2.6-3-4-3a3 3 0 0 0 0 6c1.4 0 2.5-1 4-3Zm0 0c1.5 2 2.6 3 4 3a3 3 0 0 0 0-6c-1.4 0-2.5 1-4 3Z" />
   </Svg>
 );
+/** A small line chart: the game review's evaluation graph. */
+export const IconChart = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2 13.5h12" />
+    <path d="m2.5 10.5 3.2-3.5 2.8 2.5L13.5 3.5" />
+  </Svg>
+);

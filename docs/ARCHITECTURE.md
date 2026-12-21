@@ -412,10 +412,21 @@ Bot-related UI (the play-with-the-computer dialog, bot rows in the lobby, bot
 profiles, the analysis board's engine) follows the bot contract that the bot
 agent defines in docs/BOTS.md, and adapts when it changes.
 
+**Game review** (`features/analysis/review*.ts`, `useReview.ts`,
+`ReviewPanel.tsx`): the Review button after a game, or
+`/analysis/<gameId>?review=1`, runs the engine's public `analyze()` over every
+position in a second worker (`review.worker.ts`), so it never competes with
+the live engine panel. Each position gets two searches, depth 7 and depth 6
+(`multiPv: 1`, capped at 1.5 s and 0.7 s). Scores swing with the side to move
+at the leaves, so a move is judged by comparing the deep score before it with
+the shallow score after it (the same horizon). The rules for marks (missed
+win, allowed five, ??, ?, ?!) are in `review.ts`. Finished reviews are kept in
+localStorage (last 20 games).
+
 Cross-area entry points are URLs, not imports:
 `/?create=1` (create-game dialog), `/?computer=1` or `/?computer=<botname>`,
 `/?challenge=<username>` (challenge a player), `/?friend=1` (play with a friend
-via link), `/analysis/<gameId>`, `/analysis?moves=G7,H8,…`, `/game/<id>`,
+via link), `/analysis/<gameId>` (`?review=1` starts the game review), `/analysis?moves=G7,H8,…`, `/game/<id>`,
 `/@/<username>`, `/challenge/<id>`.
 
 Styling: component CSS modules + the global classes in `global.css`

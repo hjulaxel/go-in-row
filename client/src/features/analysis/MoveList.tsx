@@ -6,8 +6,16 @@
  */
 import { memo, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { toCoord, type Color } from '@gir/shared';
+import { KIND_LABELS, type Glyph, type MoveKind } from './review';
 import { moveLabel, moveNumbering, pathKey, type Path, type TreeNode } from './tree';
 import styles from './Analysis.module.css';
+import reviewStyles from './Review.module.css';
+
+/** A game review's mark on a move. */
+export interface MoveMark {
+  glyph: Glyph;
+  kind: MoveKind;
+}
 
 export interface MoveListProps {
   root: TreeNode;
@@ -16,9 +24,11 @@ export interface MoveListProps {
   onMenu: (path: Path, at: { x: number; y: number }) => void;
   /** Shown after the last main-line move (e.g. "1–0 · Black wins with five in a row"). */
   result: string | null;
+  /** Review marks by pathKey of the move's node. */
+  marks?: ReadonlyMap<string, MoveMark>;
 }
 
-export const MoveList = memo(function MoveList({ root, current, onSelect, onMenu, result }: MoveListProps) {
+export const MoveList = memo(function MoveList({ root, current, onSelect, onMenu, result, marks }: MoveListProps) {
   const ref = useRef<HTMLDivElement>(null);
   const currentKey = pathKey(current);
   const rootToMove = root.position.toMove;
@@ -42,6 +52,8 @@ export const MoveList = memo(function MoveList({ root, current, onSelect, onMenu
     const key = pathKey(path);
     const active = key === currentKey;
     const { number, color } = moveNumbering(node.position.ply, rootToMove);
+    const mark = marks?.get(key);
+    const tagged = mark && (mark.kind === 'missedWin' || mark.kind === 'allowedFive');
     return (
       <button
         key={key}
@@ -49,7 +61,7 @@ export const MoveList = memo(function MoveList({ root, current, onSelect, onMenu
         className={`${cls} ${active ? styles.moveActive : ''}`}
         data-active={active ? 'true' : undefined}
         aria-current={active ? 'true' : undefined}
-        aria-label={`${variation ? 'Variation, ' : ''}move ${number}, ${colorName(color)} ${toCoord(node.move!, node.position.size)}`}
+        aria-label={`${variation ? 'Variation, ' : ''}move ${number}, ${colorName(color)} ${toCoord(node.move!, node.position.size)}${mark ? `, ${KIND_LABELS[mark.kind].one.toLowerCase()}` : ''}`}
         tabIndex={-1}
         onClick={() => onSelect(path)}
         onContextMenu={(e: MouseEvent) => {
@@ -58,6 +70,12 @@ export const MoveList = memo(function MoveList({ root, current, onSelect, onMenu
         }}
       >
         {label}
+        {mark && (
+          <span className={reviewStyles[mark.kind]} aria-hidden="true">
+            <span className={reviewStyles.moveGlyph}>{mark.glyph}</span>
+            {tagged && <span className={reviewStyles.moveTag}>{KIND_LABELS[mark.kind].one.toLowerCase()}</span>}
+          </span>
+        )}
       </button>
     );
   };

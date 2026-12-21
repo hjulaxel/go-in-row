@@ -30,10 +30,12 @@ import { EvalBar } from './EvalBar';
 import { GameHeader, ImportedHeader } from './GameHeader';
 import { IconFirst, IconLast, IconMenu, IconNext, IconPrev } from './icons';
 import { MoveInput } from './MoveInput';
-import { MoveList } from './MoveList';
+import { MoveList, type MoveMark } from './MoveList';
 import { MoveMenu } from './MoveMenu';
 import { RecordPanel } from './RecordPanel';
 import { rootFromSetup, type AnalysisStart } from './record';
+import { blackChances, positionScore, reviewMoves } from './review';
+import { ReviewPanel } from './ReviewPanel';
 import { applyTool, SetupPanel, type SetupDraft } from './SetupPanel';
 import { NO_THREATS, threatOverlay, threatsOf, type Threats } from './threats';
 import {
@@ -43,8 +45,10 @@ import {
   isMainline,
   isPrefix,
   mainlinePath,
+  moveNumbering,
   nodeAt,
   nodesAlong,
+  pathKey,
   playAt,
   playLine,
   promote,
@@ -54,6 +58,7 @@ import {
   type TreeNode,
 } from './tree';
 import { useEngine } from './useEngine';
+import { useReview } from './useReview';
 import { useStoredFlag } from './useStoredFlag';
 import styles from './Analysis.module.css';
 
@@ -74,7 +79,14 @@ function soundFor(pos: Position): 'end' | 'capture' | 'move' {
   return pos.outcome ? 'end' : pos.lastCaptured.length ? 'capture' : 'move';
 }
 
-export function AnalysisBoard(props: { initial: AnalysisStart; game?: GameView | null }) {
+const NO_MOVES: readonly number[] = [];
+
+export function AnalysisBoard(props: {
+  initial: AnalysisStart;
+  game?: GameView | null;
+  /** Start the game review on opening (when it isn't stored already). */
+  autoReview?: boolean;
+}) {
   const prefs = usePreferences();
   const toast = useToast();
 
@@ -113,6 +125,31 @@ export function AnalysisBoard(props: { initial: AnalysisStart; game?: GameView |
       : null;
   const barStale = !pos.outcome && !freshResult;
 
+  // Game review: only for a finished game loaded from the server, on its own moves.
+  const reviewable = !!game && game.status === 'finished' && props.initial.moves.length >= 2;
+  const review = useReview(reviewable ? game!.id : null, reviewable ? props.initial.moves : NO_MOVES, !!props.autoReview);
+  const reviewed = useMemo(() => reviewMoves(review.positions, review.moves, review.evals), [review.positions, review.moves, review.evals]);
+  const reviewMarks = useMemo(() => {
+    const out = new Map<string, MoveMark>();
+    for (const m of reviewed) if (m.judgement) out.set(pathKey(review.moves.slice(0, m.ply)), { glyph: m.judgement.glyph, kind: m.judgement.kind });
+    return out;
+  }, [reviewed, review.moves]);
+  const chances = useMemo(() => blackChances(review.positions, review.evals), [review.positions, review.evals]);
+  const reviewTips = useMemo(
+    () =>
+      review.positions.map((p, k) => {
+        const e = review.evals[k];
+        const s = e ? positionScore(e) : null;
+        const score = p.outcome ? outcomeView(p.outcome.winner).text : s !== null ? evalView(s, p.toMove).text : '…';
+        if (k === 0) return `Start · ${score}`;
+        const { number, color } = moveNumbering(k, 'black');
+        return `${number}${color === 'black' ? '.' : '…'} ${toCoord(review.moves[k - 1], size)} · ${score}`;
+      }),
+    [review.positions, review.evals, review.moves, size],
+  );
+  const reviewPly = reviewable && isPrefix(path, review.moves) ? path.length : null;
+  const judged = reviewPly ? (reviewed[reviewPly - 1]?.judgement ?? null) : null;
+
   usePageTitle(game ? `Analysis: ${playerName(game.black.user)} vs ${playerName(game.white.user)}` : 'Analysis board');
 
   // Illegal-move messages fade after a few seconds.
@@ -132,6 +169,21 @@ export function AnalysisBoard(props: { initial: AnalysisStart; game?: GameView |
       setIllegal(null);
     },
     [setTree],
+  );
+
+  /** Go to the position after `ply` moves of the reviewed game, putting its moves back if they were deleted. */
+  const gotoPly = useCallback(
+    (ply: number) => {
+      const target = review.moves.slice(0, ply);
+      const t = treeRef.current;
+      if (nodeAt(t.root, target)) {
+        goto(target);
+        return;
+      }
+      const r = playLine(t.root, [], target);
+      setTree({ root: r.root, path: r.path });
+    },
+    [goto, review.moves, setTree],
   );
 
   const navigate = useCallback(
@@ -308,7 +360,14 @@ export function AnalysisBoard(props: { initial: AnalysisStart; game?: GameView |
 
   const parentBoard = nodes.length > 1 ? nodes[nodes.length - 2].position.board : null;
   const fading = parentBoard && pos.lastCaptured.length ? pos.lastCaptured.map((idx) => ({ idx, stone: parentBoard[idx] as 1 | 2 })) : undefined;
-  const hints = engineOn && !edit && freshResult?.best != null && !pos.outcome ? [{ idx: freshResult.best, color: 'var(--accent)' }] : undefined;
+  const hints = useMemo(() => {
+    if (edit) return undefined;
+    const out: { idx: number; color: string }[] = [];
+    // The review's better move for the move just played.
+    if (judged?.better != null && pos.board[judged.better] === 0) out.push({ idx: judged.better, color: 'var(--good)' });
+    if (engineOn && freshResult?.best != null && !pos.outcome && freshResult.best !== judged?.better) out.push({ idx: freshResult.best, color: 'var(--accent)' });
+    return out.length ? out : undefined;
+  }, [edit, judged, pos, engineOn, freshResult]);
 
   const mainResult = useMemo(() => {
     const ml = mainlinePath(root);
@@ -450,8 +509,12 @@ export function AnalysisBoard(props: { initial: AnalysisStart; game?: GameView |
                 onPlayLine={playMoves}
               />
 
+              {reviewable && game && (
+                <ReviewPanel review={review} game={game} reviewed={reviewed} chances={chances} tips={reviewTips} currentPly={reviewPly} onGoto={gotoPly} />
+              )}
+
               <section className={`box ${styles.movesBox}`} aria-label="Move list">
-                <MoveList root={root} current={path} onSelect={goto} onMenu={openMenu} result={mainResult} />
+                <MoveList root={root} current={path} onSelect={goto} onMenu={openMenu} result={mainResult} marks={reviewable ? reviewMarks : undefined} />
                 <div className={styles.controls}>
                   <button type="button" className={`btn btn-ghost ${styles.navBtn}`} onClick={() => navigate('first')} disabled={!path.length} aria-label="First position" title="First position (↑)">
                     <IconFirst />
