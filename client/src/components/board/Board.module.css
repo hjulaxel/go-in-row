@@ -162,10 +162,10 @@
 .board[data-theme='midnight'] .stoneBlack { stroke: rgba(170, 192, 236, 0.55); stroke-width: 0.03; }
 
 /*
- * Legacy: the versions of the game from before this site, "Gå i rad" in Python
- * (2020 with pygame, 2021 with tkinter) and Go In Row in Java (2023). Flat
- * colours, black 1 px lines and square corners, taken from their code and
- * images; their geometry is in Board.tsx (LOOKS).
+ * Legacy: the earlier versions of the game, "Gå i rad" in Python (2020 with
+ * pygame, 2021 with tkinter), Go In Row in Java (2023) and the first web version
+ * (2026). Flat colours and thin lines, taken from their code and images; their
+ * geometry is in Board.tsx (LOOKS).
  */
 .board[data-theme^='legacy'] {
   --board-ink: #000;
@@ -187,6 +187,10 @@
 .board[data-theme='legacy2021'] .coords text { font-family: 'Segoe UI', Tahoma, system-ui, sans-serif; font-weight: 400; font-size: 0.32px; }
 .board[data-theme='legacy2023'] { --board-bg: #dcb35c; }
 .board[data-theme='legacy2023'] .lines line { stroke-width: 0.031; }
+.board[data-theme='legacy2026'] { --board-bg: #deb887; border-radius: 1.3%; }
+.board[data-theme='legacy2026'] .lines line { stroke: #8b6b43; stroke-width: 0.043; }
+.board[data-theme='legacy2026'] .stoneBlack { fill: #14161c; }
+.board[data-theme='legacy2026'] .stoneWhite { fill: #f4f1e8; stroke: rgba(0, 0, 0, 0.55); stroke-width: 0.021; }
 
 .surface {
   fill: var(--board-bg);

@@ -162,6 +162,16 @@ const LOOKS: Partial<Record<BoardTheme, Look>> = {
     hoshiR: 0,
     litFromBelow: true,
   },
+  // The first web version, as of 22 July 2026: 46.6 px squares with 2 px lines
+  // between them, stones 72% of a square, a 6 px wooden frame.
+  legacy2026: {
+    margin: { coords: null, plain: [0.65, 0.65] },
+    labelAt: 0,
+    stoneR: 16 / 46.6,
+    grid: 'squares',
+    hoshi: () => [],
+    hoshiR: 0,
+  },
 };
 
 export const Board = memo(function Board(props: BoardProps) {

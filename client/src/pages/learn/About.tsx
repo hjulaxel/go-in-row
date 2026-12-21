@@ -15,6 +15,8 @@ const ART: SetupSpec = { size: 5, black: 'B2 C3 D4 B4', white: 'C2 D3 C4 E5' };
 const ERA_POSITION: SetupSpec = { size: 9, black: 'C3 D4 E5 E3 F6', white: 'D5 E4 F4 D3 G7' };
 
 interface TimelineEvent {
+  /** v1, v2, … */
+  version: string;
   when: string;
   title: string;
   /** Who made this version. */
@@ -28,6 +30,7 @@ interface TimelineEvent {
 
 const TIMELINE: TimelineEvent[] = [
   {
+    version: 'v1',
     when: 'October 2020',
     title: 'Gå i rad',
     by: 'Axel Hagerud',
@@ -41,6 +44,7 @@ const TIMELINE: TimelineEvent[] = [
     theme: 'legacy2020',
   },
   {
+    version: 'v2',
     when: '2021–2022',
     title: 'Gå i rad 2.0',
     by: 'Axel Hagerud',
@@ -53,6 +57,7 @@ const TIMELINE: TimelineEvent[] = [
     theme: 'legacy2021',
   },
   {
+    version: 'v3',
     when: 'January 2023',
     title: 'Go In Row, in Java',
     by: 'Axel Hagerud and Erik Edblom',
@@ -66,34 +71,38 @@ const TIMELINE: TimelineEvent[] = [
     theme: 'legacy2023',
   },
   {
-    when: '2026',
+    version: 'v4',
+    when: 'January 2026',
     title: 'Go in Row',
     by: 'Axel Hagerud and Erik Edblom',
-    text: <>The fourth version is vibe-coded: written mostly with AI coding assistants, and played in the browser.</>,
+    text: <>The first version in the browser, and the first to be vibe-coded: written mostly with AI coding assistants.</>,
     milestones: [
       {
         when: 'January',
-        text: <>The first web version goes live on 24 January, and Erik writes its first bots: a minimax search and a reinforcement-learning experiment.</>,
+        text: <>It goes live on 24 January, and Erik writes its first bots: a minimax search and a reinforcement-learning experiment.</>,
       },
       {
         when: 'March–April',
-        text: <>Stronger bots: a second one from Erik, an engine based on KataGomo, and a setup for playing a neural network against an alpha-beta search.</>,
+        text: <>Stronger bots: a second one from Erik, and a setup for playing a neural network against an alpha-beta search.</>,
       },
       {
         when: 'July',
         text: <>A flat redesign inspired by Lichess and OGS, with resign, draw offers and takebacks. The source is published under the MIT license.</>,
       },
-      {
-        when: 'December',
-        text: (
-          <>
-            Version 2, a complete rewrite: accounts and ratings, a live lobby, real-time and correspondence games, friends and notifications,
-            an analysis board with a local engine, and these learning pages. Because the community is small, a few computer players (always
-            marked <span className="badge badge-bot">Bot</span>) keep the lobby busy so there is always someone to play.
-          </>
-        ),
-      },
     ],
+    theme: 'legacy2026',
+  },
+  {
+    version: 'v5',
+    when: 'December 2026',
+    title: 'Go in Row, rewritten',
+    by: 'Axel Hagerud and Erik Edblom',
+    text: (
+      <>
+        A complete rewrite, and the version you are using now: accounts and ratings, a live lobby, real-time and correspondence games,
+        friends and notifications, an analysis board with a local engine, these learning pages, and Goirator.
+      </>
+    ),
     theme: 'wood',
   },
 ];
@@ -108,7 +117,7 @@ export default function About() {
           <MiniDiagram setup={ART} className={styles.aboutArt} />
           <div>
             <h1>
-              About Go in Row <span className={`badge badge-casual ${styles.version}`}>Version 2</span>
+              About Go in Row <span className={`badge badge-casual ${styles.version}`}>v5</span>
             </h1>
             <p className="muted">A small board game with a twist, played online.</p>
           </div>
@@ -116,11 +125,8 @@ export default function About() {
 
         <h2>The game</h2>
         <p>
-          Go in Row is an original game created by Axel Hagerud and Erik Edblom. Axel made the first two versions, and from the third on they
-          have made it together. It takes the goal of <strong>five in a row</strong> and adds the capturing rule of <strong>Go</strong>:
-          surround a stone or group and it leaves the board. Lines can be broken, holes can’t always be refilled, and an “unstoppable” four
-          can suddenly collapse. The rules fit on a single page — read them <Link to="/learn/rules">here</Link>, or learn by playing in the{' '}
-          <Link to="/learn/tutorial">tutorial</Link>.
+          Go in Row is an original game created by Axel Hagerud and Erik Edblom. It takes the goal of <strong>five in a row</strong> and adds
+          the capturing rule of <strong>Go</strong>: surround a stone or group and it leaves the board.
         </p>
 
         <h2>Inspirations</h2>
@@ -131,10 +137,6 @@ export default function About() {
           <li>
             <strong>Gomoku</strong> (five in a row) — for the race to five and the art of threats and blocks.
           </li>
-          <li>
-            <strong>Lichess</strong> — the free, open-source chess server whose clean design and player-first spirit this site follows, and
-            online Go servers for ideas like correspondence play and analysis tools.
-          </li>
         </ul>
 
         <h2>Timeline</h2>
@@ -144,10 +146,12 @@ export default function About() {
         </p>
         <ol className={styles.timeline}>
           {TIMELINE.map((e) => (
-            <li key={e.when} className={styles.event}>
+            <li key={e.version} className={styles.event}>
               <div className={styles.eventBody}>
                 <p className={styles.when}>{e.when}</p>
-                <h3 className={styles.eventTitle}>{e.title}</h3>
+                <h3 className={styles.eventTitle}>
+                  {e.version}: {e.title}
+                </h3>
                 <p className={styles.eventBy}>By {e.by}</p>
                 <p>{e.text}</p>
                 {e.milestones && (
@@ -164,6 +168,19 @@ export default function About() {
             </li>
           ))}
         </ol>
+
+        <h2>Goirator</h2>
+        <p>
+          Goirator is Go in Row’s own neural network. It learned the game by playing 4.66 million games against itself, and before each move
+          it combines what the network suggests with a search through the most promising replies. The name is as old as the game: the first
+          two versions were kept in folders called Gåirator 1.0 and 2.0.
+        </p>
+        <p>
+          It comes in four strengths, each taken from a later point in its training: <strong>Goirator-nano</strong>,{' '}
+          <strong>Goirator-micro</strong>, <strong>Goirator-mini</strong> and the full <strong>Goirator</strong>, one of the two strongest
+          bots on the site. <Link to="/?computer=Goirator">Play against it</Link>, or see{' '}
+          <Link to="/@/Goirator">its rating and games</Link>.
+        </p>
 
         <h2>Open source</h2>
         <p>

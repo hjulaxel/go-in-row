@@ -39,9 +39,10 @@ export const AVATAR_MAX_BYTES = 256 * 1024;
 export const AVATAR_MAX_DIMENSION = 1024;
 export const AVATAR_UPLOAD_SIZE = 256;
 
-/** Board looks, in the order the Settings page shows them. The legacy ones copy the versions of the game from before this site. */
+/** Board looks, in the order the Settings page shows them. The legacy ones copy the earlier versions of the game. */
 export const BOARD_THEMES = [
   'wood', 'kaya', 'walnut', 'sakura', 'paper', 'diagram', 'midnight', 'legacy2020', 'legacy2021', 'legacy2023',
+  'legacy2026',
 ] as const;
 export type BoardTheme = (typeof BOARD_THEMES)[number];
 export const isBoardTheme = (v: unknown): v is BoardTheme => typeof v === 'string' && (BOARD_THEMES as readonly string[]).includes(v);

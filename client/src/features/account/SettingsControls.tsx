@@ -68,6 +68,7 @@ const THEME_LABELS: Record<BoardTheme, string> = {
   legacy2020: 'Legacy 2020',
   legacy2021: 'Legacy 2021',
   legacy2023: 'Legacy 2023',
+  legacy2026: 'Legacy 2026',
 };
 const THEMES = BOARD_THEMES.map((value) => ({ value, label: THEME_LABELS[value] }));
 
