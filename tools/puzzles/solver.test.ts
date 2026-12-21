@@ -21,7 +21,9 @@ describe('SolverBoard mirrors the rules engine', () => {
       const area = 3 + Math.floor(rnd() * 5);
       const lo = 6 - Math.floor(area / 2);
       for (let ply = 0; ply < 140 && !pos.outcome; ply++) {
-        for (let i = 0; i < CELLS; i++) expect(b.isLegal(i)).toBe(isLegal(pos, i));
+        // One comparison per ply: a per-point expect() made this test slow under load.
+        const mismatch = [...Array(CELLS).keys()].find((i) => b.isLegal(i) !== isLegal(pos, i));
+        expect(mismatch, `legality differs at ${mismatch}`).toBeUndefined();
         const x = lo + Math.floor(rnd() * area);
         const y = lo + Math.floor(rnd() * area);
         let idx = y * 13 + x;
