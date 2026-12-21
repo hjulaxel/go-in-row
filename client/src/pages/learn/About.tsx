@@ -17,6 +17,8 @@ const ERA_POSITION: SetupSpec = { size: 9, black: 'C3 D4 E5 E3 F6', white: 'D5 E
 interface TimelineEvent {
   when: string;
   title: string;
+  /** Who made this version. */
+  by: string;
   text: ReactNode;
   /** Steps within this version, oldest first. */
   milestones?: { when: string; text: ReactNode }[];
@@ -28,6 +30,7 @@ const TIMELINE: TimelineEvent[] = [
   {
     when: 'October 2020',
     title: 'Gå i rad',
+    by: 'Axel Hagerud',
     text: (
       <>
         The first version, written in Python with pygame: two players taking turns at one computer on a 13×13 board. The rules were
@@ -40,6 +43,7 @@ const TIMELINE: TimelineEvent[] = [
   {
     when: '2021–2022',
     title: 'Gå i rad 2.0',
+    by: 'Axel Hagerud',
     text: (
       <>
         A rewrite with tkinter, and a computer to play against. It chose a random legal move but never missed a win or a capture. A clock
@@ -51,6 +55,7 @@ const TIMELINE: TimelineEvent[] = [
   {
     when: 'January 2023',
     title: 'Go In Row, in Java',
+    by: 'Axel Hagerud and Erik Edblom',
     text: (
       <>
         A desktop program and a game server for it to connect to, and the first version with the English name. You logged in, posted a
@@ -63,6 +68,7 @@ const TIMELINE: TimelineEvent[] = [
   {
     when: '2026',
     title: 'Go in Row',
+    by: 'Axel Hagerud and Erik Edblom',
     text: <>The fourth version is vibe-coded: written mostly with AI coding assistants, and played in the browser.</>,
     milestones: [
       {
@@ -110,10 +116,11 @@ export default function About() {
 
         <h2>The game</h2>
         <p>
-          Go in Row is an original game created by the author of this site. It takes the goal of <strong>five in a row</strong> and adds the
-          capturing rule of <strong>Go</strong>: surround a stone or group and it leaves the board. Lines can be broken, holes can’t always be
-          refilled, and an “unstoppable” four can suddenly collapse. The rules fit on a single page — read them{' '}
-          <Link to="/learn/rules">here</Link>, or learn by playing in the <Link to="/learn/tutorial">tutorial</Link>.
+          Go in Row is an original game created by Axel Hagerud and Erik Edblom. Axel made the first two versions, and from the third on they
+          have made it together. It takes the goal of <strong>five in a row</strong> and adds the capturing rule of <strong>Go</strong>:
+          surround a stone or group and it leaves the board. Lines can be broken, holes can’t always be refilled, and an “unstoppable” four
+          can suddenly collapse. The rules fit on a single page — read them <Link to="/learn/rules">here</Link>, or learn by playing in the{' '}
+          <Link to="/learn/tutorial">tutorial</Link>.
         </p>
 
         <h2>Inspirations</h2>
@@ -141,6 +148,7 @@ export default function About() {
               <div className={styles.eventBody}>
                 <p className={styles.when}>{e.when}</p>
                 <h3 className={styles.eventTitle}>{e.title}</h3>
+                <p className={styles.eventBy}>By {e.by}</p>
                 <p>{e.text}</p>
                 {e.milestones && (
                   <ul className={styles.milestones}>

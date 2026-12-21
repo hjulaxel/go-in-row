@@ -627,8 +627,13 @@
   color: var(--text-muted);
 }
 .eventTitle {
-  margin: 2px 0 4px;
+  margin: 2px 0 0;
   color: var(--text-bright);
+}
+.eventBody .eventBy {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 .milestones {
   margin: 8px 0 0;
