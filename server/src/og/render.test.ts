@@ -103,11 +103,11 @@ describe('board pictures', () => {
     // A black stone off the winning line: dark.
     const [bx, by] = pointCentre(pt('G7'));
     expect(brightness(pixel(img, bx, by + 12))).toBeLessThan(60);
-    // The winning line, in the site's blue, between two of its stones.
+    // The winning line, in the site's accent (teal), between two of its stones.
     const [lx, ly] = pointCentre(pt('H7'));
     const [r, g, b] = pixel(img, lx + 22, ly);
-    expect(b).toBeGreaterThan(r + 80);
-    expect(b).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(r + 60);
+    expect(b).toBeGreaterThan(r + 60);
     // The last move's ring: light on a black stone, 0.2 of a step from its centre.
     const [mx, my] = pointCentre(pt('L7'));
     expect(brightness(pixel(img, mx, my - 8.8))).toBeGreaterThan(200);

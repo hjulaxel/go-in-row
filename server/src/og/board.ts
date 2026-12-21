@@ -24,15 +24,16 @@ const UNIT = 44;
 /** Board margin outside the outer lines, without coordinates (Board.tsx `m`). */
 const MARGIN = 0.6;
 
-const PAGE_BG = hex('#161512'); // --bg
-const PAGE_GLOW = hex('#2a2621'); // a little light behind the board
+const PAGE_BG = hex('#0b1416'); // --bg (dark scheme, the default)
+/** A little light behind the board, the colour of the page's top glow (--page-glow). */
+const PAGE_GLOW = hex('#0e272c');
 const WOOD = hex('#dcb35c');
 const INK = hex('#2b2116');
 const LINE_OPACITY = 0.85;
 /** Board.module.css draws lines 0.035 wide; a little heavier here, as previews are shown small. */
 const LINE_WIDTH = 0.04;
 const STONE_R = 0.47;
-const WIN = hex('#3692e7'); // --accent
+const WIN = hex('#5cc3d6'); // --board-win: --accent (dark scheme)
 const BLACK_STOPS = [
   [0, hex('#6e6e6e')],
   [0.45, hex('#262626')],
@@ -85,7 +86,7 @@ function drawEmpty(): Canvas {
   const edge = MARGIN * UNIT;
   const far = (SIZE - 1) * UNIT;
   const [x0, y0, x1, y1] = [GX - edge, GY - edge, GX + far + edge, GY + far + edge];
-  const corner = 0.18 * UNIT;
+  const corner = 3; // border-radius: 3px on the board's box
   c.shadow(x0, y0 + 3, x1, y1 + 3, corner, 14, SHADOW, 0.55); // box-shadow: 0 3px 14px rgba(0,0,0,.55)
   c.roundRect(x0, y0, x1, y1, corner, WOOD);
 
