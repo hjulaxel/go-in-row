@@ -16,6 +16,7 @@ import { onlineUserIds } from '../realtime/io';
 import { publicUsersById } from '../users/repo';
 import { getBrain, registerBrain } from './brain';
 import { createBuiltinBrain, shutdownBuiltinBrain } from './builtinBrain';
+import { createGorownetBrain, shutdownGorownetBrain } from './gorownetBrain';
 import { DEFAULT_KEEPER_TIMING, LobbyKeeper, type KeeperTiming } from './keeper';
 import { getHouseBot, isHouseBot, listHouseBots, seedRoster, setLobbyBotsEnabled } from './roster';
 import { botsRouter, resetComputerGameLimits } from './routes';
@@ -52,6 +53,7 @@ function envPaceScale(): Partial<RunnerTiming> {
 export async function registerBots(api: Router): Promise<void> {
   stopBots();
   registerBrain(createBuiltinBrain());
+  registerBrain(createGorownetBrain());
   await seedRoster();
   api.use(botsRouter());
 }
@@ -136,6 +138,7 @@ export function stopBots(): void {
   runner = null;
   keeper = null;
   void shutdownBuiltinBrain();
+  void shutdownGorownetBrain();
 }
 
 /** The running runner / keeper (tests and diagnostics). */

@@ -105,8 +105,8 @@ export const HOUSE_BOT_PROFILES: readonly HouseBotProfile[] = [
   {
     name: 'Tengen',
     level: 8,
-    description: 'Named after the centre point of the board. Plays its very best moves.',
-    brain: 'builtin',
+    description: 'Named after the centre point of the board. Powered by GoRowNet neural search.',
+    brain: 'gorownet',
     pacing: 'deliberate',
     greetings: ['Good luck. I will play my best.', 'Have a good game.'],
     farewells: ['Thank you for the game.', 'Good game.'],

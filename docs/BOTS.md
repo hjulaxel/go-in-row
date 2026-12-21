@@ -106,11 +106,24 @@ minutes; like everyone, only one real-time/unlimited game at a time.
 | 4 | Juniper | 3-ply, occasional slips |
 | 5 | Basalt | 4-ply, never misses a four |
 | 6 | Kestrel | up to 6-ply, small randomness |
-| 7 | Obsidian | up to 9-ply, almost no randomness |
-| 8 | Tengen | full strength within the time budget |
+| 7 | Obsidian | up to 9-ply, almost no randomness (`builtin`) |
+| 8 | Tengen | GoRowNet neural network (`gorownet_main.onnx`, 696k params) + PUCT MCTS on CPU (`gorownet`, with `builtin` fallback) |
 
 Each level beats the one below it clearly in bot-vs-bot games. Bots start
 at rating 800 + 160 × level and then earn their rating like everybody else.
+
+### The GoRowNet neural brain (`'gorownet'`)
+
+`gorownetBrain.ts` + `gorownetWorker.ts` run `server/models/gorownet_main.onnx`
+(2.7 MB, 696k params, trained on 4.66M self-play games with 22-plane features
+in `gorownetFeatures.ts` and PUCT MCTS in `gorownetMcts.ts`) on Railway's CPU
+via `onnxruntime-node` (~2 ms/eval on 1 CPU thread, no GPU service required).
+Its worker pool mirrors `builtinBrain.ts`: lazy start on the first request,
+10-minute idle retirement so Railway still sleeps, `AbortSignal` cancellation,
+and automatic fallback to `fallbackMove` (`builtin`) on any error or timeout.
+`server/build.mjs` bundles `dist/gorownet-worker.js` and copies
+`dist/models/gorownet_main.onnx`. Set `GOROWNET_WORKERS` (default 1, max 2) or
+`GOROWNET_MODEL_PATH` to override.
 
 ## The BotBrain interface
 
