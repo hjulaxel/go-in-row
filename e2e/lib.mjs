@@ -211,7 +211,8 @@ export async function pointPosition(board, coord) {
   if (!box) throw new Error('board not visible');
   const vb = (await board.getAttribute('viewBox')).split(/\s+/).map(Number);
   const W = vb[2];
-  const m = (W - (SIZE - 1)) / 2;
+  // The viewBox starts at minus the top/left margin (point A13 sits at the SVG origin).
+  const m = -vb[0];
   const scale = Math.min(box.width / W, box.height / vb[3]);
   const ox = box.x + (box.width - W * scale) / 2;
   const oy = box.y + (box.height - vb[3] * scale) / 2;

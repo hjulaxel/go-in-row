@@ -579,3 +579,71 @@
     display: none;
   }
 }
+
+/* Timeline on the about page: a line down the left, one dot per event,
+   and a small board in that version's own look where we have it. */
+.timeline {
+  list-style: none;
+  margin: 0 0 1em;
+  padding: 0 0 0 22px;
+  border-left: 2px solid var(--border);
+}
+.event {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding-bottom: 18px;
+}
+.timeline .event {
+  margin-bottom: 0;
+}
+.event:last-child {
+  padding-bottom: 0;
+}
+.event::before {
+  content: '';
+  position: absolute;
+  left: -30px;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+}
+.eventBody {
+  flex: 1;
+  min-width: 0;
+}
+.eventBody p {
+  margin: 0;
+}
+.when {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.eventTitle {
+  margin: 2px 0 4px;
+  color: var(--text-bright);
+}
+.milestones {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.milestones li {
+  margin-bottom: 0.3em;
+}
+.eventArt {
+  width: 84px;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+@media (max-width: 520px) {
+  .eventArt {
+    width: 64px;
+  }
+}

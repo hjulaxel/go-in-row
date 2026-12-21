@@ -161,6 +161,33 @@
 .board[data-theme='midnight'] .stoneShadow { fill: rgba(0, 0, 0, 0.5); }
 .board[data-theme='midnight'] .stoneBlack { stroke: rgba(170, 192, 236, 0.55); stroke-width: 0.03; }
 
+/*
+ * Legacy: the versions of the game from before this site, "Gå i rad" in Python
+ * (2020 with pygame, 2021 with tkinter) and Go In Row in Java (2023). Flat
+ * colours, black 1 px lines and square corners, taken from their code and
+ * images; their geometry is in Board.tsx (LOOKS).
+ */
+.board[data-theme^='legacy'] {
+  --board-ink: #000;
+  --board-line-opacity: 1;
+  border-radius: 0;
+}
+.board[data-theme^='legacy'] .stoneShadow { display: none; }
+.board[data-theme^='legacy'] .coords text { opacity: 1; }
+.board[data-theme='legacy2020'] { --board-bg: #f5e2c6; }
+.board[data-theme='legacy2020'] .lines line { stroke-width: 0.034; }
+.board[data-theme='legacy2020'] .stoneBlack { fill: #000; }
+.board[data-theme='legacy2020'] .stoneWhite { fill: #fff; }
+.board[data-theme='legacy2020'] .coords text { font-family: FreeSans, Helvetica, Arial, sans-serif; font-weight: 700; font-size: 0.56px; }
+.board[data-theme='legacy2021'] { --board-bg: #da9945; }
+.board[data-theme='legacy2021'] .lines line { stroke-width: 0.026; }
+.board[data-theme='legacy2021'] .stoneBlack { fill: #000; }
+.board[data-theme='legacy2021'] .stoneWhite { fill: #fff; stroke: #000; stroke-width: 0.026; }
+.board[data-theme='legacy2021'] .hoshi { stroke: #fff; stroke-width: 0.026; }
+.board[data-theme='legacy2021'] .coords text { font-family: 'Segoe UI', Tahoma, system-ui, sans-serif; font-weight: 400; font-size: 0.32px; }
+.board[data-theme='legacy2023'] { --board-bg: #dcb35c; }
+.board[data-theme='legacy2023'] .lines line { stroke-width: 0.031; }
+
 .surface {
   fill: var(--board-bg);
 }
