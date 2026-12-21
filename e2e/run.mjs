@@ -7,7 +7,7 @@
 //
 // Prints one PASS/FAIL line per scenario and exits non-zero if any failed.
 // Screenshots go to e2e/artifacts/e2e-*.png (failures: e2e-FAIL-*.png).
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   PASSWORD,
@@ -959,6 +959,77 @@ async function clocks(s) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Scenario 10: puzzles                                                */
+/* ------------------------------------------------------------------ */
+
+async function puzzles(s) {
+  const p = await s.person('pam');
+  const { puzzles: list } = JSON.parse(readFileSync(path.join(ROOT, 'client/src/features/puzzles/puzzles.json'), 'utf8'));
+  const board = () => p.page.locator('svg[role="img"][aria-label^="Puzzle board"]');
+  const progress = () => p.page.evaluate(() => JSON.parse(localStorage.getItem('gir.puzzles.v1') ?? 'null'));
+  const feedback = () => p.page.locator('[aria-live="polite"]').first().innerText();
+  const ready = async () => {
+    await board().waitFor({ timeout: 10_000 });
+    await sleep(900); // the opponent's last move is played in first
+  };
+
+  // The home page shows the puzzle of the day and links to it.
+  await p.page.goto('/');
+  const daily = p.page.getByRole('link', { name: /^Puzzle of the day:/ });
+  await daily.waitFor({ timeout: 10_000 });
+  const dailyTask = (await daily.getAttribute('aria-label')).replace('Puzzle of the day: ', '');
+  await daily.click();
+  await p.page.waitForURL(/\/puzzles\/daily$/);
+  await ready();
+  s.check((await p.page.getByText(dailyTask.replace(/ and defend$/, '')).count()) > 0, `the daily page shows the task from home ("${dailyTask}")`);
+
+  // A win in 2 by link: a wrong move, then the solution.
+  const puzzle = list.find((q) => q.kind === 'win' && q.winIn === 2);
+  const line = puzzle.line.split(' ');
+  const taken = new Set([...puzzle.moves.split(' '), ...line]);
+  const wrong = ['A1', 'N1', 'A13', 'N13', 'B2', 'M12'].find((c) => !taken.has(c));
+  await p.page.goto(`/puzzles/${puzzle.id}`);
+  await ready();
+  const t0 = Date.now();
+  await clickPoint(p.page, board(), wrong);
+  await waitUntil(async () => /Try again/.test(await feedback()), { timeout: 3000, msg: 'the wrong-move message' });
+  s.check((await feedback()).includes(wrong), `the message names the move (${(await feedback()).replace(/\n/g, ' ')})`);
+  const afterWrong = await progress();
+  s.check(afterWrong?.rating < 1200 && afterWrong?.played === 1, `a wrong first try costs rating at once (${afterWrong?.rating})`);
+  await s.shot(p, 'wrong');
+  await clickPoint(p.page, board(), line[0]);
+  await sleep(900); // the reply
+  await clickPoint(p.page, board(), line[2]);
+  await waitUntil(async () => /Solved/.test(await feedback()), { timeout: 3000, msg: 'the solved message' });
+  const sounds = await soundsSince(p.page, t0);
+  s.check(sounds.includes('error') && sounds.includes('win'), `sounds for the wrong move and the win (${sounds.join(', ')})`);
+  const solved = await progress();
+  s.check(solved.solved === 1 && solved.streak === 0 && solved.rating === afterWrong.rating, `solved with a mistake: counted, no streak, rating unchanged (${JSON.stringify({ solved: solved.solved, streak: solved.streak, rating: solved.rating })})`);
+  const analyse = p.page.getByRole('link', { name: 'Analyse' });
+  s.check(/^\/analysis\?moves=.*&ply=\d+$/.test((await analyse.getAttribute('href')) ?? ''), 'the Analyse link opens the analysis board at the puzzle position');
+  await s.shot(p, 'solved');
+
+  // The stream: stats, "Show solution", next puzzle.
+  await p.page.getByRole('link', { name: 'More puzzles' }).click();
+  await p.page.waitForURL(/\/puzzles$/);
+  await ready();
+  s.check(/\b1\s*Solved/i.test(await p.page.locator('main').innerText()), 'the stream shows one solved puzzle');
+  const firstPrompt = await p.page.locator('main p').first().innerText();
+  await p.page.getByRole('button', { name: 'Show solution' }).click();
+  await waitUntil(async () => /That’s the solution/.test(await feedback()), { timeout: 8000, msg: 'the solution to play out' });
+  await p.page.getByRole('button', { name: 'Next puzzle' }).click();
+  await ready();
+  const after = await progress();
+  s.check(after.played === 2 && after.streak === 0 && after.history.length === 2, `"Show solution" counts as played, not solved (${JSON.stringify({ played: after.played, solved: after.solved })})`);
+  s.check((await p.page.getByRole('button', { name: 'Show solution' }).count()) === 1, `"Next puzzle" opens a new puzzle (was: ${firstPrompt})`);
+  await s.shot(p, 'stream');
+
+  // Unknown ids say so.
+  await p.page.goto('/puzzles/zzzzzz');
+  await p.page.getByRole('heading', { name: 'Puzzle not found' }).waitFor({ timeout: 10_000 });
+}
+
+/* ------------------------------------------------------------------ */
 /* Scenario 8: premoves                                                */
 /* ------------------------------------------------------------------ */
 
@@ -1062,6 +1133,7 @@ const SCENARIOS = [
   { id: 6, title: 'Lobby liveliness (house bots) and watching', env: { HOUSE_BOTS: 'true' }, run: lobbyAndWatch, timeout: 120_000 },
   { id: 7, title: 'Clocks tick, first-move abort', env: { HOUSE_BOTS: 'false' }, run: clocks, timeout: 120_000 },
   { id: 8, title: 'Premoves: set, cancel, played on the reply, dropped when illegal or taken back', env: { HOUSE_BOTS: 'false' }, run: premoves, timeout: 90_000 },
+  { id: 10, title: 'Puzzles: daily on home, wrong move, solve, rating, stream', env: { HOUSE_BOTS: 'false' }, run: puzzles, timeout: 90_000 },
 ];
 
 function withTimeout(promise, ms, what) {

@@ -1,0 +1,350 @@
+/* Puzzles: the solving view, the puzzle pages and the home page's puzzle of the day. */
+
+/* ---------------- solving view ---------------- */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, min(680px, calc(100vh - 120px))) minmax(290px, 360px);
+  justify-content: center;
+  grid-template-areas:
+    'board head'
+    'board side';
+  grid-template-rows: auto 1fr;
+  gap: 14px 20px;
+  align-items: start;
+}
+.head {
+  grid-area: head;
+}
+.board {
+  grid-area: board;
+  width: 100%;
+}
+.side {
+  grid-area: side;
+}
+
+.kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.kicker a {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+.prompt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: var(--heading-weight);
+  line-height: 1.35;
+  color: var(--text-bright);
+}
+.prompt :global(.stone-icon) {
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.pips {
+  display: flex;
+  gap: 5px;
+  margin-top: 12px;
+}
+.pip {
+  flex: 1;
+  max-width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  transition: background-color 0.25s ease;
+}
+.pipDone {
+  background: var(--good);
+}
+
+.feedback {
+  min-height: 46px;
+}
+.feedback :global(.alert) {
+  margin: 0;
+}
+.hint,
+.good {
+  margin: 0;
+  padding: 10px 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.good {
+  color: var(--good-text);
+  font-weight: 500;
+}
+
+.success {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--good) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--good) 45%, transparent);
+  color: var(--good-text);
+  animation: pop 0.35s ease-out;
+}
+.success strong {
+  display: block;
+  font-size: 1.15rem;
+  color: var(--text-bright);
+}
+.success span {
+  font-size: 13.5px;
+}
+.check {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--good);
+}
+.check::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 7px;
+  width: 8px;
+  height: 15px;
+  border-right: 3px solid var(--on-primary);
+  border-bottom: 3px solid var(--on-primary);
+  transform: rotate(45deg);
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.02);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .success {
+    animation: none;
+  }
+  .pip {
+    transition: none;
+  }
+}
+
+.result {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--text);
+}
+.result strong {
+  color: var(--text-bright);
+  font-variant-numeric: tabular-nums;
+}
+.up,
+.down {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.up {
+  color: var(--good-text);
+}
+.down {
+  color: var(--bad-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.retryNote {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.moveInput {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 13px;
+}
+.meta > div {
+  display: contents;
+}
+.meta dt {
+  color: var(--text-muted);
+}
+.meta dd {
+  margin: 0;
+  color: var(--text);
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'board'
+      'side';
+    grid-template-rows: auto;
+    gap: 10px;
+  }
+  .board {
+    max-width: 560px;
+    justify-self: center;
+  }
+  .layout {
+    justify-content: stretch;
+  }
+  .prompt {
+    font-size: 1.05rem;
+  }
+}
+
+/* ---------------- stream page: stats and filter ---------------- */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+  text-align: center;
+}
+.stat {
+  padding: 8px 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.statValue {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-bright);
+}
+.statLabel {
+  display: block;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 13.5px;
+}
+.filter label {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.filter select {
+  flex: 1;
+  min-width: 0;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+/* ---------------- loading / not found ---------------- */
+
+.message {
+  max-width: 520px;
+  margin: 40px auto;
+  text-align: center;
+}
+
+/* ---------------- home: puzzle of the day ---------------- */
+
+.daily {
+  display: block;
+  padding: 14px;
+  color: var(--text);
+}
+.daily:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+.daily:hover .dailyTitle {
+  color: var(--accent-text);
+}
+.dailyHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.dailyTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-bright);
+}
+.dailyDone {
+  font-size: 12.5px;
+  color: var(--good-text);
+}
+.dailyBoard {
+  width: 100%;
+  max-width: 260px;
+  margin: 0 auto;
+}
+.dailyPrompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  color: var(--text);
+}

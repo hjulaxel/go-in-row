@@ -10,3 +10,4 @@ coverage/
 .vscode/
 .idea/
 e2e/artifacts/
+tools/puzzles/.cache/

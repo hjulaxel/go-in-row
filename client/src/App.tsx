@@ -9,6 +9,7 @@ const Watch = lazy(() => import('./pages/Watch'));
 const Challenge = lazy(() => import('./pages/Challenge'));
 const Game = lazy(() => import('./pages/Game'));
 const Analysis = lazy(() => import('./pages/Analysis'));
+const Puzzles = lazy(() => import('./pages/Puzzles'));
 const LearnIndex = lazy(() => import('./pages/learn/LearnIndex'));
 const Rules = lazy(() => import('./pages/learn/Rules'));
 const Tutorial = lazy(() => import('./pages/learn/Tutorial'));
@@ -40,6 +41,8 @@ const router = createBrowserRouter([
       { path: '/game/:id', element: <Game /> },
       { path: '/analysis', element: <Analysis /> },
       { path: '/analysis/:gameId', element: <Analysis /> },
+      { path: '/puzzles', element: <Puzzles /> },
+      { path: '/puzzles/:id', element: <Puzzles /> },
       { path: '/learn', element: <LearnIndex /> },
       { path: '/learn/rules', element: <Rules /> },
       { path: '/learn/tutorial', element: <Tutorial /> },

@@ -21,6 +21,7 @@
 
 /* Wrappers of sections that render nothing (no games, a guest's friends). */
 .mine:empty,
+.puzzle:empty,
 .friends:empty {
   display: none;
 }
@@ -164,8 +165,11 @@
   .live {
     order: 4;
   }
-  .friends {
+  .puzzle {
     order: 5;
+  }
+  .friends {
+    order: 6;
   }
   .buttons {
     display: grid;
