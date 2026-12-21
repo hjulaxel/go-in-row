@@ -23,6 +23,7 @@ npm test             # vitest: shared + server (integration tests use in-memory 
 npm run typecheck    # tsc for all three workspaces
 npm run build        # bundles server/dist (esbuild) and client/dist (Vite)
 npm start            # production: node server/dist/index.js serves API + socket + client
+npm run seed:demo    # local database only: 100 fictional players with a few games each (--remove deletes them); stop the server first
 ```
 
 Environment (all optional): `DATABASE_URL` (Postgres; otherwise PGlite stored
@@ -322,7 +323,7 @@ All bodies JSON. Errors: `{ error: string }` with 4xx/5xx.
 | `POST /api/me/password` | `ChangePasswordRequest` → `{ok}` (account; without `currentPassword` only after a recent confirmation with a connected provider, else 403; 429 shares the wrong-password limit with `/api/auth/confirm`; a new session token here, every other session signed out and disconnected) | social |
 | `GET /api/users?search=al` | → `PublicUser[]` (≤10, registered users + bots, prefix match) | social |
 | `GET /api/users/:username` | → `UserProfile` | social |
-| `GET /api/leaderboard` | → `LeaderboardEntry[]` (top 100; humans with ≥1 rated game, plus house bots) | social |
+| `GET /api/leaderboard` | → `LeaderboardEntry[]` (members with ≥2 finished games, plus house bots; casual-only members come last with `rank: null`) | social |
 | `GET /api/friends` | → `FriendsResponse` (account) | social |
 | `POST /api/friends/requests` | `{username}` → `{ok}` (auto-accepts if they already asked you) | social |
 | `POST /api/friends/requests/:userId/accept` · `/decline` | → `{ok}` | social |

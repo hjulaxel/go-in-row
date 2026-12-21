@@ -3,7 +3,7 @@
  *
  *   GET /api/users?search=al     → PublicUser[]        (≤10, registered + bots)
  *   GET /api/users/:username     → UserProfile         (guests are anonymous: 404)
- *   GET /api/leaderboard         → LeaderboardEntry[]  (top 100)
+ *   GET /api/leaderboard         → LeaderboardEntry[]  (every member with 2+ games)
  */
 import { Router } from 'express';
 import type { LeaderboardEntry, PublicUser, RatingPoint, UserProfile } from '@gir/shared';
@@ -15,7 +15,8 @@ import { isUserOnline, liveGameIdOf } from './status';
 import { normalizeSearchTerm } from './validation';
 
 export const SEARCH_LIMIT = 10;
-export const LEADERBOARD_SIZE = 100;
+/** Finished games (rated or casual) a member needs to be listed. */
+export const LEADERBOARD_MIN_GAMES = 2;
 /** Most recent rating points sent with a profile. */
 export const RATING_HISTORY_LIMIT = 500;
 
@@ -75,21 +76,27 @@ export async function searchUsers(term: string): Promise<PublicUser[]> {
   return rows.map(toPublicUser);
 }
 
-/** Top players by rating: registered humans with at least one rated game, plus house bots. */
+/**
+ * Every member with at least LEADERBOARD_MIN_GAMES finished games, plus the
+ * house bots. Players with a rated game are ranked by rating; those who only
+ * played casual games follow, unranked, the most active first.
+ */
 export async function leaderboard(): Promise<LeaderboardEntry[]> {
-  const rows = await db.query<UserRow>(
-    `SELECT ${PUBLIC_USER_COLUMNS}, games_played FROM users u
-     WHERE NOT u.is_guest AND (
-       u.is_bot
-       OR EXISTS (SELECT 1 FROM rating_history rh WHERE rh.user_id = u.id)
-       OR EXISTS (SELECT 1 FROM games g WHERE g.black_id = u.id AND g.rated AND g.status = 'finished')
-       OR EXISTS (SELECT 1 FROM games g WHERE g.white_id = u.id AND g.rated AND g.status = 'finished')
-     )
-     ORDER BY u.rating DESC, u.games_played DESC, u.username_lower ASC
-     LIMIT $1`,
-    [LEADERBOARD_SIZE],
+  const rows = await db.query<UserRow & { ranked: boolean }>(
+    `SELECT * FROM (
+       SELECT ${PUBLIC_USER_COLUMNS}, username_lower, games_played, (
+         is_bot
+         OR EXISTS (SELECT 1 FROM rating_history rh WHERE rh.user_id = u.id)
+         OR EXISTS (SELECT 1 FROM games g WHERE g.black_id = u.id AND g.rated AND g.status = 'finished')
+         OR EXISTS (SELECT 1 FROM games g WHERE g.white_id = u.id AND g.rated AND g.status = 'finished')
+       ) AS ranked
+       FROM users u
+       WHERE NOT is_guest AND (is_bot OR games_played >= $1)
+     ) members
+     ORDER BY ranked DESC, CASE WHEN ranked THEN rating END DESC, games_played DESC, username_lower ASC`,
+    [LEADERBOARD_MIN_GAMES],
   );
-  return rows.map((row, i) => ({ rank: i + 1, user: toPublicUser(row), games: row.games_played, online: isUserOnline(row) }));
+  return rows.map((row, i) => ({ rank: row.ranked ? i + 1 : null, user: toPublicUser(row), games: row.games_played, online: isUserOnline(row) }));
 }
 
 export function playersRouter(): Router {

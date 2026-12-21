@@ -26,7 +26,7 @@ export default function Leaderboard() {
           <h1 id="leaderboard-title" className={styles.title}>
             Leaderboard
           </h1>
-          {mine && (
+          {mine && mine.rank !== null && (
             <a href={`#rank-${mine.rank}`} className="small">
               You’re #{mine.rank}
             </a>
@@ -45,9 +45,9 @@ export default function Leaderboard() {
           </div>
         ) : data.length === 0 ? (
           <div className="empty-state">
-            <p>Nobody is ranked yet.</p>
+            <p>Nobody has played two games yet.</p>
             <p className="small">
-              Play a rated game to be the first — <Link to="/">find one in the lobby</Link>.
+              Play two games to be the first — <Link to="/">find one in the lobby</Link>.
             </p>
           </div>
         ) : (
@@ -71,11 +71,13 @@ export default function Leaderboard() {
                 {data.map((e) => (
                   <tr
                     key={e.user.id}
-                    id={`rank-${e.rank}`}
-                    className={`${e.rank <= 3 ? styles.podium : ''} ${e.user.id === me?.id ? styles.me : ''}`}
+                    id={e.rank === null ? undefined : `rank-${e.rank}`}
+                    className={`${e.rank !== null && e.rank <= 3 ? styles.podium : ''} ${e.user.id === me?.id ? styles.me : ''}`}
                     aria-current={e.user.id === me?.id ? 'true' : undefined}
                   >
-                    <td className={`${styles.rankCol} ${PODIUM[e.rank - 1] ?? ''}`}>{e.rank}</td>
+                    <td className={`${styles.rankCol} ${(e.rank !== null && PODIUM[e.rank - 1]) || ''}`}>
+                      {e.rank ?? <span title="Not ranked yet: casual games only">–</span>}
+                    </td>
                     <td className={styles.player}>
                       <UserLink user={e.user} online={e.online} avatar={22} />
                     </td>
@@ -122,7 +124,8 @@ export default function Leaderboard() {
             A <strong className="bright">?</strong> after a rating means it’s still provisional: it settles after a few rated games. Casual games
             never change your rating.
           </p>
-          {me && !me.isGuest && !mine && data && <p className="muted small">Play a rated game to appear on the leaderboard.</p>}
+          <p>Everyone with at least two finished games is listed. A – instead of a rank means no rated games yet.</p>
+          {me && !me.isGuest && !mine && data && <p className="muted small">Finish two games to appear on the leaderboard.</p>}
           <Link to="/learn/faq">More in the FAQ</Link>
         </section>
       </aside>

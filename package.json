@@ -18,6 +18,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p client --noEmit && tsc -p tools --noEmit",
     "e2e": "node e2e/run.mjs",
+    "seed:demo": "tsx server/src/dev/seedDemo.ts",
     "puzzles:generate": "tsx tools/puzzles/generate.ts"
   },
   "engines": {

@@ -305,7 +305,8 @@ export interface Paged<T> {
 
 /** GET /api/leaderboard */
 export interface LeaderboardEntry {
-  rank: number;
+  /** null = has played casual games only, so not ranked (listed after everyone ranked). */
+  rank: number | null;
   user: PublicUser;
   games: number;
   online: boolean;
