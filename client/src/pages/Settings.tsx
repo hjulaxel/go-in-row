@@ -63,7 +63,7 @@ export default function Settings() {
             <SettingRow id="pref-theme" label="Board" control="group" wide>
               <ThemePicker labelledBy="pref-theme-label" value={prefs.boardTheme} onChange={(boardTheme) => save({ boardTheme })} />
             </SettingRow>
-            <SettingRow id="pref-coordinates" label="Coordinates" help="Letters and numbers around the board (A–N, 1–13). The Paper board never has them.">
+            <SettingRow id="pref-coordinates" label="Coordinates" help="Letters and numbers around the board (A–N, 1–13). The Paper, Legacy 2023 and Legacy 2026 boards never have them.">
               <Switch
                 id="pref-coordinates"
                 checked={prefs.coordinates}

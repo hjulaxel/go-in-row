@@ -69,9 +69,6 @@ export interface BoardProps {
   ariaLabel?: string;
 }
 
-const STONE_R = 0.47;
-/** Distance of the coordinate labels' centres from the board's frame (board units). */
-const LABEL_AT = 0.38;
 /** Ink of the Paper theme's marks and labels (marks drawn on paper need no contrast colour). */
 const SHEET_INK = '#1d2b52';
 
@@ -83,6 +80,99 @@ function hoshi(size: number): number[] {
   if (size % 2 === 1) out.push(((size - 1) / 2) * size + (size - 1) / 2);
   return out;
 }
+
+/** Star points in a 3×3 grid, as the 2020 version drew them. */
+function hoshiGrid(size: number): number[] {
+  if (size < 7) return [];
+  const e = size >= 13 ? 3 : 2;
+  const pts = size % 2 === 1 ? [e, (size - 1) / 2, size - 1 - e] : [e, size - 1 - e];
+  return pts.flatMap((y) => pts.map((x) => y * size + x));
+}
+
+/**
+ * The geometry of a theme, in board units (1 = the distance between two
+ * points). Point (0,0) sits at the SVG origin and the margins extend from
+ * there. Colours are CSS (Board.module.css).
+ */
+interface Look {
+  /** [top and left, bottom and right] margins; `coords: null` = never has coordinates. */
+  margin: { coords: readonly [number, number] | null; plain: readonly [number, number] };
+  /** Distance of the coordinate labels' centres from the board's frame. */
+  labelAt: number;
+  /** Coordinates on the top and left only, instead of on all four sides. */
+  labelsTopLeft?: boolean;
+  stoneR: number;
+  /** Lines through the points (default), between them so stones sit in squares, or through them and on to the board's edge. */
+  grid?: 'squares' | 'toEdge';
+  hoshi: (size: number) => number[];
+  hoshiR: number;
+  /** Stones lit from the lower right instead of the upper left. */
+  litFromBelow?: boolean;
+}
+
+const DEFAULT_LOOK: Look = {
+  // With coordinates the margin is wide enough that edge stones (r 0.47 + shadow)
+  // stay clear of the labels.
+  margin: { coords: [1.2, 1.2], plain: [0.6, 0.6] },
+  labelAt: 0.38,
+  stoneR: 0.47,
+  hoshi,
+  hoshiR: 0.1,
+};
+
+/**
+ * Themes with a geometry of their own. The legacy ones copy the versions of the
+ * game from before this site, measured from their drawing code and images. Where
+ * they had coordinates, those use today's notation (so they match move lists)
+ * but sit where the originals put them.
+ */
+const LOOKS: Partial<Record<BoardTheme, Look>> = {
+  // Squared paper: points are the squares' centres, so the margin is a whole
+  // square plus a half. It is a plain sheet, so it never has coordinates.
+  paper: { ...DEFAULT_LOOK, margin: { coords: null, plain: [1, 1] }, hoshi: () => [] },
+  // Python and pygame: 30 px a point, stones r 13 px, star points r 3 px, labels
+  // in a 45 px margin on the top and left, 15 px on the other two sides.
+  legacy2020: {
+    margin: { coords: [1.5, 0.5], plain: [0.5, 0.5] },
+    labelAt: 0.78,
+    labelsTopLeft: true,
+    stoneR: 13 / 30,
+    hoshi: hoshiGrid,
+    hoshiR: 0.1,
+  },
+  // Python and tkinter: a 500 px canvas of 13 squares (38.5 px) that the stones
+  // fill, a centre dot r 1/5 square, 20 px strips of labels on the top and left.
+  legacy2021: {
+    margin: { coords: [1.02, 0.52], plain: [0.52, 0.52] },
+    labelAt: 0.26,
+    labelsTopLeft: true,
+    stoneR: 0.5,
+    grid: 'squares',
+    hoshi: (size) => (size % 2 === 1 ? [((size - 1) / 2) * size + (size - 1) / 2] : []),
+    hoshiR: 0.2,
+  },
+  // Java and Swing: every point is the same 131 px picture of a crossing, so the
+  // lines run off the board; stones r 53.5 px. No star points, no coordinates.
+  legacy2023: {
+    margin: { coords: null, plain: [0.5, 0.5] },
+    labelAt: 0,
+    stoneR: 53.5 / 131,
+    grid: 'toEdge',
+    hoshi: () => [],
+    hoshiR: 0,
+    litFromBelow: true,
+  },
+  // The first web version, as of 22 July 2026: 46.6 px squares with 2 px lines
+  // between them, stones 72% of a square, a 6 px wooden frame.
+  legacy2026: {
+    margin: { coords: null, plain: [0.65, 0.65] },
+    labelAt: 0,
+    stoneR: 16 / 46.6,
+    grid: 'squares',
+    hoshi: () => [],
+    hoshiR: 0,
+  },
+};
 
 export const Board = memo(function Board(props: BoardProps) {
   const {
@@ -111,17 +201,17 @@ export const Board = memo(function Board(props: BoardProps) {
 
   const uid = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
-  // Paper is squared paper: points are the squares' centres, so the margin is a
-  // whole square plus a half. It is a plain sheet, so it never has coordinates.
   const sheet = theme === 'paper';
-  const coordinates = showCoordinates && !sheet;
-  // With coordinates the margin is wide enough that edge stones (r 0.47 + shadow)
-  // stay clear of the labels, which sit LABEL_AT from the frame.
-  const m = sheet ? 1 : coordinates ? 1.2 : 0.6;
-  const W = size - 1 + 2 * m;
+  const look = LOOKS[theme] ?? DEFAULT_LOOK;
+  const labelled = showCoordinates ? look.margin.coords : null;
+  const [near, far] = labelled ?? look.margin.plain;
+  const W = size - 1 + near + far;
+  /** Coordinate labels: top and left, bottom and right. */
+  const labelNear = look.labelAt - near;
+  const labelFar = size - 1 + far - look.labelAt;
   const pos = (i: number) => {
     const x = i % size;
-    return [m + x, m + (i - x) / size] as const;
+    return [x, (i - x) / size] as const;
   };
   const interactive = !!turn && !!onPlay;
   const letters = useMemo(() => columnLabels(size), [size]);
@@ -130,22 +220,29 @@ export const Board = memo(function Board(props: BoardProps) {
     const out: JSX.Element[] = [];
     if (sheet) {
       // The sheet's squares run edge to edge; a ruled line marks the playing area.
-      for (let v = (m - 0.5) % 1; v < W - 0.001; v += 1) {
-        if (v < 0.001) continue;
-        out.push(<line key={`sh${v}`} x1={v} y1={0} x2={v} y2={W} className={styles.sheetLine} />);
-        out.push(<line key={`sv${v}`} x1={0} y1={v} x2={W} y2={v} className={styles.sheetLine} />);
+      const end = W - near;
+      for (let v = ((near - 0.5) % 1) - near; v < end - 0.001; v += 1) {
+        if (v < 0.001 - near) continue;
+        out.push(<line key={`sh${v}`} x1={v} y1={-near} x2={v} y2={end} className={styles.sheetLine} />);
+        out.push(<line key={`sv${v}`} x1={-near} y1={v} x2={end} y2={v} className={styles.sheetLine} />);
       }
-      out.push(<rect key="frame" x={m - 0.5} y={m - 0.5} width={size} height={size} className={styles.sheetFrame} />);
+      out.push(<rect key="frame" x={-0.5} y={-0.5} width={size} height={size} className={styles.sheetFrame} />);
       return out;
     }
-    for (let i = 0; i < size; i++) {
+    // Squares have their lines half a step out, which takes one more of them.
+    const first = look.grid === 'squares' ? -0.5 : 0;
+    const count = look.grid === 'squares' ? size + 1 : size;
+    const from = look.grid ? -0.5 : 0;
+    const to = size - 1 - from;
+    for (let i = 0; i < count; i++) {
       // Edge lines get a class: some themes draw the board's frame heavier.
-      const edge = i === 0 || i === size - 1 ? styles.edge : undefined;
-      out.push(<line key={`h${i}`} x1={m} y1={m + i} x2={m + size - 1} y2={m + i} className={edge} />);
-      out.push(<line key={`v${i}`} x1={m + i} y1={m} x2={m + i} y2={m + size - 1} className={edge} />);
+      const edge = i === 0 || i === count - 1 ? styles.edge : undefined;
+      const at = first + i;
+      out.push(<line key={`h${i}`} x1={from} y1={at} x2={to} y2={at} className={edge} />);
+      out.push(<line key={`v${i}`} x1={at} y1={from} x2={at} y2={to} className={edge} />);
     }
     return out;
-  }, [size, m, W, sheet]);
+  }, [size, near, W, sheet, look.grid]);
 
   const onPointer = (e: PointerEvent<SVGSVGElement>) => {
     if (!interactive) return;
@@ -156,8 +253,8 @@ export const Board = memo(function Board(props: BoardProps) {
     const ctm = svg.getScreenCTM();
     if (!ctm) return;
     const p = pt.matrixTransform(ctm.inverse());
-    const x = Math.round(p.x - m);
-    const y = Math.round(p.y - m);
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
     const idx = x >= 0 && y >= 0 && x < size && y < size ? y * size + x : null;
     if (idx !== hover) setHover(idx);
   };
@@ -177,8 +274,8 @@ export const Board = memo(function Board(props: BoardProps) {
     }
     return (
       <g key={extra?.key ?? `s${i}`} className={extra?.className} opacity={extra?.opacity}>
-        <circle cx={cx + 0.05} cy={cy + 0.07} r={STONE_R} fill="rgba(0,0,0,0.32)" className={styles.stoneShadow} />
-        <circle cx={cx} cy={cy} r={STONE_R} fill={`url(#${uid}${s === 1 ? 'b' : 'w'})`} className={s === 1 ? styles.stoneBlack : styles.stoneWhite} />
+        <circle cx={cx + 0.05} cy={cy + 0.07} r={look.stoneR} fill="rgba(0,0,0,0.32)" className={styles.stoneShadow} />
+        <circle cx={cx} cy={cy} r={look.stoneR} fill={`url(#${uid}${s === 1 ? 'b' : 'w'})`} className={s === 1 ? styles.stoneBlack : styles.stoneWhite} />
       </g>
     );
   };
@@ -221,7 +318,7 @@ export const Board = memo(function Board(props: BoardProps) {
     <svg
       className={`${styles.board} ${interactive ? styles.interactive : ''} ${className ?? ''}`}
       data-theme={theme}
-      viewBox={`0 0 ${W} ${W}`}
+      viewBox={`${-near} ${-near} ${W} ${W}`}
       role="img"
       aria-label={ariaLabel ?? 'Go in Row board'}
       onPointerMove={onPointer}
@@ -235,8 +332,8 @@ export const Board = memo(function Board(props: BoardProps) {
         const ctm = svg.getScreenCTM();
         if (!ctm) return;
         const p = pt.matrixTransform(ctm.inverse());
-        const x = Math.round(p.x - m);
-        const y = Math.round(p.y - m);
+        const x = Math.round(p.x);
+        const y = Math.round(p.y);
         if (x < 0 || y < 0 || x >= size || y >= size) return;
         const idx = y * size + x;
         if (board[idx] !== 0) return;
@@ -246,37 +343,52 @@ export const Board = memo(function Board(props: BoardProps) {
       style={{ cursor: interactive ? (hover !== null && !ghostAllowed(hover) ? 'not-allowed' : 'pointer') : undefined }}
     >
       <defs>
-        <radialGradient id={`${uid}b`} cx="35%" cy="30%" r="75%">
-          <stop offset="0" stopColor="#6e6e6e" />
-          <stop offset="0.45" stopColor="#262626" />
-          <stop offset="1" stopColor="#060606" />
-        </radialGradient>
-        <radialGradient id={`${uid}w`} cx="35%" cy="30%" r="75%">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.5" stopColor="#efece3" />
-          <stop offset="1" stopColor="#bcb6a4" />
-        </radialGradient>
+        {look.litFromBelow ? (
+          <>
+            <radialGradient id={`${uid}b`} fx="71%" fy="71%">
+              <stop offset="0" stopColor="#959595" />
+              <stop offset="1" stopColor="#1c1c1c" />
+            </radialGradient>
+            <radialGradient id={`${uid}w`} fx="71%" fy="71%">
+              <stop offset="0" stopColor="#fbfbfb" />
+              <stop offset="1" stopColor="#a1a1a1" />
+            </radialGradient>
+          </>
+        ) : (
+          <>
+            <radialGradient id={`${uid}b`} cx="35%" cy="30%" r="75%">
+              <stop offset="0" stopColor="#6e6e6e" />
+              <stop offset="0.45" stopColor="#262626" />
+              <stop offset="1" stopColor="#060606" />
+            </radialGradient>
+            <radialGradient id={`${uid}w`} cx="35%" cy="30%" r="75%">
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="0.5" stopColor="#efece3" />
+              <stop offset="1" stopColor="#bcb6a4" />
+            </radialGradient>
+          </>
+        )}
       </defs>
 
-      <rect x={0} y={0} width={W} height={W} className={styles.surface} />
+      <rect x={-near} y={-near} width={W} height={W} className={styles.surface} />
       <g className={styles.lines}>{lines}</g>
-      {!sheet && hoshi(size).map((i) => {
+      {look.hoshi(size).map((i) => {
         const [cx, cy] = pos(i);
-        return <circle key={`h${i}`} cx={cx} cy={cy} r={0.1} className={styles.hoshi} />;
+        return <circle key={`h${i}`} cx={cx} cy={cy} r={look.hoshiR} className={styles.hoshi} />;
       })}
 
-      {coordinates && (
+      {labelled && (
         <g className={styles.coords}>
           {letters.map((l, x) => (
             <g key={l}>
-              <text x={m + x} y={LABEL_AT}>{l}</text>
-              <text x={m + x} y={W - LABEL_AT}>{l}</text>
+              <text x={x} y={labelNear}>{l}</text>
+              {!look.labelsTopLeft && <text x={x} y={labelFar}>{l}</text>}
             </g>
           ))}
           {Array.from({ length: size }, (_, y) => (
             <g key={y}>
-              <text x={LABEL_AT} y={m + y}>{size - y}</text>
-              <text x={W - LABEL_AT} y={m + y}>{size - y}</text>
+              <text x={labelNear} y={y}>{size - y}</text>
+              {!look.labelsTopLeft && <text x={labelFar} y={y}>{size - y}</text>}
             </g>
           ))}
         </g>
@@ -345,14 +457,14 @@ export const Board = memo(function Board(props: BoardProps) {
       {pending !== null && turn && board[pending] === 0 && (
         <g>
           {stone(pending, turn, { opacity: 0.65, key: 'pending' })}
-          <circle cx={pos(pending)[0]} cy={pos(pending)[1]} r={0.47} className={styles.pendingRing} />
+          <circle cx={pos(pending)[0]} cy={pos(pending)[1]} r={look.stoneR} className={styles.pendingRing} />
         </g>
       )}
 
       {premove && board[premove.idx] === 0 && (
         <g data-premove={premove.idx}>
           {stone(premove.idx, premove.stone, { opacity: 0.5, key: 'premove' })}
-          <circle cx={pos(premove.idx)[0]} cy={pos(premove.idx)[1]} r={0.47} className={styles.premoveRing} />
+          <circle cx={pos(premove.idx)[0]} cy={pos(premove.idx)[1]} r={look.stoneR} className={styles.premoveRing} />
         </g>
       )}
 

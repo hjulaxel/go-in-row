@@ -3,8 +3,9 @@
  * Used by edit mode, where occupied points must be clickable too (the
  * Board itself only reports clicks on empty points).
  *
- * The coordinate margin is read from the SVG viewBox (width = size - 1 + 2m),
- * so this stays correct with or without coordinates.
+ * The Board puts point (0,0) at the SVG origin and starts its viewBox at minus
+ * the top/left margin, so this stays correct with or without coordinates and
+ * for themes whose margins differ per side.
  */
 export function pointFromEvent(e: { currentTarget: Element; clientX: number; clientY: number }, size: number): number | null {
   const svg = e.currentTarget.querySelector('svg');
@@ -12,13 +13,12 @@ export function pointFromEvent(e: { currentTarget: Element; clientX: number; cli
   const ctm = svg.getScreenCTM();
   const vb = svg.viewBox.baseVal;
   if (!ctm || !vb || !vb.width) return null;
-  const margin = (vb.width - (size - 1)) / 2;
   const pt = svg.createSVGPoint();
   pt.x = e.clientX;
   pt.y = e.clientY;
   const p = pt.matrixTransform(ctm.inverse());
-  const x = Math.round(p.x - margin);
-  const y = Math.round(p.y - margin);
+  const x = Math.round(p.x);
+  const y = Math.round(p.y);
   if (x < 0 || y < 0 || x >= size || y >= size) return null;
   return y * size + x;
 }

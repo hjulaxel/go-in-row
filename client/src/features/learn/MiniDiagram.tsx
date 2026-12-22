@@ -3,6 +3,7 @@
  * assistive technology: the surrounding text carries the meaning.
  */
 import { useMemo } from 'react';
+import type { BoardTheme } from '@gir/shared';
 import { Board, type BoardMark } from '../../components/board/Board';
 import { usePreferences } from '../../state/session';
 import { buildPosition, parseCoords, type SetupSpec } from './setup';
@@ -10,9 +11,11 @@ import { buildPosition, parseCoords, type SetupSpec } from './setup';
 export function MiniDiagram(props: {
   setup: SetupSpec;
   marks?: { points: string; kind: BoardMark['kind']; label?: string; color?: string }[];
+  /** Draw in this theme instead of the player's own (e.g. the About page's timeline). */
+  theme?: BoardTheme;
   className?: string;
 }) {
-  const { setup, marks, className } = props;
+  const { setup, marks, theme, className } = props;
   const prefs = usePreferences();
   const pos = useMemo(() => buildPosition(setup), [setup]);
   const boardMarks = useMemo(
@@ -28,7 +31,7 @@ export function MiniDiagram(props: {
         winLine={pos.outcome?.line ?? null}
         marks={boardMarks}
         coordinates={false}
-        theme={prefs.boardTheme}
+        theme={theme ?? prefs.boardTheme}
         highlightLastMove={false}
         ariaLabel=""
       />

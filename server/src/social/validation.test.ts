@@ -27,6 +27,10 @@ describe('parsePreferencesPatch', () => {
     };
     expect(parsePreferencesPatch(patch)).toEqual(patch);
     expect(parsePreferencesPatch({})).toEqual({});
+    expect(parsePreferencesPatch({ boardTheme: 'legacy2020' })).toEqual({ boardTheme: 'legacy2020' });
+    expect(parsePreferencesPatch({ boardTheme: 'legacy2021' })).toEqual({ boardTheme: 'legacy2021' });
+    expect(parsePreferencesPatch({ boardTheme: 'legacy2023' })).toEqual({ boardTheme: 'legacy2023' });
+    expect(parsePreferencesPatch({ boardTheme: 'legacy2026' })).toEqual({ boardTheme: 'legacy2026' });
   });
 
   it('rejects unknown keys, wrong types and bad enum values', () => {

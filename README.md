@@ -4,7 +4,7 @@
 board: place stones, capture your opponent's groups the way you would in Go,
 and be the first to line up **five in a row**.
 
-Version 2 is a complete rewrite: accounts and ratings, a live lobby,
+This is v5, a complete rewrite: accounts and ratings, a live lobby,
 real-time and multi-day correspondence games, friends and challenges,
 notifications, an analysis board with a built-in engine, and interactive
 lessons — with a Lichess-style look.

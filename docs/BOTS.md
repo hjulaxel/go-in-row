@@ -120,6 +120,14 @@ through **rated bot-vs-bot showcase games** (`keeper.ts`), which pair idle bots
 of similar current rating so all 12 bots continuously calibrate their Elos against
 each other while humans are online.
 
+**Rivalries** (`RIVALRY_PROFILES` in `roster.ts`) come first: Goirator–Tengen
+and Goirator-mini–Obsidian are paired with each other whenever both are idle,
+alternating colours, until they have played 20 showcase games in total. The
+count comes from the `games` table (aborted games excluded), so it survives
+restarts. Until then the keeper holds these bots back from lobby seeks and other
+showcase pairings as long as enough other bots are idle; afterwards they are
+paired by rating like everybody else. Raise `games` to extend a rivalry.
+
 ### The GoRowNet neural brains (`'gorownet*'`)
 
 `gorownetBrain.ts` + `gorownetWorker.ts` serve four checkpoint tiers
