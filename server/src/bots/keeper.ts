@@ -6,8 +6,7 @@
  *    3–10 minutes and replaced by another bot;
  *  - keeps 1–2 rated correspondence bot seeks (1–3 days per move);
  *  - runs 2 bot-vs-bot showcase games to watch (casual 5+3 or 10+5),
- *    restarting one 20–60 s after it ends; rivals (roster.ts) meet each
- *    other first until they have played their agreed number of games;
+ *    restarting one 20–60 s after it ends;
  *  - lets an idle bot of similar rating accept a human seek that allows bots
  *    once it has waited 30–60 s (correspondence: 2–10 minutes).
  *
@@ -23,7 +22,7 @@
 import { REALTIME_PRESETS, type CreateSeekRequest, type GameSummary, type GameView, type TimeControl } from '@gir/shared';
 import type { CreateGameOptions } from '../games/service';
 import type { SeekRecord } from '../lobby/seeks';
-import type { HouseBot, Rivalry } from './roster';
+import type { HouseBot } from './roster';
 
 export interface KeeperLobby {
   listSeekRecords(): { live: SeekRecord[]; correspondence: SeekRecord[] };
@@ -43,10 +42,6 @@ export interface KeeperDeps {
   games: KeeperGames;
   /** Active (non-retired) house bots. */
   bots(): HouseBot[];
-  /** Pairs that prefer to play each other for a number of showcase games. */
-  rivalries?(): Rivalry[];
-  /** Showcase games two bots have played (or are playing) against each other. */
-  countShowcaseGames?(aId: string, bId: string): Promise<number>;
   /** Current ratings of the given users. */
   ratings(userIds: string[]): Promise<Map<string, number>>;
   /** Number of humans (guests included) online right now. */
@@ -126,9 +121,6 @@ export class LobbyKeeper {
   private showcaseRecovered = false;
   private nextShowcaseAt = 0;
   private lastHumanAt: number;
-  /** Rivalries with games left to play; reloaded when a showcase game starts or ends. */
-  private openRivalries: (Rivalry & { played: number })[] = [];
-  private rivalriesStale = true;
 
   constructor(
     private readonly deps: KeeperDeps,
@@ -171,7 +163,6 @@ export class LobbyKeeper {
   onGameEnded(view: GameView): void {
     if (view.source !== 'house' && !this.showcase.has(view.id)) return;
     this.showcase.delete(view.id);
-    this.rivalriesStale = true; // an aborted game does not count
     this.nextShowcaseAt = Math.max(this.nextShowcaseAt, this.now() + this.roll(this.timing.showcaseRestartMs));
   }
 
@@ -192,7 +183,6 @@ export class LobbyKeeper {
       await this.step('accept waiting seeks', () => this.acceptWaitingSeeks(now));
       const resting = now - this.lastHumanAt > this.timing.idleAfterMs;
       if (!resting) {
-        await this.step('rivalries', () => this.loadRivalries());
         await this.step('live seeks', () => this.maintainLiveSeeks(now));
         await this.step('correspondence seeks', () => this.maintainCorrespondenceSeeks(now));
       }
@@ -295,9 +285,6 @@ export class LobbyKeeper {
       ...shuffle(free.filter((b) => justWithdrawn.has(b.id)), this.random),
       ...shuffle(free.filter((b) => !justWithdrawn.has(b.id)), this.random),
     ];
-    // Bots are taken from the end: rivals come last, they are about to play each other.
-    const rivals = this.rivalIds();
-    idle.sort((a, b) => Number(rivals.has(b.id)) - Number(rivals.has(a.id)));
     while (open < target && idle.length && !this.stopped) {
       const bot = idle.pop()!;
       const timeControl = this.pickPreset(usedPresets);
@@ -362,14 +349,10 @@ export class LobbyKeeper {
     if (now < this.nextShowcaseAt || resting) return;
     const missing = this.timing.showcaseGames - this.showcase.size;
     for (let i = 0; i < missing && !this.stopped; i++) {
-      await this.loadRivalries();
-      const rivalry = this.pickRivalry();
-      const pair = rivalry?.bots ?? (await this.pickShowcasePair());
+      const pair = await this.pickShowcasePair();
       if (!pair) return;
       const [a, b] = pair;
-      // Rivals take turns with black, so the first-move advantage evens out.
-      const aIsBlack = rivalry ? rivalry.played % 2 === 0 : this.random() < 0.5;
-      const black = aIsBlack ? a : b;
+      const black = this.random() < 0.5 ? a : b;
       const white = black === a ? b : a;
       const game = await this.deps.games.createGame({
         blackId: black.id,
@@ -378,44 +361,15 @@ export class LobbyKeeper {
         rated: true,
         source: 'house',
       });
-      this.rivalriesStale = true;
       if (game.status === 'active') this.showcase.add(game.id);
     }
-  }
-
-  /** Refresh which rivals still have games to play against each other. */
-  private async loadRivalries(): Promise<void> {
-    const { rivalries, countShowcaseGames } = this.deps;
-    if (!this.rivalriesStale || !rivalries || !countShowcaseGames) return;
-    const open: (Rivalry & { played: number })[] = [];
-    for (const r of rivalries()) {
-      const played = await countShowcaseGames(r.bots[0].id, r.bots[1].id);
-      if (played < r.games) open.push({ ...r, played });
-    }
-    this.openRivalries = open;
-    this.rivalriesStale = false;
-  }
-
-  /** Bots with rivalry games left. */
-  private rivalIds(): Set<string> {
-    return new Set(this.openRivalries.flatMap((r) => r.bots.map((b) => b.id)));
-  }
-
-  /** The open rivalry with the fewest games so far whose two bots are both idle. */
-  private pickRivalry(): (Rivalry & { played: number }) | null {
-    const ready = this.openRivalries.filter((r) => r.bots.every((b) => this.deps.games.currentLiveGameId(b.id) === null));
-    return ready.sort((a, b) => a.played - b.played)[0] ?? null;
   }
 
   /** Two idle bots of similar current rating so showcase self-play calibrates Elos naturally. */
   private async pickShowcasePair(): Promise<[HouseBot, HouseBot] | null> {
     const { live } = this.deps.lobby.listSeekRecords();
     const seeking = new Set(live.filter((s) => s.owner.isBot).map((s) => s.ownerId));
-    const available = this.deps.bots().filter((b) => this.deps.games.currentLiveGameId(b.id) === null);
-    // Keep a rival whose opponent is busy free for their next game, if enough others are idle.
-    const rivals = this.rivalIds();
-    const others = available.filter((b) => !rivals.has(b.id));
-    const idle = others.length >= 2 ? others : available;
+    const idle = this.deps.bots().filter((b) => this.deps.games.currentLiveGameId(b.id) === null);
     // Prefer bots that are not advertising a seek; fall back to any idle bot.
     const preferred = idle.filter((b) => !seeking.has(b.id));
     const pool = shuffle(preferred.length >= 2 ? preferred : idle, this.random);

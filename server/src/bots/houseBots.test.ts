@@ -9,7 +9,6 @@ import { getGameView } from '../games/service';
 import { gameSettings, resetGameSettings } from '../games/settings';
 import { nextEvent, sleep, startTestServer, type TestServer } from '../testing/harness';
 import { botInternals, configureBots } from '.';
-import { countShowcaseGames } from './roster';
 
 let srv: TestServer;
 beforeAll(async () => {
@@ -49,10 +48,6 @@ describe('house bots', () => {
       expect(g.rated).toBe(true);
       expect(g.black.user.isBot && g.white.user.isBot).toBe(true);
     }
-    // The rivals of roster.ts meet each other first.
-    const pairs = showcase.map((g) => [g.black.user.username, g.white.user.username].sort().join(' – ')).sort();
-    expect(pairs).toEqual(['Goirator – Tengen', 'Goirator-mini – Obsidian']);
-    expect(await countShowcaseGames(showcase[0].black.user.id, showcase[0].white.user.id)).toBeGreaterThanOrEqual(1);
     // A bot never seeks while it plays a live game.
     const playing = new Set(showcase.flatMap((g) => [g.black.user.id, g.white.user.id]));
     for (const s of botSeeks) expect(playing.has(s.user.id)).toBe(false);

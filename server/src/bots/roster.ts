@@ -149,20 +149,6 @@ export const HOUSE_BOT_PROFILES: readonly HouseBotProfile[] = [
   },
 ];
 
-/** Two bots that prefer to meet each other in showcase games until they have played `games` of them. */
-export interface RivalryProfile {
-  /** Profile names. */
-  bots: readonly [string, string];
-  /** Total showcase games between the two; after that they are paired like everybody else. */
-  games: number;
-}
-
-/** The strongest search bots against the neural bots of the same level. */
-export const RIVALRY_PROFILES: readonly RivalryProfile[] = [
-  { bots: ['Goirator', 'Tengen'], games: 20 },
-  { bots: ['Goirator-mini', 'Obsidian'], games: 20 },
-];
-
 /** Rating a new house bot starts with: 960 (level 1) … 2080 (level 8). */
 export function botStartingRating(level: number): number {
   return 800 + 160 * level;
@@ -294,36 +280,6 @@ export function findHouseBotByUsername(username: string): HouseBot | undefined {
 /** Active bots, weakest first. */
 export function listHouseBots(opts: { includeRetired?: boolean } = {}): HouseBot[] {
   return [...byId.values()].filter((b) => opts.includeRetired || !b.retired).sort((a, b) => a.level - b.level || a.username.localeCompare(b.username));
-}
-
-export interface Rivalry {
-  bots: [HouseBot, HouseBot];
-  games: number;
-}
-
-/** The rivalries whose two bots are both active. */
-export function listRivalries(): Rivalry[] {
-  const active = listHouseBots();
-  const find = (name: string) => {
-    const profile = HOUSE_BOT_PROFILES.find((p) => p.name === name);
-    return profile && candidateNames(profile).map((n) => active.find((b) => b.username === n)).find((b) => b !== undefined);
-  };
-  return RIVALRY_PROFILES.flatMap(({ bots, games }) => {
-    const a = find(bots[0]);
-    const b = find(bots[1]);
-    return a && b ? [{ bots: [a, b] as [HouseBot, HouseBot], games }] : [];
-  });
-}
-
-/** Showcase games two bots have played (or are playing) against each other. */
-export async function countShowcaseGames(aId: string, bId: string): Promise<number> {
-  const row = await db.one<{ n: number }>(
-    `SELECT count(*)::int AS n FROM games
-      WHERE source = 'house' AND status <> 'aborted'
-        AND ((black_id = $1 AND white_id = $2) OR (black_id = $2 AND white_id = $1))`,
-    [aId, bId],
-  );
-  return row?.n ?? 0;
 }
 
 /** Number of active house bots (counted as "online" in the lobby counters while they fill the lobby). */

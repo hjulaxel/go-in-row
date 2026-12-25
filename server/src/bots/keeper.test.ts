@@ -8,7 +8,7 @@ import type { CreateSeekRequest, GameSummary, GameView, PublicUser } from '@gir/
 import type { CreateGameOptions } from '../games/service';
 import type { SeekRecord } from '../lobby/seeks';
 import { DEFAULT_KEEPER_TIMING, LobbyKeeper, type KeeperGames, type KeeperLobby, type KeeperTiming } from './keeper';
-import { botStartingRating, type HouseBot, type Rivalry } from './roster';
+import { botStartingRating, type HouseBot } from './roster';
 
 /** Small deterministic PRNG (mulberry32). */
 function seeded(seed: number): () => number {
@@ -104,7 +104,7 @@ class FakeLobby implements KeeperLobby {
   }
 }
 
-function setup(opts: { seed?: number; humansOnline?: () => number; timing?: Partial<KeeperTiming>; rivalries?: Rivalry[] } = {}) {
+function setup(opts: { seed?: number; humansOnline?: () => number; timing?: Partial<KeeperTiming> } = {}) {
   let now = 1_000_000;
   const clock = () => now;
   const users = new Map<string, PublicUser>(BOTS.map((b) => [b.id, botUser(b)]));
@@ -115,9 +115,6 @@ function setup(opts: { seed?: number; humansOnline?: () => number; timing?: Part
       lobby,
       games,
       bots: () => BOTS,
-      rivalries: () => opts.rivalries ?? [],
-      countShowcaseGames: async (a, b) =>
-        games.created.filter((g) => g.source === 'house' && [g.blackId, g.whiteId].includes(a) && [g.blackId, g.whiteId].includes(b)).length,
       ratings: async (ids) => new Map(ids.map((id) => [id, users.get(id)!.rating])),
       humansOnline: opts.humansOnline ?? (() => 1),
       now: clock,
@@ -272,44 +269,6 @@ describe('lobby keeper', () => {
     await keeper.tick();
     expect(keeper.showcaseGameIds()).toHaveLength(2);
     expect(games.created.filter((g) => g.source === 'house')).toHaveLength(3);
-  });
-
-  it('pairs rivals with each other until they have played their games, alternating colours', async () => {
-    const [heron, kestrel, obsidian, tengen] = [BOTS[2], BOTS[5], BOTS[6], BOTS[7]];
-    const { keeper, games, advance } = setup({
-      rivalries: [
-        { bots: [kestrel, tengen], games: 4 },
-        { bots: [heron, obsidian], games: 4 },
-      ],
-    });
-    for (let round = 0; round < 6; round++) {
-      await keeper.tick();
-      expect(keeper.showcaseGameIds()).toHaveLength(2);
-      for (const id of keeper.showcaseGameIds()) keeper.onGameEnded(games.end(id));
-      advance(DEFAULT_KEEPER_TIMING.showcaseRestartMs[1]);
-    }
-    const first = games.created.slice(0, 8);
-    const blacks = (a: HouseBot, b: HouseBot) => first.filter((g) => [g.blackId, g.whiteId].sort().join() === [a.id, b.id].sort().join()).map((g) => g.blackId);
-    expect(blacks(kestrel, tengen)).toEqual([kestrel.id, tengen.id, kestrel.id, tengen.id]);
-    expect(blacks(heron, obsidian)).toEqual([heron.id, obsidian.id, heron.id, obsidian.id]);
-    // Afterwards everybody is paired by rating again (Heron and Obsidian are too far apart).
-    for (const g of games.created.slice(8)) expect([g.blackId, g.whiteId].sort()).not.toEqual([heron.id, obsidian.id].sort());
-  });
-
-  it('keeps a rival free while its opponent is busy, and shows other bots meanwhile', async () => {
-    const [obsidian, tengen] = [BOTS[6], BOTS[7]];
-    for (const seed of [1, 2, 3, 4, 5]) {
-      const { keeper, games } = setup({ seed, timing: { liveSeekTarget: [2, 2] }, rivalries: [{ bots: [obsidian, tengen], games: 4 }] });
-      await games.createGame({ blackId: 'human', whiteId: tengen.id, timeControl: { kind: 'realtime', initial: 300, increment: 3 }, rated: false, source: 'computer' });
-      await keeper.tick();
-      expect(keeper.showcaseGameIds()).toHaveLength(2);
-      expect(games.currentLiveGameId(obsidian.id)).toBeNull();
-      games.end('game1');
-      keeper.onGameEnded(games.end(keeper.showcaseGameIds()[0]));
-      (keeper as unknown as { nextShowcaseAt: number }).nextShowcaseAt = 0;
-      await keeper.tick();
-      expect(games.created.at(-1)).toMatchObject({ blackId: obsidian.id, whiteId: tengen.id, source: 'house' });
-    }
   });
 
   it('starts no new showcase games while nobody is around', async () => {
