@@ -26,7 +26,7 @@ export default function Leaderboard() {
           <h1 id="leaderboard-title" className={styles.title}>
             Leaderboard
           </h1>
-          {mine && mine.rank !== null && (
+          {mine && (
             <a href={`#rank-${mine.rank}`} className="small">
               You’re #{mine.rank}
             </a>
@@ -62,8 +62,11 @@ export default function Leaderboard() {
                   <th scope="col" className={styles.num}>
                     Rating
                   </th>
-                  <th scope="col" className={`${styles.num} ${styles.gamesCol}`}>
-                    Games
+                  <th scope="col" className={`${styles.num} ${styles.gamesCol}`} title="Rated games finished">
+                    Rated games
+                  </th>
+                  <th scope="col" className={`${styles.num} ${styles.gamesCol}`} title="All games finished, rated and casual">
+                    All games
                   </th>
                 </tr>
               </thead>
@@ -71,17 +74,22 @@ export default function Leaderboard() {
                 {data.map((e) => (
                   <tr
                     key={e.user.id}
-                    id={e.rank === null ? undefined : `rank-${e.rank}`}
-                    className={`${e.rank !== null && e.rank <= 3 ? styles.podium : ''} ${e.user.id === me?.id ? styles.me : ''}`}
+                    id={`rank-${e.rank}`}
+                    className={`${e.rated && e.rank <= 3 ? styles.podium : ''} ${e.user.id === me?.id ? styles.me : ''}`}
                     aria-current={e.user.id === me?.id ? 'true' : undefined}
                   >
-                    <td className={`${styles.rankCol} ${(e.rank !== null && PODIUM[e.rank - 1]) || ''}`}>
-                      {e.rank ?? <span title="Not ranked yet: casual games only">–</span>}
-                    </td>
+                    <td className={`${styles.rankCol} ${(e.rated && PODIUM[e.rank - 1]) || ''}`}>{e.rank}</td>
                     <td className={styles.player}>
                       <UserLink user={e.user} online={e.online} avatar={22} />
                     </td>
-                    <td className={`${styles.num} ${styles.rating}`}>{ratingLabel(e.user)}</td>
+                    {e.rated ? (
+                      <td className={`${styles.num} ${styles.rating}`}>{ratingLabel(e.user)}</td>
+                    ) : (
+                      <td className={`${styles.num} muted`} title="Casual games only so far">
+                        Unrated
+                      </td>
+                    )}
+                    <td className={`${styles.num} ${styles.gamesCol} muted`}>{e.ratedGames.toLocaleString()}</td>
                     <td className={`${styles.num} ${styles.gamesCol} muted`}>{e.games.toLocaleString()}</td>
                   </tr>
                 ))}
@@ -121,10 +129,10 @@ export default function Leaderboard() {
             opponents than expected.
           </p>
           <p>
-            A <strong className="bright">?</strong> after a rating means it’s still provisional: it settles after a few rated games. Casual games
-            never change your rating.
+            A <strong className="bright">?</strong> after a rating means it’s still provisional: it usually settles after 10 to 20 rated games.
+            Casual games never change your rating and don’t count towards this.
           </p>
-          <p>Everyone who has finished a game is listed. A – instead of a rank means no rated games yet.</p>
+          <p>Everyone who has finished a game is listed. Players without a rated game are unrated and come last.</p>
           {me && !me.isGuest && !mine && data && <p className="muted small">Finish a game to appear on the leaderboard.</p>}
           <Link to="/learn/faq">More in the FAQ</Link>
         </section>

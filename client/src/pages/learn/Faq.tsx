@@ -82,7 +82,7 @@ const GROUPS: { title: string; items: Qa[] }[] = [
         a: (
           <p>
             A rating like <strong>1500?</strong> is provisional: the system hasn’t seen enough of your games to be confident (its rating
-            deviation is above {PROVISIONAL_RD}). Provisional ratings move quickly. After a few rated games the question mark disappears.
+            deviation is above {PROVISIONAL_RD}). Provisional ratings move quickly. The question mark usually disappears after 10 to 20 rated games; casual games don’t count.
           </p>
         ),
       },

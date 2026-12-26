@@ -51,7 +51,7 @@ export function LearnCard() {
 
 export function TopPlayers() {
   const { data } = useApiResource<LeaderboardEntry[]>('/api/leaderboard');
-  const top = (data ?? []).flatMap((e) => (e.rank === null ? [] : [{ ...e, rank: e.rank }])).slice(0, TOP_SHOWN);
+  const top = (data ?? []).filter((e) => e.rated).slice(0, TOP_SHOWN);
   if (top.length === 0) return null;
   return (
     <section className={styles.box} aria-labelledby="home-top-title">

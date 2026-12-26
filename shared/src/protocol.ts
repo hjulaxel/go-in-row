@@ -308,10 +308,15 @@ export interface Paged<T> {
 
 /** GET /api/leaderboard */
 export interface LeaderboardEntry {
-  /** null = has played casual games only, so not ranked (listed after everyone ranked). */
-  rank: number | null;
+  /** Position in the list, from 1. Members without a rated game come after everyone rated. */
+  rank: number;
   user: PublicUser;
+  /** False = has played casual games only, so the rating is just the starting value. Bots are always rated. */
+  rated: boolean;
+  /** Finished games, rated and casual. */
   games: number;
+  /** Finished rated games: the only ones that count towards the rating. */
+  ratedGames: number;
   online: boolean;
 }
 

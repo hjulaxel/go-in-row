@@ -288,7 +288,7 @@ export default function Rules() {
             </p>
             <p>
               While a rating is uncertain (rating deviation above {PROVISIONAL_RD}) it is <strong>provisional</strong> and shown with a
-              question mark, like <strong>1500?</strong>. After a few rated games the question mark disappears.
+              question mark, like <strong>1500?</strong>. The question mark usually disappears after 10 to 20 rated games.
             </p>
             <p>
               Only <strong>rated</strong> games change ratings, and rated games need two players with accounts — computer players count.

@@ -78,25 +78,29 @@ export async function searchUsers(term: string): Promise<PublicUser[]> {
 
 /**
  * Every member with at least LEADERBOARD_MIN_GAMES finished game, plus the
- * house bots. Players with a rated game are ranked by rating; those who only
- * played casual games follow, unranked, the most active first.
+ * house bots. Players with a rated game are ordered by rating; those who only
+ * played casual games follow, the most active first.
  */
 export async function leaderboard(): Promise<LeaderboardEntry[]> {
-  const rows = await db.query<UserRow & { ranked: boolean }>(
-    `SELECT * FROM (
-       SELECT ${PUBLIC_USER_COLUMNS}, username_lower, games_played, (
-         is_bot
-         OR EXISTS (SELECT 1 FROM rating_history rh WHERE rh.user_id = u.id)
-         OR EXISTS (SELECT 1 FROM games g WHERE g.black_id = u.id AND g.rated AND g.status = 'finished')
-         OR EXISTS (SELECT 1 FROM games g WHERE g.white_id = u.id AND g.rated AND g.status = 'finished')
-       ) AS ranked
+  // Every finished rated game adds one rating_history row per player.
+  const rows = await db.query<UserRow & { rated: boolean; rated_games: number }>(
+    `SELECT *, (is_bot OR rated_games > 0) AS rated FROM (
+       SELECT ${PUBLIC_USER_COLUMNS}, username_lower, games_played,
+         (SELECT count(*)::int FROM rating_history rh WHERE rh.user_id = u.id) AS rated_games
        FROM users u
        WHERE NOT is_guest AND (is_bot OR games_played >= $1)
      ) members
-     ORDER BY ranked DESC, CASE WHEN ranked THEN rating END DESC, games_played DESC, username_lower ASC`,
+     ORDER BY (is_bot OR rated_games > 0) DESC, CASE WHEN is_bot OR rated_games > 0 THEN rating END DESC, games_played DESC, username_lower ASC`,
     [LEADERBOARD_MIN_GAMES],
   );
-  return rows.map((row, i) => ({ rank: row.ranked ? i + 1 : null, user: toPublicUser(row), games: row.games_played, online: isUserOnline(row) }));
+  return rows.map((row, i) => ({
+    rank: i + 1,
+    user: toPublicUser(row),
+    rated: row.rated,
+    games: row.games_played,
+    ratedGames: row.rated_games,
+    online: isUserOnline(row),
+  }));
 }
 
 export function playersRouter(): Router {

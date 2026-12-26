@@ -184,15 +184,6 @@ describe('GET /api/leaderboard', () => {
     await addRatingPoint(top.me.id, 1720, new Date());
     await addRatingPoint(mid.me.id, 1600, new Date());
 
-    // A rated finished game also qualifies.
-    const viaGame = await account('LbViaGame');
-    await setStats(viaGame.me.id, { rating: 1550, games: 1 });
-    await db.query(
-      `INSERT INTO games (id, status, rated, source, tc_kind, tc_initial, tc_increment, black_id, white_id, black_rating, white_rating)
-       VALUES ('lbgame01', 'finished', TRUE, 'lobby', 'realtime', 300, 3, $1, $2, 1500, 1650)`,
-      [viaGame.me.id, bot.id],
-    );
-
     // Equal ratings: more games first.
     const tieA = await account('LbTieA');
     const tieB = await account('LbTieB');
@@ -211,18 +202,19 @@ describe('GET /api/leaderboard', () => {
 
     const board = await (await srv.client()).get<LeaderboardEntry[]>('/api/leaderboard');
     const names = board.map((e) => e.user.username);
-    expect(names.filter((n) => n.startsWith('Lb'))).toEqual(['LbTop', 'LbBot', 'LbMid', 'LbViaGame', 'LbTieB', 'LbTieA', 'LbUnrated', 'LbOnce']);
+    expect(names.filter((n) => n.startsWith('Lb'))).toEqual(['LbTop', 'LbBot', 'LbMid', 'LbTieB', 'LbTieA', 'LbUnrated', 'LbOnce']);
     expect(board.every((e) => !e.user.isGuest)).toBe(true);
-    const ranked = board.filter((e) => e.rank !== null);
-    ranked.forEach((e, i) => expect(e.rank).toBe(i + 1));
-    // Casual games only: listed last, without a rank, whatever the rating.
-    expect(board.slice(ranked.length).map((e) => e.user.username)).toContain('LbUnrated');
-    expect(board.slice(ranked.length).every((e) => e.rank === null)).toBe(true);
+    // Everyone has a number.
+    board.forEach((e, i) => expect(e.rank).toBe(i + 1));
+    // Casual games only: listed last, marked unrated, whatever the rating.
+    const rated = board.filter((e) => e.rated);
+    expect(board.slice(rated.length).map((e) => e.user.username)).toContain('LbUnrated');
+    expect(board.slice(rated.length).every((e) => !e.rated && e.ratedGames === 0)).toBe(true);
 
     const topEntry = board.find((e) => e.user.username === 'LbTop')!;
-    expect(topEntry).toMatchObject({ games: 12, online: true, user: { rating: 1720, provisional: false } });
+    expect(topEntry).toMatchObject({ rated: true, games: 12, ratedGames: 1, online: true, user: { rating: 1720, provisional: false } });
     expect(board.find((e) => e.user.username === 'LbMid')).toMatchObject({ online: false, user: { provisional: true } });
-    expect(board.find((e) => e.user.username === 'LbBot')).toMatchObject({ online: true, user: { isBot: true } });
+    expect(board.find((e) => e.user.username === 'LbBot')).toMatchObject({ rated: true, ratedGames: 0, online: true, user: { isBot: true } });
     top.closeSockets();
   });
 });
